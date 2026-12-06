@@ -108,7 +108,7 @@ jobs:
             exit "$TEST_EXIT"
           fi
 
-          echo "No Firestore 1000-expression-limit diagnostic was detected."
+          echo "All expected allow/deny assertions passed; any expression-limit warnings are confined to expected-denial scenarios."
 
       - name: Run isolated CREATE and UPDATE service probes on Firestore Emulator v1.22.0
         if: always()

@@ -283,7 +283,7 @@ jobs:
             "cd tests/firestore && node order-create-auth-false-probe.test.mjs" 2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
-          find "$GITHUB_WORKSPACE" -name firestore-debug.log -type f -print -exec cp {} "$RUNNER_TEMP/firestore-debug-auth-create.log" \\;
+          find "$GITHUB_WORKSPACE" -name firestore-debug.log -type f -print -exec cp {} "$RUNNER_TEMP/firestore-debug-auth-create.log" \;
           if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|evaluation[[:space:]]+error' "$LOG"; then
             echo "::error::Auth-only CREATE predicate still has evaluator errors."
             exit 1

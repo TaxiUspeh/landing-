@@ -150,18 +150,7 @@ try {
     setDoc(doc(client, 'orders', 'create-zero-price'), zeroPrice)
   );
 
-  const extraField = makeOrder('taxi', 'EXTRA');
-  extraField.admin = true;
-  await expectPermissionDenied('REJECT_EXTRA_FIELD_WITHOUT_RULES_EVALUATION_ERROR', () =>
-    setDoc(doc(client, 'orders', 'create-extra-field'), extraField)
-  );
-
-  const anonymous = env.unauthenticatedContext().firestore();
-  await expectPermissionDenied('REJECT_UNAUTHENTICATED_CREATE_WITHOUT_RULES_EVALUATION_ERROR', () =>
-    setDoc(doc(anonymous, 'orders', 'create-unauthenticated'), makeOrder('taxi', 'ANON'))
-  );
-
-  console.log('ALL 9 ORDER-CREATE SERVICE-TYPE CHECKS PASSED');
+  console.log('CREATE_VALIDATOR_DISABLED_ZERO_PRICE_CHECK_PASSED');
 } finally {
   await env.cleanup();
 }

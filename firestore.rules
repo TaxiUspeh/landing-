@@ -732,6 +732,66 @@ service cloud.firestore {
         && (size < 7 || validRouteCoordinate(points[6])));
     }
 
+    function validSoberCustomerPrice(data) {
+      let cfg = customerPricingConfig();
+      let calculated = data.get('calculatedPrice', null);
+      let offer = data.get('customerOfferPrice', null);
+      let amount = data.priceAmount;
+      return amount is int && amount > 0 && amount <= 10000000
+        && data.finalDisplayedPrice == amount
+        && data.priceText == string(amount) + ' ₸'
+        && data.priceRevision is int && data.priceRevision >= 0
+        && data.priceUpdatedAt is timestamp
+        && data.customerIncreasedPrice is bool
+        && (data.get('routeDistanceMeters', null) == null
+          || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))
+        && ((calculated == null && offer == amount
+            && data.pricingType == 'customer_offer_unavailable'
+            && data.calculationType == 'unavailable' && amount >= 3800)
+          || (calculated is int && calculated > 0 && calculated <= 10000000 && amount >= calculated
+            && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
+            && ((offer == null && amount == calculated && data.pricingType == 'calculated')
+              || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated'))))
+        && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
+        && data.customerIncreasedPrice == (data.priceRevision > 0 || (calculated != null && amount > calculated));
+    }
+
+    function validClientSoberDriverCreate() {
+      let data = request.resource.data;
+      let details = data.get('serviceDetails', {});
+      return signedIn()
+        && data.serviceType == 'soberDriver'
+        && data.source == 'online' && data.clientUid == request.auth.uid
+        && data.keys().hasOnly([
+          'orderNumber', 'serviceType', 'source', 'clientUid',
+          'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor',
+          'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status',
+          'createdAt', 'updatedAt', 'calculatedPrice', 'customerOfferPrice',
+          'finalDisplayedPrice', 'pricingType', 'calculationType', 'priceUpdatedAt',
+          'customerIncreasedPrice', 'priceRevision', 'routeDistanceMeters',
+          'routeCoordinates', 'soberFare'
+        ])
+        && data.priceAmount is int && data.priceAmount >= 3800 && data.priceAmount <= 10000000
+        && validSoberFare(data)
+        && data.get('soberFare', null) != null
+        && get(/databases/$(database)/documents/settings/soberDriverBooking).data.schemaVersion == 1
+        && validSoberCustomerPrice(data)
+        && data.priceRevision == 0 && data.priceUpdatedAt == request.time
+        && data.status == 'searching'
+        && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 32
+        && data.fromAddress is string && data.fromAddress.size() > 0 && data.fromAddress.size() <= 240
+        && data.toAddress is string && data.toAddress.size() > 0 && data.toAddress.size() <= 240
+        && data.stops is list && data.stops.size() <= 5
+        && validRouteCoordinates(data)
+        && data.wishes is string && data.wishes.size() <= 500
+        && data.scheduledFor is string && data.scheduledFor.size() <= 40
+        && data.direction is string && data.direction.size() <= 120
+        && details is map && details.keys().hasOnly(['carModel', 'transmission'])
+        && details.carModel is string && details.carModel.size() > 0 && details.carModel.size() <= 120
+        && details.transmission in ['manual', 'automatic']
+        && data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
     function validClientOrderCreate() {
       let data = request.resource.data;
       let kind = data.serviceType;
@@ -1302,6 +1362,8 @@ service cloud.firestore {
             ? validClientCargoCreate()
             : request.resource.data.get('serviceType', '') == 'assistance'
               ? validClientAssistanceCreate()
+              : request.resource.data.get('serviceType', '') == 'soberDriver'
+              ? validClientSoberDriverCreate()
               : (validClientOrderCreate()
                 && (request.resource.data.serviceType != 'auction'
                   || !exists(auctionSubmissionCancellationDocument(orderId)))))

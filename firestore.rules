@@ -95,23 +95,23 @@ service cloud.firestore {
     }
 
     function driverBecomesAvailableAfterRequeue(orderId) {
-      let stateAfter = getAfter(driverStateDocument()).data;
-      let orderAfter = getAfter(orderDocument(orderId)).data;
+      let stateAfter = getAfter(driverStateDocument());
+      let orderAfter = getAfter(orderDocument(orderId));
       return existsAfter(driverStateDocument())
-        && stateAfter.driverId == linkedDriverId()
-        && stateAfter.status == 'available'
-        && stateAfter.activeOrderId == ''
-        && stateAfter.lastSeen == request.time
-        && stateAfter.updatedAt == request.time
+        && stateAfter.data.driverId == linkedDriverId()
+        && stateAfter.data.status == 'available'
+        && stateAfter.data.activeOrderId == ''
+        && stateAfter.data.lastSeen == request.time
+        && stateAfter.data.updatedAt == request.time
         && existsAfter(orderDocument(orderId))
-        && orderAfter.status in ['searching', 'bidding']
-        && orderAfter.assignedDriverUid == ''
-        && orderAfter.assignedDriverId == ''
-        && orderAfter.driverName == ''
-        && orderAfter.driverPhone == ''
-        && orderAfter.driverCar == ''
-        && orderAfter.driverColor == ''
-        && orderAfter.requeuedAt == request.time;
+        && orderAfter.data.status in ['searching', 'bidding']
+        && orderAfter.data.assignedDriverUid == ''
+        && orderAfter.data.assignedDriverId == ''
+        && orderAfter.data.driverName == ''
+        && orderAfter.data.driverPhone == ''
+        && orderAfter.data.driverCar == ''
+        && orderAfter.data.driverColor == ''
+        && orderAfter.data.requeuedAt == request.time;
     }
 
     function orderDocument(orderId) {
@@ -149,30 +149,30 @@ service cloud.firestore {
     // использует её же, а сам заказ ниже отдельно требует наличие истории в той же
     // атомарной операции.
     function validCommissionOrderAndBalance(orderId, driverId) {
-      let order = getAfter(orderDocument(orderId)).data;
-      let beforeDriver = get(driverDocument(driverId)).data;
-      let afterDriver = getAfter(driverDocument(driverId)).data;
+      let order = getAfter(orderDocument(orderId));
+      let beforeDriver = get(driverDocument(driverId));
+      let afterDriver = getAfter(driverDocument(driverId));
       return existsAfter(orderDocument(orderId))
-        && order.status == 'completed'
-        && (order.assignedDriverUid == request.auth.uid || isAdmin())
-        && order.assignedDriverId == driverId
-        && order.commissionRate == commissionRateForOrder(orderId)
-        && order.commissionBaseAmount is number
-        && order.commissionBaseAmount > 0
-        && order.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
-        && order.commissionAmount is number
-        && order.commissionAmount == commissionAmountForOrder(orderId)
-        && order.commissionBalanceBefore is number
-        && order.commissionBalanceAfter is number
-        && order.commissionChargedAt == request.time
+        && order.data.status == 'completed'
+        && (order.data.assignedDriverUid == request.auth.uid || isAdmin())
+        && order.data.assignedDriverId == driverId
+        && order.data.commissionRate == commissionRateForOrder(orderId)
+        && order.data.commissionBaseAmount is number
+        && order.data.commissionBaseAmount > 0
+        && order.data.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
+        && order.data.commissionAmount is number
+        && order.data.commissionAmount == commissionAmountForOrder(orderId)
+        && order.data.commissionBalanceBefore is number
+        && order.data.commissionBalanceAfter is number
+        && order.data.commissionChargedAt == request.time
         && exists(driverDocument(driverId))
         && existsAfter(driverDocument(driverId))
-        && beforeDriver.balance is number
-        && afterDriver.balance is number
-        && order.commissionBalanceBefore == beforeDriver.balance
-        && order.commissionBalanceAfter == afterDriver.balance
-        && afterDriver.lastCommissionOrderId == orderId
-        && afterDriver.updatedAt == request.time;
+        && beforeDriver.data.balance is number
+        && afterDriver.data.balance is number
+        && order.data.commissionBalanceBefore == beforeDriver.data.balance
+        && order.data.commissionBalanceAfter == afterDriver.data.balance
+        && afterDriver.data.lastCommissionOrderId == orderId
+        && afterDriver.data.updatedAt == request.time;
     }
 
     function validCommissionSettlement(orderId, driverId) {
@@ -183,8 +183,7 @@ service cloud.firestore {
     function validOwnOnlineCommissionHistoryCreate(entryId) {
       let data = request.resource.data;
       let driverId = linkedDriverId();
-      let order = getAfter(orderDocument(data.orderId)).data;
-      let rate = commissionRateForOrder(data.orderId);
+      let order = getAfter(orderDocument(data.orderId));
       return hasDriverAccount()
         && entryId == data.orderId
         && data.keys().hasOnly([
@@ -205,8 +204,9 @@ service cloud.firestore {
         && data.previousBalance is number
         && data.newBalance is number
         && data.difference is number
-        && data.reason == (meteredCargo(order) ? 'Комиссия ' + string(rate) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order) ? 'Комиссия ' + string(rate) + '% от оплаты перегона без подачи и обратного такси' : order.get('auctionRound', 0) > 0
-          ? 'Комиссия ' + string(rate) + '% от согласованной цены аукциона' : 'Комиссия ' + string(rate) + '% от максимальной цены онлайн-заказа')
+        && existsAfter(orderDocument(data.orderId))
+        && data.reason == (meteredCargo(order.data) ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order.data) ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от оплаты перегона без подачи и обратного такси' : order.data.get('auctionRound', 0) > 0
+          ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от согласованной цены аукциона' : 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от максимальной цены онлайн-заказа')
         && data.changedAt == request.time
         && data.changedBy == request.auth.uid
         && data.commissionBaseAmount == commissionBaseAmountForOrder(data.orderId)
@@ -356,7 +356,7 @@ service cloud.firestore {
 
     function clientReservesAuctionDriver(accountUid) {
       let orderId = request.resource.data.activeOrderId;
-      let orderAfter = getAfter(orderDocument(orderId)).data;
+      let orderAfter = getAfter(orderDocument(orderId));
       // The /orders rule performs the full offer, driver, fare and finance validation.
       // Keep this companion state check deliberately small to avoid evaluating
       // validAuctionSelection() a second time in the same atomic selection.
@@ -364,13 +364,14 @@ service cloud.firestore {
         && resource.data.status == 'available'
         && request.resource.data.status == 'busy'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeOrderId', 'lastSeen', 'updatedAt'])
-        && orderAfter.assignedDriverUid == accountUid
-        && orderAfter.serviceType == 'auction'
-        && orderAfter.status == 'accepted'
-        && orderAfter.selectedOfferId == orderId + '_' + accountUid
-        && orderAfter.acceptedAt == request.time
-        && orderAfter.updatedAt == request.time
-        && request.resource.data.driverId == orderAfter.assignedDriverId
+        && existsAfter(orderDocument(orderId))
+        && orderAfter.data.assignedDriverUid == accountUid
+        && orderAfter.data.serviceType == 'auction'
+        && orderAfter.data.status == 'accepted'
+        && orderAfter.data.selectedOfferId == orderId + '_' + accountUid
+        && orderAfter.data.acceptedAt == request.time
+        && orderAfter.data.updatedAt == request.time
+        && request.resource.data.driverId == orderAfter.data.assignedDriverId
         && request.resource.data.lastSeen == request.time
         && request.resource.data.updatedAt == request.time;
     }
@@ -446,12 +447,13 @@ service cloud.firestore {
     }
 
     function validFinanceAudit(driverId, before, after) {
-      let history = getAfter(financialHistoryDocument(after.financeChangeId)).data;
+      let history = getAfter(financialHistoryDocument(after.financeChangeId));
       return !exists(financialHistoryDocument(after.financeChangeId))
-        && history.keys().hasOnly(['driverId', 'previous', 'next', 'changedAt', 'changedBy'])
-        && history.driverId == driverId && history.previous == before
-        && history.next == financeSettings(after)
-        && history.changedAt == request.time && history.changedBy == request.auth.uid;
+        && existsAfter(financialHistoryDocument(after.financeChangeId))
+        && history.data.keys().hasOnly(['driverId', 'previous', 'next', 'changedAt', 'changedBy'])
+        && history.data.driverId == driverId && history.data.previous == before
+        && history.data.next == financeSettings(after)
+        && history.data.changedAt == request.time && history.data.changedBy == request.auth.uid;
     }
 
     function adminFinanceProfileCreate(driverId) {
@@ -660,7 +662,7 @@ service cloud.firestore {
       let cfg = customerPricingConfig();
       let operation = after.get('lastPriceOperationId', '');
       let changePath = /databases/$(database)/documents/orders/$(orderId)/priceChanges/$(operation);
-      let change = getAfter(changePath).data;
+      let change = getAfter(changePath);
       return signedIn() && before.clientUid == request.auth.uid && before.serviceType in ['taxi', 'delivery', 'soberDriver', 'assistance']
         && before.status == 'searching' && before.get('assignedDriverUid', '') == ''
         && cfg.get('enabled', true) == true
@@ -674,8 +676,8 @@ service cloud.firestore {
         && after.priceUpdatedAt == request.time && after.updatedAt == request.time
         && operation is string && operation.size() > 0 && operation.size() <= 80
         && !exists(changePath) && existsAfter(changePath)
-        && change.clientUid == request.auth.uid && change.oldPrice == before.priceAmount
-        && change.newPrice == after.priceAmount && change.revision == after.priceRevision && change.changedAt == request.time
+        && change.data.clientUid == request.auth.uid && change.data.oldPrice == before.priceAmount
+        && change.data.newPrice == after.priceAmount && change.data.revision == after.priceRevision && change.data.changedAt == request.time
         && (before.serviceType == 'assistance' ? validAssistancePrice(after) : validCustomerPrice(after));
     }
 

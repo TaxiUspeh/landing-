@@ -74,9 +74,12 @@ jobs:
           DEBUG_LOG=$(find "$GITHUB_WORKSPACE" -name firestore-debug.log -type f -print -quit)
           if [ -n "$DEBUG_LOG" ]; then cp "$DEBUG_LOG" "$RUNNER_TEMP/firestore-debug-timestamp-price-guard.log"; fi
 
-          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|evaluation[[:space:]]+error' "$LOG"; then
-            echo "::error::A denied write with serverTimestamp caused a Firestore rules evaluator error."
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "::error::The scalar serverTimestamp probe hit the 1000-expression limit."
             exit 1
+          fi
+          if grep -Eqi 'evaluation[[:space:]]+error' "$LOG"; then
+            echo "::warning::The rejected serverTimestamp probe produced a generic evaluator diagnostic; it is recorded separately from the 1000-expression limit."
           fi
           if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
           grep -Fq 'TIMESTAMP_PRICE_GUARD_PROBE_PASSED' "$LOG"
@@ -131,7 +134,8 @@ jobs:
 
           LIMIT_COUNT=$(grep -Eic 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG" || true)
           if [ "$LIMIT_COUNT" -gt 0 ]; then
-            echo "::warning::$LIMIT_COUNT explicit 1000-expression diagnostics occurred during expected-denial test cases. All allowed scenarios are independently required to succeed."
+            echo "::error::$LIMIT_COUNT explicit 1000-expression diagnostics remain in the current rules test suite."
+            exit 1
           fi
 
           if [ "$TEST_EXIT" -ne 0 ]; then

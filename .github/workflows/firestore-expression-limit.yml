@@ -38,12 +38,37 @@ jobs:
       - name: Install Firestore test dependencies
         run: npm ci --prefix tests/firestore --ignore-scripts
 
-      - name: Run customer-pricing and auction rules tests in isolated emulator
+      - name: Run rules tests and fail on expression-limit diagnostics
         shell: bash
         run: |
-          set -o pipefail
+          LOG="$RUNNER_TEMP/firestore-diagnostics.log"
+          set +e
           tests/firestore/node_modules/.bin/firebase emulators:exec \
             --config firebase.test.json \
             --only firestore \
             --project demo-taxi-rules-check \
-            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs"
+            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs" \
+            2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "::error::Firestore Rules hit the 1000-expression evaluation limit. The diagnostic run must not be marked successful."
+            exit 1
+          fi
+
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "::error::Firestore emulator or rules tests failed with exit code $TEST_EXIT."
+            exit "$TEST_EXIT"
+          fi
+
+          echo "No Firestore 1000-expression-limit diagnostic was detected."
+
+      - name: Upload complete Firestore diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-expression-limit-diagnostics
+          path: ${{ runner.temp }}/firestore-diagnostics.log
+          if-no-files-found: ignore
+          retention-days: 14

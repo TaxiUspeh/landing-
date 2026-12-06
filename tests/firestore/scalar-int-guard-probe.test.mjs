@@ -20,7 +20,7 @@ try {
   catch (error) { zeroError = error; }
   if (!zeroError) throw new Error('Zero price unexpectedly accepted');
   const message = String(zeroError.message || zeroError);
-  if (/evaluation\\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
     throw new Error('Zero price caused rules evaluation error: ' + message);
   }
   if (zeroError.code !== 'permission-denied') {

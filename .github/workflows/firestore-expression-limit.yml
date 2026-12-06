@@ -38,6 +38,8 @@ jobs:
       - name: Download pinned Firestore Emulator v1.22.0
         shell: bash
         run: |
+          export FIRESTORE_EMULATOR_BINARY_PATH="$RUNNER_TEMP/cloud-firestore-emulator-v1.22.0.jar"
+          echo "FIRESTORE_EMULATOR_BINARY_PATH=$FIRESTORE_EMULATOR_BINARY_PATH" >> "$GITHUB_ENV"
           curl -fL --retry 3 --retry-delay 2 \
             'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar' \
             -o "$FIRESTORE_EMULATOR_BINARY_PATH"

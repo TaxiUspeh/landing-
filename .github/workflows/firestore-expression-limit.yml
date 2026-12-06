@@ -138,6 +138,7 @@ jobs:
           grep -Fq 'ALL 9 ORDER-CREATE SERVICE-TYPE CHECKS PASSED' "$LOG"
 
       - name: Isolate CREATE validator from the CREATE dispatcher
+        if: always()
         shell: bash
         run: |
           CONFIG="$RUNNER_TEMP/firebase-create-validator-disabled.json"

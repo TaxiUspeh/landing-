@@ -711,6 +711,7 @@ service cloud.firestore {
       // Coordinates are optional for intermediate stops, but present values
       // must be numeric and geographically bounded.
       return point == null || (point is map
+        && point.keys().size() == 2
         && point.lat is number && point.lon is number
         && point.lat >= -90 && point.lat <= 90
         && point.lon >= -180 && point.lon <= 180);

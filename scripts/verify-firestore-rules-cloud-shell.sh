@@ -14,9 +14,9 @@ TESTS="$ROOT/tests/firestore"
 CREATE_TEST="$TESTS/order-create-service-types-v1.22-diagnostic.test.mjs"
 CLI="$TESTS/node_modules/.bin/firebase"
 JAR="$HOME/.cache/firebase/emulators/cloud-firestore-emulator-v1.22.0.jar"
-PIN="7f032430628cd72757aeb68dd3b3856a79930405"
+PIN="d55302f35086203c294e93ffe2af7ea657185f29"
 RAW="https://raw.githubusercontent.com/TaxiUspeh/landing-/$PIN"
-EXPECTED_RULES_BLOB="8e6a30d677b151db2eac18d91046b7e31332f195"
+EXPECTED_RULES_BLOB="bac741c2c85ac6486015719f8f8500e710e99c48"
 EXPECTED_TEST_BLOB="799e4249128bb81251680550b479abf36eb7c8e7"
 
 for f in "$RULES" "$ROOT/firebase.test.json" "$CLI" \

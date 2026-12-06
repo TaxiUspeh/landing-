@@ -64,11 +64,46 @@ jobs:
 
           echo "No Firestore 1000-expression-limit diagnostic was detected."
 
-      - name: Upload complete Firestore diagnostic log
+      - name: Run isolated client cancellation-request UPDATE probe
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -x tests/firestore/node_modules/.bin/firebase ]; then
+            echo "::error::Firestore test dependencies are unavailable."
+            exit 1
+          fi
+
+          CONFIG="$RUNNER_TEMP/firebase-v1.22-probe.json"
+          LOG="$RUNNER_TEMP/firestore-isolated-update-diagnostics.log"
+          sed 's/"port":8088/"port":8089/' firebase.test.json > "$CONFIG"
+
+          set +e
+          tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --config "$CONFIG" \
+            --only firestore \
+            --project demo-taxi-rules-check \
+            "cd tests/firestore && node client-cancel-isolated-v1.22-diagnostic.test.mjs" \
+            2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "::error::Isolated client cancellation-request UPDATE hit the Firestore 1000-expression limit."
+            exit 1
+          fi
+
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "::error::Isolated client cancellation-request UPDATE probe failed with exit code $TEST_EXIT."
+            exit "$TEST_EXIT"
+          fi
+
+      - name: Upload complete Firestore diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: firestore-expression-limit-diagnostics
-          path: ${{ runner.temp }}/firestore-diagnostics.log
+          path: |
+            ${{ runner.temp }}/firestore-diagnostics.log
+            ${{ runner.temp }}/firestore-isolated-update-diagnostics.log
           if-no-files-found: ignore
           retention-days: 14

@@ -49,6 +49,9 @@ jobs:
       - name: Install Firestore test dependencies
         run: npm ci --prefix tests/firestore --ignore-scripts
 
+      - name: Install Firebase Functions dependencies for admin-backed tests
+        run: npm ci --prefix functions --ignore-scripts
+
       - name: Run rules tests and fail on expression-limit diagnostics
         shell: bash
         run: |

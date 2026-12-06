@@ -1398,7 +1398,7 @@ service cloud.firestore {
       allow get: if signedIn() && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(orderDocument(orderId));
       // Dispatch UPDATE by actor and operation before evaluating expensive
       // role-specific validators. This keeps unrelated branches out of budget.
-      allow update: if (isAdmin()
+      allow update: if exists(orderDocument(orderId)) && (isAdmin()
         ? ((request.resource.data.get('status', '') == 'cancelled'
               ? (adminCancelsOrder(orderId) || adminResolvesClientCancellation(orderId))
               : (validAdminCategoryUpdate() && adminFinanceOrderUpdate(orderId)))

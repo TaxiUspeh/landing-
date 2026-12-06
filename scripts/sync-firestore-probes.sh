@@ -35,11 +35,7 @@ while IFS= read -r -d '' file; do
   git -C "$WORKTREE" add -- "tests/firestore/$rel"
   printf '  + %s\n' "$rel"
   count=$((count + 1))
-done < <(find "$SOURCE" -maxdepth 1 -type f \\
-  \\( -name 'firestore.*v1.22*probe.rules' \\
-     -o -name '*v1.22*probe.test.mjs' \\
-     -o -name '*v1.22*diagnostic.test.mjs' \\
-     -o -name 'client-cancel-isolated-v1.22-diagnostic.test.mjs' \\) -print0)
+done < <(find "$SOURCE" -maxdepth 1 -type f \( -name 'firestore.*v1.22*probe.rules' -o -name '*v1.22*probe.test.mjs' -o -name '*v1.22*diagnostic.test.mjs' -o -name 'client-cancel-isolated-v1.22-diagnostic.test.mjs' \) -print0)
 
 if [[ "$count" -eq 0 ]]; then
   echo "ОШИБКА: не найдено ни одного подходящего диагностического файла. Ничего не отправлено."
@@ -54,8 +50,7 @@ if git -C "$WORKTREE" diff --cached --name-only | grep -Ev '^tests/firestore/' >
 fi
 
 echo "4/5 Создаю диагностический коммит..."
-git -C "$WORKTREE" -c user.name="Firestore Diagnostics" -c user.email="firestore-diagnostics@users.noreply.github.com" \\
-  commit -m "Sync local Firestore v1.22 diagnostic probes"
+git -C "$WORKTREE" -c user.name="Firestore Diagnostics" -c user.email="firestore-diagnostics@users.noreply.github.com" commit -m "Sync local Firestore v1.22 diagnostic probes"
 
 echo "5/5 Отправляю файлы только в ветку $BRANCH..."
 git -C "$WORKTREE" push origin "HEAD:refs/heads/$BRANCH"

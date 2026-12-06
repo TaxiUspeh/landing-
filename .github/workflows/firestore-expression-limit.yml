@@ -18,8 +18,6 @@ jobs:
   firestore-diagnostics:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      FIRESTORE_EMULATOR_BINARY_PATH: ${{ runner.temp }}/cloud-firestore-emulator-v1.22.0.jar
     steps:
       - name: Check out diagnostic branch
         uses: actions/checkout@v4

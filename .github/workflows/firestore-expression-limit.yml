@@ -94,7 +94,13 @@ jobs:
 
           CONFIG="$RUNNER_TEMP/firebase-v1.22-probe.json"
           LOG="$RUNNER_TEMP/firestore-isolated-update-diagnostics.log"
-          sed 's/"port":8088/"port":8089/' firebase.test.json > "$CONFIG"
+          sed -e 's/"port":8088/"port":8089/' \
+            -e "s#\"rules\":\"firestore.rules\"#\"rules\":\"$GITHUB_WORKSPACE/firestore.rules\"#" \
+            firebase.test.json > "$CONFIG"
+
+          echo "Isolated emulator rules path:"
+          grep -o '"rules":"[^"]*"' "$CONFIG"
+          test -f "$GITHUB_WORKSPACE/firestore.rules"
 
           set +e
           tests/firestore/node_modules/.bin/firebase emulators:exec \

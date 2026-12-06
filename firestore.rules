@@ -1357,20 +1357,21 @@ service cloud.firestore {
     match /orders/{orderId} {
       // Cheaply route each CREATE to exactly one validator. Online clients
       // cannot enter the dispatcher-only create path.
-      allow create: if resource == null && request.resource.data.get('source', '') == 'online'
-        ? (request.resource.data.get('serviceType', '') == 'cargo'
-            ? validClientCargoCreate()
-            : request.resource.data.get('serviceType', '') == 'assistance'
-              ? validClientAssistanceCreate()
-              : request.resource.data.get('serviceType', '') == 'soberDriver'
-              ? validClientSoberDriverCreate()
-              : (validClientOrderCreate()
-                && (request.resource.data.serviceType != 'auction'
-                  || !exists(auctionSubmissionCancellationDocument(orderId)))))
-        : (isAdmin()
-          && validVehicleFare(request.resource.data)
-          && adminAssignsSuitableVehicle(request.resource.data)
-          && adminFinanceOrderCreate(orderId));
+      allow create: if resource == null && (
+        request.resource.data.get('source', '') == 'online'
+          ? (request.resource.data.get('serviceType', '') == 'cargo'
+              ? validClientCargoCreate()
+              : request.resource.data.get('serviceType', '') == 'assistance'
+                ? validClientAssistanceCreate()
+                : request.resource.data.get('serviceType', '') == 'soberDriver'
+                  ? validClientSoberDriverCreate()
+                  : (validClientOrderCreate()
+                    && (request.resource.data.serviceType != 'auction'
+                      || !exists(auctionSubmissionCancellationDocument(orderId)))))
+          : (isAdmin()
+            && validVehicleFare(request.resource.data)
+            && adminAssignsSuitableVehicle(request.resource.data)
+            && adminFinanceOrderCreate(orderId)));
       allow read: if isAdmin()
         || (signedIn() && resource.data.clientUid == request.auth.uid)
         || (mayOpenOrders() && resource.data.status in ['searching', 'bidding'] && directionAllowed(resource.data, get(linkedDriverDocument()).data))

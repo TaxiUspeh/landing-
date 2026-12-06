@@ -1,0 +1,1276 @@
+// Такси Успех · v53 · 09.09.2026 · Индивидуальная комиссия и лимиты долга
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function adminDocument() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(adminDocument())
+        && get(adminDocument()).data.active == true;
+    }
+
+    function driverAccountDocument() {
+      return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
+    }
+
+    function driverStateDocument() {
+      return /databases/$(database)/documents/driverStates/$(request.auth.uid);
+    }
+
+    function hasDriverAccount() {
+      return signedIn() && exists(driverAccountDocument());
+    }
+
+    function linkedDriverId() {
+      return get(driverAccountDocument()).data.driverId;
+    }
+
+    function isLinkedDriver(driverId) {
+      return hasDriverAccount() && linkedDriverId() == driverId;
+    }
+
+    function linkedDriverDocument() {
+      return /databases/$(database)/documents/drivers/$(linkedDriverId());
+    }
+
+    function mayOpenOrders() {
+      return hasDriverAccount()
+        && get(driverAccountDocument()).data.active == true
+        && exists(linkedDriverDocument())
+        && get(linkedDriverDocument()).data.status == 'active'
+        && get(linkedDriverDocument()).data.authUid == request.auth.uid;
+    }
+
+    function activeOrderStatus(status) {
+      return status == 'accepted'
+        || status == 'en_route'
+        || status == 'arrived'
+        || status == 'in_trip';
+    }
+
+    function driverIsAvailable() {
+      return mayOpenOrders()
+        && exists(driverStateDocument())
+        && get(driverStateDocument()).data.driverId == linkedDriverId()
+        && get(driverStateDocument()).data.status == 'available'
+        && get(driverStateDocument()).data.activeOrderId == ''
+        && get(driverStateDocument()).data.lastSeen is timestamp;
+    }
+
+    function driverIsBusyWithOrder(orderId) {
+      return hasDriverAccount()
+        && exists(driverStateDocument())
+        && get(driverStateDocument()).data.driverId == linkedDriverId()
+        && get(driverStateDocument()).data.status == 'busy'
+        && get(driverStateDocument()).data.activeOrderId == orderId;
+    }
+
+    function driverBecomesBusyWithOrder(orderId) {
+      return existsAfter(driverStateDocument())
+        && getAfter(driverStateDocument()).data.driverId == linkedDriverId()
+        && getAfter(driverStateDocument()).data.status == 'busy'
+        && getAfter(driverStateDocument()).data.activeOrderId == orderId
+        && getAfter(driverStateDocument()).data.lastSeen == request.time
+        && getAfter(driverStateDocument()).data.updatedAt == request.time;
+    }
+
+    function driverBecomesAvailableAfter(orderId) {
+      return existsAfter(driverStateDocument())
+        && getAfter(driverStateDocument()).data.driverId == linkedDriverId()
+        && getAfter(driverStateDocument()).data.status == 'available'
+        && getAfter(driverStateDocument()).data.activeOrderId == ''
+        && getAfter(driverStateDocument()).data.lastSeen == request.time
+        && getAfter(driverStateDocument()).data.updatedAt == request.time
+        && existsAfter(orderDocument(orderId))
+        && (getAfter(orderDocument(orderId)).data.status == 'completed'
+          || getAfter(orderDocument(orderId)).data.status == 'cancelled');
+    }
+
+    function driverBecomesAvailableAfterRequeue(orderId) {
+      let stateAfter = getAfter(driverStateDocument()).data;
+      let orderAfter = getAfter(orderDocument(orderId)).data;
+      return existsAfter(driverStateDocument())
+        && stateAfter.driverId == linkedDriverId()
+        && stateAfter.status == 'available'
+        && stateAfter.activeOrderId == ''
+        && stateAfter.lastSeen == request.time
+        && stateAfter.updatedAt == request.time
+        && existsAfter(orderDocument(orderId))
+        && orderAfter.status in ['searching', 'bidding']
+        && orderAfter.assignedDriverUid == ''
+        && orderAfter.assignedDriverId == ''
+        && orderAfter.driverName == ''
+        && orderAfter.driverPhone == ''
+        && orderAfter.driverCar == ''
+        && orderAfter.driverColor == ''
+        && orderAfter.requeuedAt == request.time;
+    }
+
+    function orderDocument(orderId) {
+      return /databases/$(database)/documents/orders/$(orderId);
+    }
+
+    function driverDocument(driverId) {
+      return /databases/$(database)/documents/drivers/$(driverId);
+    }
+
+    function onlineCommissionHistoryDocument(orderId) {
+      return /databases/$(database)/documents/balanceHistory/$(orderId);
+    }
+
+    function commissionBaseAmountForOrder(orderId) {
+      return commissionBaseForData(getAfter(orderDocument(orderId)).data);
+    }
+
+    function commissionRateForOrder(orderId) {
+      let terms = get(orderDocument(orderId)).data.get('commissionTerms', null);
+      return terms == null ? 20 : terms.rate;
+    }
+
+    function commissionAmountForOrder(orderId) {
+      let terms = get(orderDocument(orderId)).data.get('commissionTerms', null);
+      return terms == null ? commissionBaseAmountForOrder(orderId) / 5 : terms.amount;
+    }
+
+    // Проверяет поля завершённого онлайн-заказа и связанное изменение баланса.
+    // Эта проверка намеренно не требует запись истории: правило создания истории
+    // использует её же, а сам заказ ниже отдельно требует наличие истории в той же
+    // атомарной операции.
+    function validCommissionOrderAndBalance(orderId, driverId) {
+      let order = getAfter(orderDocument(orderId)).data;
+      let beforeDriver = get(driverDocument(driverId)).data;
+      let afterDriver = getAfter(driverDocument(driverId)).data;
+      return existsAfter(orderDocument(orderId))
+        && order.status == 'completed'
+        && (order.assignedDriverUid == request.auth.uid || isAdmin())
+        && order.assignedDriverId == driverId
+        && order.commissionRate == commissionRateForOrder(orderId)
+        && order.commissionBaseAmount is number
+        && order.commissionBaseAmount > 0
+        && order.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
+        && order.commissionAmount is number
+        && order.commissionAmount == commissionAmountForOrder(orderId)
+        && order.commissionBalanceBefore is number
+        && order.commissionBalanceAfter is number
+        && order.commissionChargedAt == request.time
+        && exists(driverDocument(driverId))
+        && existsAfter(driverDocument(driverId))
+        && beforeDriver.balance is number
+        && afterDriver.balance is number
+        && order.commissionBalanceBefore == beforeDriver.balance
+        && order.commissionBalanceAfter == afterDriver.balance
+        && afterDriver.lastCommissionOrderId == orderId
+        && afterDriver.updatedAt == request.time;
+    }
+
+    function validCommissionSettlement(orderId, driverId) {
+      return validCommissionOrderAndBalance(orderId, driverId)
+        && existsAfter(onlineCommissionHistoryDocument(orderId));
+    }
+
+    function validOwnOnlineCommissionHistoryCreate(entryId) {
+      let data = request.resource.data;
+      let driverId = linkedDriverId();
+      let order = getAfter(orderDocument(data.orderId)).data;
+      let rate = commissionRateForOrder(data.orderId);
+      return hasDriverAccount()
+        && entryId == data.orderId
+        && data.keys().hasOnly([
+          'driverId', 'driverNumber', 'orderId', 'orderNumber', 'source',
+          'commissionRate', 'commissionBaseAmount', 'commissionAmount', 'previousBalance', 'newBalance',
+          'difference', 'reason', 'changedAt', 'changedBy'
+        ])
+        && data.driverId == driverId
+        && data.driverNumber == getAfter(linkedDriverDocument()).data.driverNumber
+        && data.orderId is string
+        && data.orderId.size() > 0
+        && data.orderNumber is string
+        && data.orderNumber.size() <= 32
+        && data.source == 'online'
+        && data.commissionRate == rate
+        && data.commissionBaseAmount is number
+        && data.commissionAmount is number
+        && data.previousBalance is number
+        && data.newBalance is number
+        && data.difference is number
+        && data.reason == (meteredCargo(order) ? 'Комиссия ' + string(rate) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order) ? 'Комиссия ' + string(rate) + '% от оплаты перегона без подачи и обратного такси' : order.get('auctionRound', 0) > 0
+          ? 'Комиссия ' + string(rate) + '% от согласованной цены аукциона' : 'Комиссия ' + string(rate) + '% от максимальной цены онлайн-заказа')
+        && data.changedAt == request.time
+        && data.changedBy == request.auth.uid
+        && data.commissionBaseAmount == commissionBaseAmountForOrder(data.orderId)
+        && data.commissionAmount == commissionAmountForOrder(data.orderId)
+        && data.difference == data.commissionAmount
+        && data.previousBalance == get(driverDocument(driverId)).data.balance
+        && data.newBalance == getAfter(driverDocument(driverId)).data.balance
+        && validCommissionOrderAndBalance(data.orderId, driverId);
+    }
+
+    function driverAppliesOwnOnlineCommission(driverId) {
+      return isLinkedDriver(driverId)
+        && resource.data.balance is number
+        && request.resource.data.balance is number
+        && request.resource.data.lastCommissionOrderId is string
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'balance', 'lastCommissionOrderId', 'updatedAt'
+        ])
+        && validCommissionOrderAndBalance(request.resource.data.lastCommissionOrderId, driverId)
+        && request.resource.data.balance == resource.data.balance
+          + commissionAmountForOrder(request.resource.data.lastCommissionOrderId);
+    }
+
+    function validDriverStateData(data) {
+      return data.keys().hasOnly([
+          'driverId', 'status', 'activeOrderId', 'lastSeen', 'updatedAt'
+        ])
+        && data.driverId is string
+        && data.driverId == linkedDriverId()
+        && data.status is string
+        && data.status in ['offline', 'available', 'busy']
+        && data.activeOrderId is string
+        && data.activeOrderId.size() <= 128
+        && ((data.status == 'busy' && data.activeOrderId.size() > 0)
+          || (data.status != 'busy' && data.activeOrderId == ''))
+        && data.lastSeen == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function validOwnDriverStateCreate() {
+      return hasDriverAccount()
+        && validDriverStateData(request.resource.data)
+        && (request.resource.data.status == 'offline'
+          || (request.resource.data.status == 'available' && mayOpenOrders())
+          || (request.resource.data.status == 'busy'
+            && exists(orderDocument(request.resource.data.activeOrderId))
+            && get(orderDocument(request.resource.data.activeOrderId)).data.assignedDriverUid == request.auth.uid
+            && activeOrderStatus(get(orderDocument(request.resource.data.activeOrderId)).data.status)));
+    }
+
+    function validOwnDriverStateUpdate() {
+      return hasDriverAccount()
+        && resource.data.driverId == linkedDriverId()
+        && validDriverStateData(request.resource.data)
+        && (
+          (request.resource.data.status == resource.data.status
+            && request.resource.data.activeOrderId == resource.data.activeOrderId
+            && (resource.data.status != 'available' || mayOpenOrders()))
+          || (resource.data.status == 'offline'
+            && request.resource.data.status == 'available'
+            && mayOpenOrders())
+          || (resource.data.status == 'available'
+            && request.resource.data.status == 'offline')
+          || (resource.data.status == 'available'
+            && resource.data.activeOrderId == ''
+            && request.resource.data.status == 'busy'
+            && existsAfter(orderDocument(request.resource.data.activeOrderId))
+            && getAfter(orderDocument(request.resource.data.activeOrderId)).data.assignedDriverUid == request.auth.uid
+            && activeOrderStatus(getAfter(orderDocument(request.resource.data.activeOrderId)).data.status))
+          || (resource.data.status == 'busy'
+            && request.resource.data.status == 'available'
+            && request.resource.data.activeOrderId == ''
+            && existsAfter(orderDocument(resource.data.activeOrderId))
+            && (getAfter(orderDocument(resource.data.activeOrderId)).data.status == 'completed'
+              || getAfter(orderDocument(resource.data.activeOrderId)).data.status == 'cancelled'
+              || driverBecomesAvailableAfterRequeue(resource.data.activeOrderId)))
+        );
+    }
+
+    function validAuctionPrice(amount) {
+      return amount is int && amount >= 500 && amount <= 1000000;
+    }
+
+    function auctionOfferDocument(offerId) {
+      return /databases/$(database)/documents/auctionOffers/$(offerId);
+    }
+
+    function validOwnAuctionOffer(offerId) {
+      let data = request.resource.data;
+      return driverIsAvailable()
+        && data.keys().hasOnly(['orderId', 'driverUid', 'driverId', 'driverName', 'driverPhone',
+          'driverCar', 'driverColor', 'priceAmount', 'arrivalMinutes', 'round', 'status', 'expiresAt', 'updatedAt', 'commissionRate'])
+        && data.driverUid == request.auth.uid
+        && data.driverId == linkedDriverId()
+        && data.orderId is string
+        && offerId == data.orderId + '_' + request.auth.uid
+        && get(orderDocument(data.orderId)).data.status == 'bidding'
+        && get(orderDocument(data.orderId)).data.serviceType == 'auction'
+        && data.round == get(orderDocument(data.orderId)).data.auctionRound
+        && passengerEnabled(get(linkedDriverDocument()).data)
+        && data.driverName == get(linkedDriverDocument()).data.get('name', 'Водитель')
+        && data.driverPhone == get(linkedDriverDocument()).data.get('phone', '')
+        && data.driverCar == get(linkedDriverDocument()).data.get('car', '')
+        && data.driverColor == get(linkedDriverDocument()).data.get('color', '')
+        && canFundOrder(get(linkedDriverDocument()).data, data.priceAmount)
+        && (!hasFinanceSettings(get(linkedDriverDocument()).data) && !data.keys().hasAny(['commissionRate'])
+          || data.commissionRate == get(linkedDriverDocument()).data.get('commissionRate', 20))
+        && validAuctionPrice(data.priceAmount)
+        && data.arrivalMinutes is int && data.arrivalMinutes >= 1 && data.arrivalMinutes <= 120
+        && data.status == 'active'
+        && data.expiresAt is timestamp
+        && data.expiresAt > request.time
+        && data.expiresAt <= request.time + duration.value(3, 'm')
+        && data.updatedAt == request.time;
+    }
+
+    function validAuctionSelection(orderId, before, after) {
+      let offer = get(auctionOfferDocument(after.selectedOfferId)).data;
+      let accountPath = /databases/$(database)/documents/driverAccounts/$(offer.driverUid);
+      let statePath = /databases/$(database)/documents/driverStates/$(offer.driverUid);
+      return signedIn() && before.clientUid == request.auth.uid
+        && before.serviceType == 'auction' && before.status == 'bidding'
+        && after.status == 'accepted'
+        && after.selectedOfferId == orderId + '_' + offer.driverUid
+        && offer.orderId == orderId && offer.status == 'active'
+        && offer.round == before.auctionRound && offer.expiresAt > request.time
+        && get(accountPath).data.active == true && get(accountPath).data.driverId == offer.driverId
+        && get(driverDocument(offer.driverId)).data.status == 'active'
+        && passengerEnabled(get(driverDocument(offer.driverId)).data)
+        && validReservation(after, get(driverDocument(offer.driverId)).data)
+        && get(statePath).data.driverId == offer.driverId
+        && get(statePath).data.status == 'available' && get(statePath).data.activeOrderId == ''
+        && get(statePath).data.lastSeen > request.time - duration.value(2, 'm')
+        && after.assignedDriverUid == offer.driverUid && after.assignedDriverId == offer.driverId
+        && after.driverName == offer.driverName && after.driverPhone == offer.driverPhone
+        && after.driverCar == offer.driverCar && after.driverColor == offer.driverColor
+        && after.priceAmount == offer.priceAmount && after.priceText == string(offer.priceAmount) + ' ₸'
+        && after.arrivalMinutes == offer.arrivalMinutes
+        && after.acceptedAt == request.time && after.updatedAt == request.time
+        && after.diff(before).affectedKeys().hasOnly(['status', 'assignedDriverUid', 'assignedDriverId',
+          'driverName', 'driverPhone', 'driverCar', 'driverColor', 'priceAmount', 'priceText',
+          'selectedOfferId', 'arrivalMinutes', 'acceptedAt', 'updatedAt', 'commissionTerms'])
+        && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
+        && getAfter(statePath).data.lastSeen == request.time && getAfter(statePath).data.updatedAt == request.time;
+    }
+
+    function clientReservesAuctionDriver(accountUid) {
+      let orderId = request.resource.data.activeOrderId;
+      return signedIn() && resource.data.status == 'available'
+        && request.resource.data.status == 'busy'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeOrderId', 'lastSeen', 'updatedAt'])
+        && getAfter(orderDocument(orderId)).data.assignedDriverUid == accountUid
+        && validAuctionSelection(orderId, get(orderDocument(orderId)).data, getAfter(orderDocument(orderId)).data);
+    }
+
+    function financeSettings(data) {
+      return {'commissionRate': data.get('commissionRate', 20), 'debtMode': data.get('debtMode', 'unlimited'), 'debtLimit': data.get('debtLimit', 0)};
+    }
+
+    function hasFinanceSettings(data) {
+      return data.keys().hasAny(['commissionRate', 'debtMode', 'debtLimit']);
+    }
+
+    function validFinanceProfile(data) {
+      return !hasFinanceSettings(data) || (data.commissionRate is int && data.commissionRate >= 0 && data.commissionRate <= 100
+        && data.debtMode in ['none', 'limited', 'unlimited']
+        && data.debtLimit is int && data.debtLimit >= 0 && data.debtLimit <= 10000000
+        && (data.debtMode == 'limited' ? data.debtLimit > 0 : data.debtLimit == 0));
+    }
+
+    function financeAmount(price, rate) { return math.round(price * rate) / 100.0; }
+
+    function hasOrderFunds(driver) {
+      let passengerRate = passengerEnabled(driver) ? driver.get('commissionRate', 20) : 101;
+      let cargoRate = driver.get('cargoProfile', {}).get('status', '') == 'active' ? driver.cargoProfile.commissionRate : 101;
+      let rate = (passengerRate < cargoRate ? passengerRate : cargoRate);
+      let mode = driver.get('debtMode', 'unlimited');
+      let ceiling = mode == 'none' ? 0 : driver.get('debtLimit', 0);
+      return rate <= 100 && (mode == 'unlimited' || (rate == 0 ? driver.balance <= ceiling : driver.balance < ceiling));
+    }
+
+    function canFundOrder(driver, price) {
+      let mode = driver.get('debtMode', 'unlimited');
+      return driver.balance is number && price is number && price > 0 && price <= 10000000
+        && (mode == 'unlimited' || math.round((driver.balance + driver.get('carpoolReservedAmount', 0) + financeAmount(price, driver.get('commissionRate', 20))) * 100)
+          <= (mode == 'none' ? 0 : driver.debtLimit * 100));
+    }
+
+    function hasSoberFare(order) {
+      return order.get('serviceType', 'taxi') == 'soberDriver' && order.get('soberFare', null) != null;
+    }
+    function commissionBaseForData(order) {
+      let fare = order.get('soberFare', null);
+      return fare == null ? order.priceAmount
+        : (fare.pickupAmount == null || fare.returnAmount == null ? 0 : order.priceAmount - fare.pickupAmount - fare.returnAmount);
+    }
+    function validSoberFare(order) {
+      let fare = order.get('soberFare', null);
+      let amount = order.priceAmount;
+      return fare == null || (order.serviceType == 'soberDriver' && fare is map
+        && fare.keys().hasOnly(['schemaVersion', 'base', 'pickupAmount', 'returnAmount'])
+        && fare.schemaVersion == 1 && fare.base == 'Белоусовка'
+        && amount is int && amount >= 3800 && amount <= 10000000
+        && ((fare.pickupAmount == null && fare.returnAmount == null && order.get('calculatedPrice', null) == null)
+          || (fare.pickupAmount is int && fare.pickupAmount >= 0
+            && fare.returnAmount is int && fare.returnAmount >= 0
+            && fare.pickupAmount + fare.returnAmount < amount)));
+    }
+
+    function validReservation(order, driver) {
+      let terms = order.get('commissionTerms', null);
+      let financial = financeForOrder(order, driver);
+      let baseAmount = commissionBaseForData(order);
+      return canFundOrder(financial, baseAmount)
+        && ((!hasFinanceSettings(driver) && !hasSoberFare(order) && order.get('serviceType', 'taxi') != 'cargo' && terms == null)
+          || (terms is map && terms.keys().hasOnly(['rate', 'baseAmount', 'amount'])
+            && terms.rate == financial.commissionRate
+            && terms.baseAmount == baseAmount
+            && terms.amount == financeAmount(baseAmount, terms.rate)));
+    }
+
+    function financialHistoryDocument(entryId) {
+      return /databases/$(database)/documents/driverFinanceHistory/$(entryId);
+    }
+
+    function validFinanceAudit(driverId, before, after) {
+      let history = getAfter(financialHistoryDocument(after.financeChangeId)).data;
+      return !exists(financialHistoryDocument(after.financeChangeId))
+        && history.keys().hasOnly(['driverId', 'previous', 'next', 'changedAt', 'changedBy'])
+        && history.driverId == driverId && history.previous == before
+        && history.next == financeSettings(after)
+        && history.changedAt == request.time && history.changedBy == request.auth.uid;
+    }
+
+    function adminFinanceProfileCreate(driverId) {
+      return validFinanceProfile(request.resource.data)
+        && (!hasFinanceSettings(request.resource.data) || validFinanceAudit(driverId, null, request.resource.data));
+    }
+
+    function adminFinanceProfileUpdate(driverId) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['carpoolReservedAmount', 'carpoolActiveTripId'])
+        && validFinanceProfile(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['commissionRate', 'debtMode', 'debtLimit', 'financeChangeId'])
+          || (hasFinanceSettings(request.resource.data) && validFinanceAudit(driverId, financeSettings(resource.data), request.resource.data)));
+    }
+
+    function adminReservation(orderId, order) {
+      let driver = get(driverDocument(order.assignedDriverId)).data;
+      let statePath = /databases/$(database)/documents/driverStates/$(order.assignedDriverUid);
+      let accountPath = /databases/$(database)/documents/driverAccounts/$(order.assignedDriverUid);
+      return validReservation(order, driver)
+        && (!hasFinanceSettings(driver) && driver.get('cargoProfile', null) == null && order.get('serviceType', 'taxi') != 'cargo' && order.get('commissionTerms', null) == null
+          || (driver.status == 'active' && get(accountPath).data.active == true && get(accountPath).data.driverId == order.assignedDriverId
+            && (!exists(statePath) || (get(statePath).data.status != 'busy' && get(statePath).data.activeOrderId == ''))
+            && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
+            && getAfter(statePath).data.driverId == order.assignedDriverId));
+    }
+
+    function adminFinanceOrderCreate(orderId) {
+      let data = request.resource.data;
+      return validInitialCargo(data) && validSoberFare(data) && data.priceAmount is number && data.priceAmount > 0 && data.priceAmount <= 10000000
+        && (data.get('assignedDriverUid', '') == '' ? data.get('commissionTerms', null) == null : adminReservation(orderId, data));
+    }
+
+    function adminFinanceOrderUpdate(orderId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      let statePath = /databases/$(database)/documents/driverStates/$(before.get('assignedDriverUid', ''));
+      return (meteredCargo(before) && validCargoApproval())
+        || (validAdminCargoUpdate() && (
+          after.status == 'accepted' && (!activeOrderStatus(before.status) || changed.hasAny(['assignedDriverId', 'assignedDriverUid']))
+          ? adminReservation(orderId, after)
+          : ((!changed.hasAny(['commissionTerms', 'priceAmount']) || before.get('commissionTerms', null) == null)
+            && (before.get('commissionTerms', null) == null || !activeOrderStatus(before.status) || activeOrderStatus(after.status)
+              || (getAfter(statePath).data.status == 'available' && getAfter(statePath).data.activeOrderId == ''
+                && (after.status != 'completed' || validCommissionSettlement(orderId, before.assignedDriverId)))))
+        ));
+    }
+
+    function meteredCargo(data) {
+      return data.get('serviceType', '') == 'cargo' && data.get('cargoFare', null) != null;
+    }
+    function validInitialCargo(data) {
+      let fare = data.get('cargoFare', null);
+      return fare == null || (data.serviceType == 'cargo' && fare is map
+        && fare.keys().hasOnly(['schemaVersion', 'baseAmount', 'includedMinutes', 'kmRate', 'moversCount', 'moverAmount'])
+        && fare.schemaVersion == 1 && fare.baseAmount == 6000 && fare.includedMinutes == 60 && fare.kmRate == 250
+        && fare.moversCount is int && fare.moversCount >= 0 && fare.moversCount <= 2 && fare.moverAmount == fare.moversCount * 3000
+        && data.priceAmount == 6000 + fare.moverAmount
+        && !data.keys().hasAny(['cargoStartedAt', 'cargoFinishedAt', 'cargoReportedMeters', 'cargoConfirmedMeters', 'cargoConfirmedAt', 'cargoConfirmedBy']));
+    }
+    function validCargoMeters(meters) {
+      return meters is int && meters >= 0 && meters <= 10000000 && meters % 100 == 0;
+    }
+    function validCargoApproval() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let meters = after.get('cargoConfirmedMeters', -1);
+      let total = 6000 + before.get('cargoFare', {}).get('moverAmount', 0) + meters / 100 * 25;
+      let terms = after.get('commissionTerms', {});
+      return meteredCargo(before) && before.status == 'in_trip' && after.status == 'in_trip'
+        && before.get('cargoConfirmedAt', null) == null && before.get('cargoFinishedAt', null) is timestamp
+        && before.get('cancellationRequestStatus', '') != 'pending'
+        && validCargoMeters(meters)
+        && (meters == 0 || before.cargoFinishedAt > before.cargoStartedAt + duration.value(60, 'm'))
+        && after.diff(before).affectedKeys().hasOnly(['cargoConfirmedMeters', 'cargoConfirmedAt', 'cargoConfirmedBy', 'priceAmount', 'priceText', 'commissionTerms', 'updatedAt'])
+        && after.cargoConfirmedAt == request.time && after.cargoConfirmedBy == request.auth.uid && after.updatedAt == request.time
+        && after.priceAmount == total && after.priceText == string(int(total)) + ' ₸'
+        && terms.keys().hasOnly(['rate', 'baseAmount', 'amount']) && terms.rate == before.commissionTerms.rate
+        && terms.baseAmount == total && terms.amount == financeAmount(total, terms.rate);
+    }
+    function validAdminCargoUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return !after.diff(before).affectedKeys().hasAny(['cargoFare', 'cargoStartedAt', 'cargoFinishedAt', 'cargoReportedMeters', 'cargoConfirmedMeters', 'cargoConfirmedAt', 'cargoConfirmedBy'])
+        && (!meteredCargo(before) || ((before.get('cargoStartedAt', null) == null || !after.diff(before).affectedKeys().hasAny(['assignedDriverUid', 'assignedDriverId'])) && (!after.diff(before).affectedKeys().hasAny(['priceAmount', 'priceText']))
+          && (after.status != 'completed' || before.get('cargoConfirmedAt', null) is timestamp)));
+    }
+    function driverUpdatesCargoWork(orderId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return meteredCargo(before) && driverIsBusyWithOrder(orderId)
+        && before.assignedDriverUid == request.auth.uid && before.assignedDriverId == linkedDriverId()
+        && before.get('cancellationRequestStatus', '') != 'pending' && after.updatedAt == request.time
+        && ((before.status == 'arrived' && after.status == 'in_trip' && before.get('cargoStartedAt', null) == null
+          && after.cargoStartedAt == request.time && changed.hasOnly(['status', 'cargoStartedAt', 'updatedAt']))
+          || (before.status == 'in_trip' && after.status == 'in_trip' && before.get('cargoStartedAt', null) is timestamp
+            && before.get('cargoFinishedAt', null) == null && after.cargoFinishedAt == request.time
+            && validCargoMeters(after.cargoReportedMeters)
+            && (after.cargoReportedMeters == 0 || request.time > before.cargoStartedAt + duration.value(60, 'm'))
+            && changed.hasOnly(['cargoReportedMeters', 'cargoFinishedAt', 'updatedAt'])));
+    }
+
+    function validVehicleProfile(data) {
+      return (!data.keys().hasAny(['serviceCategories', 'passengerSeats']))
+        || (data.serviceCategories is list
+          && data.serviceCategories.hasAll(['sedan'])
+          && data.serviceCategories.hasOnly(['sedan', 'wagon', 'minivan'])
+          && data.serviceCategories.size() >= 1 && data.serviceCategories.size() <= 3
+          && data.serviceCategories.toSet().size() == data.serviceCategories.size()
+          && data.passengerSeats is int && data.passengerSeats >= 1 && data.passengerSeats <= 8
+          && (!data.serviceCategories.hasAny(['minivan']) || data.passengerSeats >= 5));
+    }
+
+    function passengerEnabled(driver) {
+      return driver.get('passengerEnabled', true) == true && driver.get('passengerStatus', 'active') == 'active';
+    }
+    function directionAllowed(order, driver) {
+      return (order.serviceType == 'cargo' && driver.get('cargoProfile', {}).get('status', '') == 'active')
+        || (order.serviceType in ['taxi', 'delivery', 'auction', 'soberDriver', 'assistance'] && passengerEnabled(driver)
+          && (order.serviceType != 'soberDriver' || driver.get('soberDriverEnabled', false) == true)
+          && (order.serviceType != 'assistance' || driver.get('assistanceEnabled', false) == true));
+    }
+    function vehicleForOrder(order, driver) {
+      return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+    }
+    function vehicleName(order, driver) {
+      let vehicle = vehicleForOrder(order, driver);
+      return vehicle.get('car', '') + (vehicle.get('plate', '') == '' ? '' : ' · ' + vehicle.plate);
+    }
+    function financeForOrder(order, driver) {
+      return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
+        'commissionRate': vehicleForOrder(order, driver).get('commissionRate', driver.get('commissionRate', 20))};
+    }
+    function validServiceProfiles(driver) {
+      let cargo = driver.get('cargoProfile', null);
+      return driver.get('carpoolEnabled', false) is bool
+        && (driver.get('carpoolCommissionRate', null) == null || (driver.carpoolCommissionRate is int && driver.carpoolCommissionRate >= 0 && driver.carpoolCommissionRate <= 100))
+        && driver.get('assistanceEnabled', false) is bool && driver.get('soberDriverEnabled', false) is bool && driver.get('passengerEnabled', true) is bool
+        && driver.get('passengerStatus', 'active') in ['active', 'paused', 'blocked']
+        && (cargo == null || (cargo is map && cargo.keys().hasOnly(['status', 'car', 'color', 'plate', 'bodyType', 'dimensions', 'payloadKg', 'commissionRate'])
+          && cargo.status in ['active', 'paused', 'blocked']
+          && cargo.car is string && cargo.car.size() <= 120
+          && cargo.color is string && cargo.color.size() <= 120
+          && cargo.plate is string && cargo.plate.size() <= 120
+          && cargo.bodyType is string && cargo.bodyType.size() <= 120
+          && cargo.dimensions is string && cargo.dimensions.size() <= 120
+          && cargo.payloadKg is number && cargo.payloadKg >= 0 && cargo.payloadKg <= 100000
+          && (cargo.status != 'active' || (cargo.car.size() > 0 && cargo.payloadKg > 0))
+          && cargo.commissionRate is int && cargo.commissionRate >= 0 && cargo.commissionRate <= 100));
+    }
+
+    function vehicleFitsOrder(order, driver) {
+      let category = order.get('vehicleCategory', 'sedan');
+      let passengers = order.get('passengerCount', 1);
+      let seats = driver.get('passengerSeats', 4);
+      return directionAllowed(order, driver) && (order.get('serviceType', 'taxi') != 'taxi'
+        || (category in ['sedan', 'wagon', 'minivan']
+          && (category == 'sedan' || driver.get('serviceCategories', ['sedan']).hasAny([category]))
+          && passengers is int && passengers >= 1 && passengers <= seats
+          && (category != 'minivan' || seats >= 5)));
+    }
+
+    function customerPricingConfig() {
+      let path = /databases/$(database)/documents/settings/customerPricing;
+      return exists(path) ? get(path).data : {};
+    }
+    function validQuickPercentage(values, index) {
+      return values.size() <= index || (values[index] is int && values[index] >= 1 && values[index] <= 100);
+    }
+    function validCustomerPricingConfig(data) {
+      return data.keys().hasOnly(['enabled', 'quickPercentages', 'minimumIncrease', 'maximumPrice', 'taxiMinimum', 'deliveryMinimum', 'updatedAt', 'updatedBy'])
+        && data.enabled is bool && data.quickPercentages is list && data.quickPercentages.size() <= 5
+        && validQuickPercentage(data.quickPercentages, 0) && validQuickPercentage(data.quickPercentages, 1)
+        && validQuickPercentage(data.quickPercentages, 2) && validQuickPercentage(data.quickPercentages, 3) && validQuickPercentage(data.quickPercentages, 4)
+        && data.minimumIncrease is int && data.minimumIncrease >= 1 && data.minimumIncrease <= 10000000
+        && data.maximumPrice is int && data.maximumPrice >= 1 && data.maximumPrice <= 10000000
+        && data.taxiMinimum is int && data.taxiMinimum >= 1 && data.taxiMinimum <= data.maximumPrice
+        && data.deliveryMinimum is int && data.deliveryMinimum >= 1 && data.deliveryMinimum <= data.maximumPrice;
+    }
+    function validCustomerPrice(data) {
+      let cfg = customerPricingConfig();
+      let calculated = data.get('calculatedPrice', null);
+      let offer = data.get('customerOfferPrice', null);
+      let amount = data.priceAmount;
+      let minimum = data.serviceType == 'soberDriver' ? 3800 : data.serviceType == 'delivery' ? cfg.get('deliveryMinimum', 1200) : cfg.get('taxiMinimum', 800);
+      return !data.keys().hasAny(['pricingType', 'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'customerIncreasedPrice', 'priceRevision', 'priceUpdatedAt', 'calculationType', 'routeDistanceMeters'])
+        || (data.serviceType in ['taxi', 'delivery', 'soberDriver']
+          && data.keys().hasAll(['calculatedPrice', 'customerOfferPrice'])
+          && amount is int && amount > 0 && amount <= 10000000
+          && data.finalDisplayedPrice == amount && data.priceText == string(amount) + ' ₸'
+          && data.priceRevision is int && data.priceRevision >= 0 && data.priceUpdatedAt is timestamp
+          && data.customerIncreasedPrice is bool
+          && (data.get('routeDistanceMeters', null) == null || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))
+          && ((calculated == null && offer == amount && data.pricingType == 'customer_offer_unavailable' && data.calculationType == 'unavailable' && amount >= minimum)
+            || (calculated is int && calculated > 0 && calculated <= 10000000 && amount >= calculated
+              && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
+              && ((offer == null && amount == calculated && data.pricingType == 'calculated')
+                || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated')))))
+          && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
+          && data.customerIncreasedPrice == (data.priceRevision > 0 || (calculated != null && amount > calculated)));
+    }
+    function clientRaisesOwnPrice(orderId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let cfg = customerPricingConfig();
+      let operation = after.get('lastPriceOperationId', '');
+      let changePath = /databases/$(database)/documents/orders/$(orderId)/priceChanges/$(operation);
+      let change = getAfter(changePath).data;
+      return signedIn() && before.clientUid == request.auth.uid && before.serviceType in ['taxi', 'delivery', 'soberDriver', 'assistance']
+        && before.status == 'searching' && before.get('assignedDriverUid', '') == ''
+        && cfg.get('enabled', true) == true
+        && after.diff(before).affectedKeys().hasOnly(['priceAmount', 'priceText', 'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType', 'calculationType', 'customerIncreasedPrice', 'priceRevision', 'previousPrice', 'lastPriceOperationId', 'priceUpdatedAt', 'updatedAt'])
+        && after.calculatedPrice == before.get('calculatedPrice', before.priceAmount)
+        && after.calculationType == before.get('calculationType', 'tariff')
+        && after.priceAmount >= before.priceAmount + cfg.get('minimumIncrease', 1)
+        && after.priceAmount <= cfg.get('maximumPrice', 1000000)
+        && after.customerOfferPrice == after.priceAmount && after.previousPrice == before.priceAmount
+        && after.priceRevision == before.get('priceRevision', 0) + 1
+        && after.priceUpdatedAt == request.time && after.updatedAt == request.time
+        && operation is string && operation.size() > 0 && operation.size() <= 80
+        && !exists(changePath) && existsAfter(changePath)
+        && change.clientUid == request.auth.uid && change.oldPrice == before.priceAmount
+        && change.newPrice == after.priceAmount && change.revision == after.priceRevision && change.changedAt == request.time
+        && (before.serviceType == 'assistance' ? validAssistancePrice(after) : validCustomerPrice(after));
+    }
+
+    function validVehicleFare(data) {
+      return !data.keys().hasAny(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax']) || validCategorizedFare(data);
+    }
+
+    function validCategorizedFare(data) {
+      let category = data.get('vehicleCategory', 'sedan');
+      let fare = data.get('calculatedPrice', data.priceAmount);
+      let factor = category == 'wagon' ? 120 : 150;
+      return (data.serviceType == 'taxi'
+          && data.keys().hasAll(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax'])
+          && category in ['sedan', 'wagon', 'minivan']
+          && data.passengerCount is int && data.passengerCount >= 1 && data.passengerCount <= 8
+          && data.basePriceMin is int && data.basePriceMin >= 0
+          && data.basePriceMax is int && data.basePriceMax >= data.basePriceMin && data.basePriceMax <= 10000000
+          && (fare == null || (fare is int && fare <= 10000000))
+          && (fare == null || ((category == 'sedan' && fare == data.basePriceMax)
+            || (category != 'sedan' && data.basePriceMin > 0
+              && fare % 100 == 0
+              && fare * 100 >= data.basePriceMax * factor
+              && (fare - 100) * 100 < data.basePriceMax * factor))));
+    }
+
+    function adminAssignsSuitableVehicle(data) {
+      return data.get('assignedDriverUid', '') == ''
+        || vehicleFitsOrder(data, get(driverDocument(data.assignedDriverId)).data);
+    }
+
+    function validAdminCategoryUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return validSoberFare(request.resource.data)
+        && (!changed.hasAny(['soberFare']) || (resource.data.status == 'searching' && resource.data.get('assignedDriverUid', '') == ''
+          && request.resource.data.status == 'searching' && request.resource.data.get('assignedDriverUid', '') == ''))
+        && request.resource.data.serviceType == resource.data.serviceType
+        && (!activeOrderStatus(resource.data.status) || !activeOrderStatus(request.resource.data.status) || !changed.hasAny(['driverCar', 'driverColor']))
+        && (!changed.hasAny(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax', 'priceAmount'])
+          || validVehicleFare(request.resource.data))
+        && (!changed.hasAny(['assignedDriverUid', 'assignedDriverId', 'vehicleCategory', 'passengerCount'])
+          || adminAssignsSuitableVehicle(request.resource.data));
+    }
+
+    function validRouteCoordinate(point) {
+      // keys() requires a map; abs() requires numbers; missing coordinates deny access.
+      return point == null || (point.keys().hasOnly(['lat', 'lon'])
+        && math.abs(point.lat) <= 90 && math.abs(point.lon) <= 180);
+    }
+
+    function validRouteCoordinates(data) {
+      let points = data.get('routeCoordinates', []);
+      let size = points.size();
+      return !data.keys().hasAny(['routeCoordinates']) || (points is list
+        && size == data.stops.size() + 2 && size >= 2 && size <= 7
+        && validRouteCoordinate(points[0]) && validRouteCoordinate(points[1])
+        && (size < 3 || validRouteCoordinate(points[2]))
+        && (size < 4 || validRouteCoordinate(points[3]))
+        && (size < 5 || validRouteCoordinate(points[4]))
+        && (size < 6 || validRouteCoordinate(points[5]))
+        && (size < 7 || validRouteCoordinate(points[6])));
+    }
+
+    function validClientOrderCreate() {
+      let data = request.resource.data;
+      let kind = data.serviceType;
+      let details = data.get('serviceDetails', {});
+      let priced = data.keys().hasAny(['pricingType']);
+      return signedIn()
+        && data.clientUid == request.auth.uid && data.source == 'online'
+        && data.keys().hasOnly([
+          'orderNumber', 'serviceType', 'source', 'clientUid',
+          'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor',
+          'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status',
+          'createdAt', 'updatedAt', 'proposedPrice', 'auctionRound',
+          'vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax',
+          'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType', 'calculationType',
+          'priceUpdatedAt', 'customerIncreasedPrice', 'priceRevision', 'routeDistanceMeters', 'routeCoordinates', 'soberFare'
+        ])
+        && kind in ['taxi', 'delivery', 'auction', 'soberDriver']
+        && validSoberFare(data)
+        && (kind != 'soberDriver' || (data.get('soberFare', null) != null
+          && priced
+          && get(/databases/$(database)/documents/settings/soberDriverBooking).data.schemaVersion == 1))
+        && validVehicleFare(data)
+        && validCustomerPrice(data)
+        && (!priced || (data.priceRevision == 0 && data.priceUpdatedAt == request.time))
+        && ((kind == 'auction' && data.status == 'bidding')
+          || (kind != 'auction' && data.status == 'searching'
+            && !data.keys().hasAny(['proposedPrice', 'auctionRound'])))
+        && data.orderNumber is string
+        && data.orderNumber.size() > 0
+        && data.orderNumber.size() <= 32
+        && data.fromAddress is string
+        && data.fromAddress.size() > 0
+        && data.fromAddress.size() <= 240
+        && data.toAddress is string
+        && data.toAddress.size() > 0
+        && data.toAddress.size() <= 240
+        && data.stops is list
+        && data.stops.size() <= 5
+        && validRouteCoordinates(data)
+        && data.wishes is string
+        && data.wishes.size() <= 500
+        && data.scheduledFor is string
+        && data.scheduledFor.size() <= 40
+        && data.direction is string
+        && data.direction.size() <= 120
+        // Structured pricing above already validates these fields and their bounds.
+        && (priced || (data.priceText is string && data.priceText.size() <= 80
+          && data.priceAmount is number && data.priceAmount > 0 && data.priceAmount <= 10000000))
+        && (kind == 'taxi' ? !data.keys().hasAny(['serviceDetails'])
+          : kind == 'auction' ? (!data.keys().hasAny(['serviceDetails'])
+            && validAuctionPrice(data.proposedPrice)
+            && data.priceAmount == data.proposedPrice
+            && data.priceText == string(data.proposedPrice) + ' ₸' && data.auctionRound == 1)
+          : kind == 'soberDriver' ? (details is map
+            && details.keys().hasOnly(['carModel', 'transmission'])
+            && details.carModel is string
+            && details.carModel.size() > 0 && details.carModel.size() <= 120
+            && details.transmission in ['manual', 'automatic'])
+          : (details is map
+            && details.keys().hasOnly(['store', 'items'])
+            && details.store is string && details.store.size() <= 160
+            && details.items is string
+            && details.items.size() > 0 && details.items.size() <= 700))
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function validClientCargoCreate() {
+      let data = request.resource.data;
+      return signedIn() && data.serviceType == 'cargo' && data.source == 'online' && data.clientUid == request.auth.uid
+        && data.keys().hasOnly(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status', 'createdAt', 'updatedAt', 'routeCoordinates', 'cargoFare'])
+        && data.get('cargoFare', null) != null && validInitialCargo(data)
+        && get(/databases/$(database)/documents/settings/cargoBooking).data.schemaVersion == 1
+        && data.status == 'searching' && data.priceText == 'Предварительно: ' + string(data.priceAmount) + ' ₸'
+        && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 32
+        && data.fromAddress is string && data.fromAddress.size() > 0 && data.fromAddress.size() <= 240
+        && data.toAddress is string && data.toAddress.size() > 0 && data.toAddress.size() <= 240
+        && data.stops is list && data.stops.size() <= 5 && validRouteCoordinates(data)
+        && data.wishes is string && data.wishes.size() <= 500
+        && data.scheduledFor is string && data.scheduledFor.size() <= 40
+        && data.direction is string && data.direction.size() <= 120
+        && data.serviceDetails.keys().hasOnly(['description']) && data.serviceDetails.description is string
+        && data.serviceDetails.description.size() > 0 && data.serviceDetails.description.size() <= 700
+        && data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function validAssistancePrice(data) {
+      let cfg = customerPricingConfig();
+      let amount = data.priceAmount;
+      return data.serviceType == 'assistance' && cfg.get('enabled', true) == true
+        && amount is int && amount >= 1500 && amount <= cfg.get('maximumPrice', 1000000)
+        && data.calculatedPrice == null && data.customerOfferPrice == amount && data.finalDisplayedPrice == amount
+        && data.priceText == string(amount) + ' ₸'
+        && data.pricingType == 'customer_offer_unavailable' && data.calculationType == 'unavailable'
+        && data.priceRevision is int && data.priceRevision >= 0 && data.priceUpdatedAt is timestamp
+        && data.customerIncreasedPrice == (data.priceRevision > 0);
+    }
+    function validClientAssistanceCreate() {
+      let data = request.resource.data;
+      let details = data.get('serviceDetails', {});
+      return signedIn() && data.serviceType == 'assistance' && data.source == 'online' && data.clientUid == request.auth.uid
+        && data.keys().hasOnly(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status', 'createdAt', 'updatedAt', 'routeCoordinates',
+          'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType', 'calculationType', 'priceUpdatedAt', 'customerIncreasedPrice', 'priceRevision'])
+        && get(/databases/$(database)/documents/settings/assistanceBooking).data.schemaVersion == 1
+        && validAssistancePrice(data) && data.priceRevision == 0 && data.priceUpdatedAt == request.time
+        && data.status == 'searching'
+        && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 32
+        && data.fromAddress is string && data.fromAddress.size() > 0 && data.fromAddress.size() <= 240
+        && data.toAddress == 'Помощь: ' + details.assistanceType
+        && data.stops == [] && validRouteCoordinates(data)
+        && (!data.keys().hasAny(['routeCoordinates']) || data.routeCoordinates[1] == null)
+        && data.wishes is string && data.wishes.size() <= 500 && data.scheduledFor == ''
+        && data.direction is string && data.direction.size() <= 120
+        && details.keys().hasOnly(['assistanceType', 'carModel', 'licencePlate', 'task'])
+        && details.assistanceType in ['Подкачать колесо', 'Прикурить автомобиль', 'Прочее поручение/помощь']
+        && details.carModel is string && details.carModel.size() <= 120
+        && details.licencePlate is string && details.licencePlate.size() <= 32
+        && details.task is string && details.task.size() <= 700
+        && (details.assistanceType != 'Прочее поручение/помощь' || details.task.size() > 0)
+        && data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function clientCancelsOwnSearchingOrder() {
+      return signedIn()
+        && resource.data.clientUid == request.auth.uid
+        && resource.data.status in ['searching', 'bidding']
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.cancelledBy == 'client'
+        && request.resource.data.cancelledAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'cancelledBy', 'cancelledAt', 'updatedAt'
+        ]);
+    }
+
+    function clientRequestsCancellationAfterAssignment() {
+      return signedIn()
+        && resource.data.clientUid == request.auth.uid
+        && resource.data.status in ['accepted', 'en_route', 'arrived']
+        && resource.data.assignedDriverUid is string
+        && resource.data.assignedDriverUid.size() > 0
+        && resource.data.get('cancellationRequestStatus', '') != 'pending'
+        && request.resource.data.cancellationRequestStatus == 'pending'
+        && request.resource.data.cancellationReason is string
+        && request.resource.data.cancellationReason in [
+          'plans_changed', 'no_longer_needed', 'called_other_taxi', 'other'
+        ]
+        && request.resource.data.cancellationRequestedBy == 'client'
+        && request.resource.data.cancellationRequestedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'cancellationRequestStatus', 'cancellationReason', 'cancellationRequestedBy',
+          'cancellationRequestedAt', 'updatedAt'
+        ]);
+    }
+
+    function driverAcceptsSearchingOrder(orderId) {
+      let driverId = linkedDriverId();
+      let driver = get(driverDocument(driverId)).data;
+      return driverIsAvailable()
+        && vehicleFitsOrder(resource.data, driver)
+        && validReservation(request.resource.data, driver)
+        && resource.data.status == 'searching'
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.assignedDriverUid == request.auth.uid
+        && request.resource.data.assignedDriverId == driverId
+        && request.resource.data.driverName == driver.get('name', 'Водитель')
+        && request.resource.data.driverPhone == driver.get('phone', '')
+        && request.resource.data.driverCar == vehicleName(resource.data, driver)
+        && request.resource.data.driverColor == vehicleForOrder(resource.data, driver).get('color', '')
+        && request.resource.data.acceptedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'assignedDriverUid', 'assignedDriverId',
+          'driverName', 'driverPhone', 'driverCar', 'driverColor',
+          'acceptedAt', 'updatedAt', 'commissionTerms'
+        ])
+        && driverBecomesBusyWithOrder(orderId);
+    }
+
+    function validDriverStatusTransition() {
+      return (resource.data.status == 'accepted' && request.resource.data.status == 'arrived')
+        || (resource.data.status == 'accepted' && request.resource.data.status == 'en_route')
+        || (resource.data.status == 'en_route' && request.resource.data.status == 'arrived')
+        || (resource.data.status == 'arrived' && request.resource.data.status == 'completed')
+        || (resource.data.status == 'arrived' && request.resource.data.status == 'in_trip')
+        || (resource.data.status == 'in_trip' && request.resource.data.status == 'completed');
+    }
+
+    function assignedDriverAdvancesOrder(orderId) {
+      return driverIsBusyWithOrder(orderId)
+        && (!meteredCargo(resource.data) || (!(request.resource.data.status in ['in_trip', 'completed'])
+          || (request.resource.data.status == 'completed' && resource.data.get('cargoConfirmedAt', null) is timestamp)))
+        && resource.data.assignedDriverUid == request.auth.uid
+        && resource.data.assignedDriverId == linkedDriverId()
+        && resource.data.get('cancellationRequestStatus', '') != 'pending'
+        && validDriverStatusTransition()
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.resource.data.status != 'completed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+          || (request.resource.data.status == 'completed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'updatedAt', 'commissionRate', 'commissionAmount',
+              'commissionBaseAmount', 'commissionBalanceBefore', 'commissionBalanceAfter', 'commissionChargedAt'
+            ])
+            && validCommissionSettlement(orderId, linkedDriverId())
+            && driverBecomesAvailableAfter(orderId))
+        );
+    }
+
+    function requeueableDriverOrderStatus(status) {
+      return status == 'accepted'
+        || status == 'en_route'
+        || status == 'arrived';
+    }
+
+    function assignedDriverReturnsOrderToSearch(orderId) {
+      return driverIsBusyWithOrder(orderId)
+        && resource.data.assignedDriverUid == request.auth.uid
+        && resource.data.assignedDriverId == linkedDriverId()
+        && resource.data.get('cancellationRequestStatus', '') != 'pending'
+        && requeueableDriverOrderStatus(resource.data.status)
+        && ((resource.data.get('auctionRound', 0) > 0
+            && request.resource.data.status == 'bidding'
+            && request.resource.data.auctionRound == resource.data.auctionRound + 1
+            && request.resource.data.selectedOfferId == ''
+            && request.resource.data.arrivalMinutes == 0
+            && request.resource.data.priceAmount == resource.data.proposedPrice
+            && request.resource.data.priceText == string(resource.data.proposedPrice) + ' ₸')
+          || (resource.data.get('auctionRound', 0) == 0
+            && request.resource.data.status == 'searching'
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText'])))
+        && request.resource.data.assignedDriverUid == ''
+        && request.resource.data.assignedDriverId == ''
+        && request.resource.data.driverName == ''
+        && request.resource.data.driverPhone == ''
+        && request.resource.data.driverCar == ''
+        && request.resource.data.driverColor == ''
+        && request.resource.data.get('commissionTerms', null) == null
+        && request.resource.data.requeueReason is string
+        && request.resource.data.requeueReason in ['car_issue', 'cannot_continue', 'other']
+        && request.resource.data.requeuedBy == 'driver'
+        && request.resource.data.requeuedByDriverId == linkedDriverId()
+        && request.resource.data.requeuedAt == request.time
+        && request.resource.data.requeueCount is number
+        && request.resource.data.requeueCount == resource.data.get('requeueCount', 0) + 1
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'assignedDriverUid', 'assignedDriverId',
+          'driverName', 'driverPhone', 'driverCar', 'driverColor',
+          'requeueReason', 'requeuedBy', 'requeuedByDriverId', 'requeuedAt', 'requeueCount', 'updatedAt',
+          'auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText', 'commissionTerms'
+        ])
+        && driverBecomesAvailableAfterRequeue(orderId);
+    }
+
+    function validClientContactCreate(orderId) {
+      return signedIn()
+        && request.resource.data.keys().hasOnly([
+          'clientUid', 'customerName', 'customerPhone', 'passengerPhone',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 80
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.size() >= 10
+        && request.resource.data.customerPhone.size() <= 32
+        && request.resource.data.passengerPhone is string
+        && request.resource.data.passengerPhone.size() <= 32
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(orderDocument(orderId))
+        && getAfter(orderDocument(orderId)).data.clientUid == request.auth.uid;
+    }
+
+    function validDriverMessageData(data) {
+      return data.keys().hasOnly([
+          'driverUid', 'driverId', 'driverName', 'driverCar', 'sender',
+          'text', 'createdAt', 'readByDispatcher', 'dispatcherReadAt'
+        ])
+        && data.driverUid is string
+        && data.driverUid.size() > 0
+        && data.driverUid.size() <= 128
+        && data.driverId is string
+        && data.driverId.size() > 0
+        && data.driverId.size() <= 128
+        && data.driverName is string
+        && data.driverName.size() > 0
+        && data.driverName.size() <= 80
+        && data.driverCar is string
+        && data.driverCar.size() <= 160
+        && data.sender is string
+        && data.sender in ['driver', 'dispatcher']
+        && data.text is string
+        && data.text.size() > 0
+        && data.text.size() <= 500
+        && data.createdAt == request.time
+        && data.readByDispatcher is bool;
+    }
+
+    function validOwnDriverMessageCreate() {
+      return hasDriverAccount()
+        && exists(linkedDriverDocument())
+        && validDriverMessageData(request.resource.data)
+        && request.resource.data.driverUid == request.auth.uid
+        && request.resource.data.driverId == linkedDriverId()
+        && request.resource.data.driverName == get(linkedDriverDocument()).data.get('name', 'Водитель')
+        && request.resource.data.driverCar == vehicleName(resource.data, get(linkedDriverDocument()).data)
+        && request.resource.data.sender == 'driver'
+        && request.resource.data.readByDispatcher == false
+        && request.resource.data.dispatcherReadAt == null;
+    }
+
+    function validAdminDriverMessageCreate() {
+      return isAdmin()
+        && validDriverMessageData(request.resource.data)
+        && request.resource.data.sender == 'dispatcher'
+        && request.resource.data.readByDispatcher == true
+        && request.resource.data.dispatcherReadAt == request.time;
+    }
+
+    function adminMarksDriverMessageRead() {
+      return isAdmin()
+        && resource.data.sender == 'driver'
+        && resource.data.readByDispatcher == false
+        && request.resource.data.readByDispatcher == true
+        && request.resource.data.dispatcherReadAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'readByDispatcher', 'dispatcherReadAt'
+        ]);
+    }
+
+    // Первую запись администратора владелец проекта создаёт вручную в консоли.
+    // Клиентский сайт не может назначить администратора сам себе.
+    match /admins/{adminId} {
+      allow read: if signedIn() && (request.auth.uid == adminId || isAdmin());
+      allow write: if false;
+    }
+
+    match /drivers/{driverId} {
+      allow read: if isAdmin() || isLinkedDriver(driverId);
+      allow create: if isAdmin() && !request.resource.data.keys().hasAny(['carpoolReservedAmount', 'carpoolActiveTripId']) && validServiceProfiles(request.resource.data) && validVehicleProfile(request.resource.data) && adminFinanceProfileCreate(driverId);
+      allow delete: if isAdmin() && resource.data.get('carpoolActiveTripId', '') == '' && resource.data.get('carpoolReservedAmount', 0) == 0;
+      allow update: if (isAdmin() && validServiceProfiles(request.resource.data) && validVehicleProfile(request.resource.data) && adminFinanceProfileUpdate(driverId)) || driverAppliesOwnOnlineCommission(driverId);
+    }
+
+    match /driverServiceHistory/{entryId} {
+      allow read: if isAdmin() || isLinkedDriver(resource.data.driverId);
+      allow create: if isAdmin() && request.resource.data.changedAt == request.time && request.resource.data.changedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /driverAccounts/{accountUid} {
+      allow read: if signedIn() && (request.auth.uid == accountUid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Один документ — одно устройство водителя. Сам водитель не читает токен,
+    // а только обновляет его при разрешении системных уведомлений.
+    match /driverPushTokens/{tokenId} {
+      allow read: if isAdmin();
+      allow create: if hasDriverAccount()
+        && request.resource.data.keys().hasOnly(['uid', 'driverId', 'token', 'enabled', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.driverId == linkedDriverId()
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time;
+      allow update: if hasDriverAccount()
+        && resource.data.uid == request.auth.uid
+        && resource.data.driverId == linkedDriverId()
+        && request.resource.data.keys().hasOnly(['uid', 'driverId', 'token', 'enabled', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.driverId == resource.data.driverId
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['token', 'enabled', 'updatedAt']);
+      allow delete: if hasDriverAccount()
+        && resource.data.uid == request.auth.uid
+        && resource.data.driverId == linkedDriverId();
+    }
+
+    match /driverStates/{accountUid} {
+      allow read: if signedIn() && (request.auth.uid == accountUid || isAdmin());
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == accountUid && validOwnDriverStateCreate());
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == accountUid && validOwnDriverStateUpdate())
+        || clientReservesAuctionDriver(accountUid);
+      allow delete: if isAdmin();
+    }
+
+    match /driverFinanceHistory/{entryId} {
+      allow read: if isAdmin() || isLinkedDriver(resource.data.driverId);
+      allow create: if isAdmin()
+        && getAfter(driverDocument(request.resource.data.driverId)).data.financeChangeId == entryId
+        && validFinanceAudit(request.resource.data.driverId,
+          exists(driverDocument(request.resource.data.driverId)) ? financeSettings(get(driverDocument(request.resource.data.driverId)).data) : null,
+          getAfter(driverDocument(request.resource.data.driverId)).data);
+      allow update, delete: if false;
+    }
+
+    match /balanceHistory/{entryId} {
+      // Перед завершением водитель читает документ с ID заказа, чтобы не списать
+      // комиссию дважды. Разрешаем отсутствие только для своего текущего заказа.
+      allow get: if isAdmin()
+        || (hasDriverAccount()
+          && (
+            (exists(onlineCommissionHistoryDocument(entryId))
+              && resource.data.driverId == linkedDriverId())
+            || (!exists(onlineCommissionHistoryDocument(entryId))
+              && driverIsBusyWithOrder(entryId)
+              && exists(orderDocument(entryId))
+              && get(orderDocument(entryId)).data.assignedDriverUid == request.auth.uid
+              && get(orderDocument(entryId)).data.assignedDriverId == linkedDriverId()
+              && get(orderDocument(entryId)).data.status in ['arrived', 'in_trip'])
+          ));
+      allow list: if isAdmin()
+        || (hasDriverAccount() && resource.data.driverId == linkedDriverId());
+      allow create: if isAdmin() || (signedIn() && validOwnOnlineCommissionHistoryCreate(entryId));
+      allow update, delete: if false;
+    }
+
+    match /driverMessages/{messageId} {
+      allow read: if isAdmin()
+        || (hasDriverAccount()
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.driverId == linkedDriverId());
+      allow create: if validOwnDriverMessageCreate() || validAdminDriverMessageCreate();
+      allow update: if adminMarksDriverMessageRead();
+      allow delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read: if settingId in ['customerPricing', 'driverServices'] || isAdmin() || (settingId == 'driverPortal' && mayOpenOrders());
+      // A successful server read, even for an absent document, confirms v73 coordinate support.
+      allow get: if settingId in ['bookingCoordinates', 'soberDriverBooking', 'cargoBooking', 'assistanceBooking', 'carpoolBooking'];
+      allow create, update: if isAdmin() && (settingId != 'customerPricing' || validCustomerPricingConfig(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+
+    // Poputki commands use callable functions. Public trip cards contain no phone numbers.
+    function mayReadPassengerRequests() {
+      return mayOpenOrders()
+        && get(linkedDriverDocument()).data.get('passengerEnabled', true) == true
+        && get(linkedDriverDocument()).data.get('passengerStatus', 'active') == 'active'
+        && get(linkedDriverDocument()).data.get('carpoolEnabled', false) == true;
+    }
+    match /passenger_requests/{requestId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || isAdmin()
+        || (mayReadPassengerRequests() && resource.data.status == 'open'));
+      allow write: if false;
+    }
+    match /passenger_request_contacts/{requestId} {
+      allow get: if signedIn() && (resource.data.clientUid == request.auth.uid || isAdmin()
+        || (mayReadPassengerRequests()
+          && get(/databases/$(database)/documents/passenger_requests/$(requestId)).data.status == 'open'
+          && get(/databases/$(database)/documents/passenger_requests/$(requestId)).data.departureAt > request.time));
+      allow list, write: if false;
+    }
+    match /carpoolTrips/{tripId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /carpoolBookings/{bookingId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    match /carpoolContacts/{bookingId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    match /carpoolTripContacts/{tripId} {
+      allow read: if signedIn() && (resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    // Legacy boarding codes are retired; the driver starts the whole trip.
+    match /carpoolBoardingCodes/{bookingId} {
+      allow read, write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow create: if validClientOrderCreate() || validClientCargoCreate() || validClientAssistanceCreate()
+        || (isAdmin() && validVehicleFare(request.resource.data) && adminAssignsSuitableVehicle(request.resource.data) && adminFinanceOrderCreate(orderId));
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.clientUid == request.auth.uid)
+        || (mayOpenOrders() && resource.data.status in ['searching', 'bidding'] && directionAllowed(resource.data, get(linkedDriverDocument()).data))
+        || (signedIn() && resource.data.get('assignedDriverUid', '') == request.auth.uid);
+      allow get: if signedIn() && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(orderDocument(orderId));
+      allow update: if (isAdmin() && validAdminCategoryUpdate() && adminFinanceOrderUpdate(orderId))
+        || (resource.data.clientUid == request.auth.uid
+          && (clientCancelsOwnSearchingOrder() || clientRequestsCancellationAfterAssignment() || clientRaisesOwnPrice(orderId)))
+        || (resource.data.status == 'bidding' && request.resource.data.status == 'accepted'
+          && validAuctionSelection(orderId, resource.data, request.resource.data))
+        || (resource.data.status == 'searching' && request.resource.data.status == 'accepted'
+          && driverAcceptsSearchingOrder(orderId))
+        || (resource.data.get('assignedDriverUid', '') == request.auth.uid
+          && ((request.resource.data.status in ['searching', 'bidding'] && assignedDriverReturnsOrderToSearch(orderId))
+            || (!(request.resource.data.status in ['searching', 'bidding']) && ((request.resource.data.status == 'in_trip' && driverUpdatesCargoWork(orderId)) || assignedDriverAdvancesOrder(orderId)))));
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId}/priceChanges/{operationId} {
+      allow read: if isAdmin() || (signedIn() && get(orderDocument(orderId)).data.clientUid == request.auth.uid);
+      allow create: if signedIn()
+        && get(orderDocument(orderId)).data.clientUid == request.auth.uid
+        && get(orderDocument(orderId)).data.status == 'searching'
+        && getAfter(orderDocument(orderId)).data.lastPriceOperationId == operationId
+        && getAfter(orderDocument(orderId)).data.priceRevision == get(orderDocument(orderId)).data.get('priceRevision', 0) + 1
+        && request.resource.data.keys().hasOnly(['clientUid', 'oldPrice', 'newPrice', 'revision', 'changedAt'])
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.oldPrice == get(orderDocument(orderId)).data.priceAmount
+        && request.resource.data.newPrice == getAfter(orderDocument(orderId)).data.priceAmount
+        && request.resource.data.revision == getAfter(orderDocument(orderId)).data.priceRevision
+        && request.resource.data.changedAt == request.time;
+    }
+
+    match /auctionOffers/{offerId} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.driverUid == request.auth.uid
+        || get(orderDocument(resource.data.orderId)).data.clientUid == request.auth.uid));
+      allow create: if validOwnAuctionOffer(offerId);
+      allow update: if signedIn() && resource.data.driverUid == request.auth.uid
+        && (validOwnAuctionOffer(offerId)
+          || (request.resource.data.status == 'withdrawn' && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])));
+      allow delete: if false;
+    }
+
+    match /orderContacts/{orderId} {
+      allow create: if isAdmin() || validClientContactCreate(orderId);
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.clientUid == request.auth.uid)
+        || (signedIn()
+          && exists(orderDocument(orderId))
+          && get(orderDocument(orderId)).data.get('assignedDriverUid', '') == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

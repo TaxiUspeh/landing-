@@ -49,12 +49,12 @@ if [[ ! -s "$ROOT/firestore.rules" ]]; then
 fi
 cp "$ROOT/firestore.rules" "$WORKTREE/firestore.rules"
 git -C "$WORKTREE" add -- firestore.rules
-printf '  + firestore.rules (текущая рабочая копия)\\n'
+printf '  + firestore.rules (текущая рабочая копия)\n'
 
 echo "4/5 Проверяю состав диагностического коммита..."
 git -C "$WORKTREE" diff --cached --stat
-if git -C "$WORKTREE" diff --cached --name-only | grep -Ev '^(tests/firestore/|firestore\\.rules$)' >/dev/null; then
-  echo "ОШИБКА: обнаружен файл вне tests/firestore. Отправка отменена."
+if git -C "$WORKTREE" diff --cached --name-only | grep -Ev '^(tests/firestore/|firestore\.rules$)' >/dev/null; then
+  echo "ОШИБКА: обнаружен неожиданный файл. Отправка отменена."
   exit 1
 fi
 

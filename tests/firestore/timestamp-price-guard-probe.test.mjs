@@ -11,18 +11,28 @@ const env = await initializeTestEnvironment({
   }
 });
 
-async function expectNormalDeny(write, label) {
+const results = [];
+async function recordDeny(write, label) {
   let error;
   try { await write(); } catch (caught) { error = caught; }
-  if (!error) throw new Error(label + ': write unexpectedly succeeded');
+  if (!error) {
+    results.push({ label, outcome: 'UNEXPECTED_ALLOW' });
+    console.log('FAIL ' + label + ': write unexpectedly succeeded');
+    return;
+  }
   const message = String(error.message || error);
-  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
-    throw new Error(label + ': evaluator error instead of normal deny: ' + message);
+  if (/evaluation\\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+    results.push({ label, outcome: 'EVALUATOR_ERROR', message });
+    console.log('EVALUATOR_ERROR ' + label + ': ' + message);
+    return;
   }
   if (error.code !== 'permission-denied') {
-    throw new Error(label + ': expected permission-denied, got ' + error.code + ': ' + message);
+    results.push({ label, outcome: 'UNEXPECTED_ERROR', message });
+    console.log('FAIL ' + label + ': expected permission-denied, got ' + error.code + ': ' + message);
+    return;
   }
-  console.log('PASS ' + label);
+  results.push({ label, outcome: 'NORMAL_DENY' });
+  console.log('PASS ' + label + ' denied normally');
 }
 
 try {
@@ -35,47 +45,50 @@ try {
   });
   console.log('PASS positive price with server timestamp');
 
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'priceOrders', 'zero-no-time'), { priceAmount: 0 }),
     'zero price without timestamp'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'priceOrders', 'zero-literal-time'), {
       priceAmount: 0, createdAt: Timestamp.now()
     }),
     'zero price with literal timestamp'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'priceOrders', 'zero-server-created'), {
       priceAmount: 0, createdAt: serverTimestamp()
     }),
     'zero price with serverTimestamp in createdAt'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'priceOrders', 'zero-server-updated'), {
       priceAmount: 0, updatedAt: serverTimestamp()
     }),
     'zero price with serverTimestamp in updatedAt'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'flagOrders', 'false-server'), {
       allowed: false, createdAt: serverTimestamp()
     }),
     'false boolean predicate with serverTimestamp'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(db, 'alwaysDeniedOrders', 'server'), {
       createdAt: serverTimestamp()
     }),
     'unconditional deny with serverTimestamp'
   );
-  await expectNormalDeny(
+  await recordDeny(
     () => setDoc(doc(unauth, 'authOrders', 'server'), {
       priceAmount: 1, createdAt: serverTimestamp()
     }),
     'authentication predicate deny with serverTimestamp'
   );
 
+  const failures = results.filter(x => x.outcome !== 'NORMAL_DENY');
+  console.log('TIMESTAMP_PRICE_GUARD_RESULTS ' + JSON.stringify(results));
+  if (failures.length) throw new Error(failures.length + ' denied-write probe(s) did not produce normal permission-denied');
   console.log('TIMESTAMP_PRICE_GUARD_PROBE_PASSED');
 } finally {
   await env.cleanup();

@@ -82,7 +82,7 @@ jobs:
             echo "::warning::The rejected serverTimestamp probe produced a generic evaluator diagnostic; it is recorded separately from the 1000-expression limit."
           fi
           if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
-          grep -Fq 'TIMESTAMP_PRICE_GUARD_PROBE_PASSED' "$LOG"
+          grep -Fq 'TIMESTAMP_PRICE_GUARD_PROBE_COMPLETED' "$LOG"
 
       - name: Run unchanged main rules as a diagnostic control
         if: always()

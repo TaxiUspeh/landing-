@@ -731,7 +731,7 @@ service cloud.firestore {
         && (size < 5 || validRouteCoordinate(points[4]))
         && (size < 6 || validRouteCoordinate(points[5]))
         && (size < 7 || (validRouteCoordinate(points[6])
-          && (points[6] == null || points[6].keys().size() == 2)));
+          && (points[6] == null || points[6].keys().size() == 2))));
     }
 
     function validCustomerOfferWithinLimit(offer) {

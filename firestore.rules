@@ -356,11 +356,23 @@ service cloud.firestore {
 
     function clientReservesAuctionDriver(accountUid) {
       let orderId = request.resource.data.activeOrderId;
-      return signedIn() && resource.data.status == 'available'
+      let orderAfter = getAfter(orderDocument(orderId)).data;
+      // The /orders rule performs the full offer, driver, fare and finance validation.
+      // Keep this companion state check deliberately small to avoid evaluating
+      // validAuctionSelection() a second time in the same atomic selection.
+      return signedIn()
+        && resource.data.status == 'available'
         && request.resource.data.status == 'busy'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeOrderId', 'lastSeen', 'updatedAt'])
-        && getAfter(orderDocument(orderId)).data.assignedDriverUid == accountUid
-        && validAuctionSelection(orderId, get(orderDocument(orderId)).data, getAfter(orderDocument(orderId)).data);
+        && orderAfter.assignedDriverUid == accountUid
+        && orderAfter.serviceType == 'auction'
+        && orderAfter.status == 'accepted'
+        && orderAfter.selectedOfferId == orderId + '_' + accountUid
+        && orderAfter.acceptedAt == request.time
+        && orderAfter.updatedAt == request.time
+        && request.resource.data.driverId == orderAfter.assignedDriverId
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.updatedAt == request.time;
     }
 
     function financeSettings(data) {

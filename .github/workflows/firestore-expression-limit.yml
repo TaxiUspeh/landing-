@@ -169,7 +169,7 @@ jobs:
             "cd tests/firestore && node timestamp-price-guard-probe.test.mjs" 2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
-          find "$GITHUB_WORKSPACE" -name firestore-debug.log -type f -print -exec cp {} "$RUNNER_TEMP/firestore-debug-timestamp-price-guard.log" \\;
+          find "$GITHUB_WORKSPACE" -name firestore-debug.log -type f -print -exec cp {} "$RUNNER_TEMP/firestore-debug-timestamp-price-guard.log" \;
           if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|evaluation[[:space:]]+error' "$LOG"; then
             echo "::error::Timestamp and scalar price guard interaction caused a rules evaluation error."
             exit 1

@@ -150,37 +150,41 @@ service cloud.firestore {
     // Эта проверка намеренно не требует запись истории: правило создания истории
     // использует её же, а сам заказ ниже отдельно требует наличие истории в той же
     // атомарной операции.
-    function validCommissionOrderAndBalance(orderId, driverId) {
-      let beforeDriver = get(driverDocument(driverId));
-      let afterDriver = getAfter(driverDocument(driverId));
-      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
-      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
-      let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
-      return orderExistsAfter
-        && order.status == 'completed'
+    function validCommissionOrderAndBalance(orderId, driverId, order) {
+      let beforeDriver = get(driverDocument(driverId)).data;
+      let afterDriver = getAfter(driverDocument(driverId)).data;
+      let terms = order.get('commissionTerms', null);
+      let baseAmount = commissionBaseForData(order);
+      let rate = terms == null ? 20 : terms.rate;
+      let amount = terms == null ? baseAmount / 5 : terms.amount;
+      return order.status == 'completed'
         && (order.assignedDriverUid == request.auth.uid || isAdmin())
         && order.assignedDriverId == driverId
-        && order.commissionRate == commissionRateForOrder(orderId)
+        && order.commissionRate == rate
         && order.commissionBaseAmount is number
         && order.commissionBaseAmount > 0
-        && order.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
+        && order.commissionBaseAmount == baseAmount
         && order.commissionAmount is number
-        && order.commissionAmount == commissionAmountForOrder(orderId)
+        && order.commissionAmount == amount
         && order.commissionBalanceBefore is number
         && order.commissionBalanceAfter is number
         && order.commissionChargedAt == request.time
         && exists(driverDocument(driverId))
         && existsAfter(driverDocument(driverId))
-        && beforeDriver.data.balance is number
-        && afterDriver.data.balance is number
-        && order.commissionBalanceBefore == beforeDriver.data.balance
-        && order.commissionBalanceAfter == afterDriver.data.balance
-        && afterDriver.data.lastCommissionOrderId == orderId
-        && afterDriver.data.updatedAt == request.time;
+        && beforeDriver.balance is number
+        && afterDriver.balance is number
+        && order.commissionBalanceBefore == beforeDriver.balance
+        && order.commissionBalanceAfter == afterDriver.balance
+        && afterDriver.lastCommissionOrderId == orderId
+        && afterDriver.updatedAt == request.time;
     }
 
     function validCommissionSettlement(orderId, driverId) {
-      return validCommissionOrderAndBalance(orderId, driverId)
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
+      return orderExistsAfter
+        && validCommissionOrderAndBalance(orderId, driverId, order)
         && existsAfter(onlineCommissionHistoryDocument(orderId));
     }
 
@@ -190,6 +194,10 @@ service cloud.firestore {
       let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
       let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
       let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
+      let terms = order.get('commissionTerms', null);
+      let baseAmount = commissionBaseForData(order);
+      let rate = terms == null ? 20 : terms.rate;
+      let amount = terms == null ? baseAmount / 5 : terms.amount;
       return hasDriverAccount()
         && validOrderId
         && entryId == orderId
@@ -205,36 +213,44 @@ service cloud.firestore {
         && data.orderNumber is string
         && data.orderNumber.size() <= 32
         && data.source == 'online'
-        && data.commissionRate == commissionRateForOrder(orderId)
+        && data.commissionRate == rate
         && data.commissionBaseAmount is number
         && data.commissionAmount is number
         && data.previousBalance is number
         && data.newBalance is number
         && data.difference is number
-        && data.reason == (meteredCargo(order) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от оплаты перегона без подачи и обратного такси' : order.get('auctionRound', 0) > 0
-          ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от согласованной цены аукциона' : 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от максимальной цены онлайн-заказа')
+        && data.reason == (meteredCargo(order) ? 'Комиссия ' + string(rate) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order) ? 'Комиссия ' + string(rate) + '% от оплаты перегона без подачи и обратного такси' : order.get('auctionRound', 0) > 0
+          ? 'Комиссия ' + string(rate) + '% от согласованной цены аукциона' : 'Комиссия ' + string(rate) + '% от максимальной цены онлайн-заказа')
         && data.changedAt == request.time
         && data.changedBy == request.auth.uid
-        && data.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
-        && data.commissionAmount == commissionAmountForOrder(orderId)
+        && data.commissionBaseAmount == baseAmount
+        && data.commissionAmount == amount
         && data.difference == data.commissionAmount
         && data.previousBalance == get(driverDocument(linkedDriverId())).data.balance
         && data.newBalance == getAfter(driverDocument(linkedDriverId())).data.balance
-        && validCommissionOrderAndBalance(orderId, linkedDriverId());
+        && validCommissionOrderAndBalance(orderId, linkedDriverId(), order);
     }
 
     function driverAppliesOwnOnlineCommission(driverId) {
+      let orderId = request.resource.data.get('lastCommissionOrderId', '');
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
+      let terms = order.get('commissionTerms', null);
+      let baseAmount = commissionBaseForData(order);
+      let rate = terms == null ? 20 : terms.rate;
+      let amount = terms == null ? baseAmount / 5 : terms.amount;
       return isLinkedDriver(driverId)
         && resource.data.balance is number
         && request.resource.data.balance is number
-        && request.resource.data.lastCommissionOrderId is string
+        && validOrderId
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'balance', 'lastCommissionOrderId', 'updatedAt'
         ])
-        && validCommissionOrderAndBalance(request.resource.data.lastCommissionOrderId, driverId)
-        && request.resource.data.balance == resource.data.balance
-          + commissionAmountForOrder(request.resource.data.lastCommissionOrderId);
+        && orderExistsAfter
+        && validCommissionOrderAndBalance(orderId, driverId, order)
+        && request.resource.data.balance == resource.data.balance + amount;
     }
 
     function validDriverStateData(data) {

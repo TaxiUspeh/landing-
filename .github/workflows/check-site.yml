@@ -42,6 +42,7 @@ jobs:
 
   customer-price-rules:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,7 +52,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Download pinned Firestore Emulator v1.22.0
+        shell: bash
+        run: |
+          export FIRESTORE_EMULATOR_BINARY_PATH="$RUNNER_TEMP/cloud-firestore-emulator-v1.22.0.jar"
+          echo "FIRESTORE_EMULATOR_BINARY_PATH=$FIRESTORE_EMULATOR_BINARY_PATH" >> "$GITHUB_ENV"
+          curl -fL --retry 3 --retry-delay 2 \
+            'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar' \
+            -o "$FIRESTORE_EMULATOR_BINARY_PATH"
+          test -s "$FIRESTORE_EMULATOR_BINARY_PATH"
       - run: npm ci --prefix tests/firestore --ignore-scripts
       - run: npm ci --prefix functions --ignore-scripts
-      - name: Check customer price and commission transactions
-        run: tests/firestore/node_modules/.bin/firebase emulators:exec --config firebase.test.json --only firestore --project demo-taxi-rules-check 'cd tests/firestore && node customer-pricing.test.mjs && node driver-finance.test.mjs && node carpool.test.mjs'
+      - name: Run Firestore security regression suite
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/firestore-rules-regression.log"
+          set +e
+          tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --config firebase.test.json \
+            --only firestore \
+            --project demo-taxi-rules-check \
+            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs && node completion.test.mjs && node vehicle-categories.test.mjs && node driver-finance.test.mjs && node driver-push.test.mjs && node carpool.test.mjs" \
+            2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "::error::Firestore Rules exceeded the 1000-expression evaluation limit."
+            exit 1
+          fi
+          exit "$TEST_EXIT"

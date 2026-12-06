@@ -751,7 +751,7 @@ service cloud.firestore {
           || (calculated is int && calculated > 0 && calculated <= 10000000 && amount >= calculated
             && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
             && ((offer == null && amount == calculated && data.pricingType == 'calculated')
-              || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated'))))
+              || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated')))))
         && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
         && data.customerIncreasedPrice == (data.priceRevision > 0 || (calculated != null && amount > calculated));
     }

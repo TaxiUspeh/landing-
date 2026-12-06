@@ -55,6 +55,34 @@ function selectionBatch(item, patch = {}, includeState = true) {
   return batch.commit();
 }
 try {
+  await test('Firestore-valid punctuation in order IDs and linked Google UIDs is supported', async () => {
+    const uid = 'driver:one.dot';
+    const orderId = 'order:one.dot';
+    await env.withSecurityRulesDisabled(async ctx => {
+      const database = ctx.firestore();
+      const batch = writeBatch(database);
+      batch.set(doc(database, 'driverAccounts', uid), { driverId: 'd-special', active: true });
+      batch.set(doc(database, 'drivers', 'd-special'), {
+        authUid: uid, driverNumber: 3, name: 'Punctuated UID', phone: '+77000000000',
+        car: 'Test car', color: 'White', status: 'active', balance: -500
+      });
+      batch.set(doc(database, 'driverStates', uid), {
+        driverId: 'd-special', status: 'available', activeOrderId: '',
+        lastSeen: Timestamp.now(), updatedAt: Timestamp.now()
+      });
+      await batch.commit();
+    });
+    await createOrder(orderId, 'client-a');
+    const item = {
+      orderId, driverUid: uid, driverId: 'd-special', driverName: 'Punctuated UID',
+      driverPhone: '+77000000000', driverCar: 'Test car', driverColor: 'White',
+      priceAmount: 3500, arrivalMinutes: 5, round: 1, status: 'active',
+      expiresAt: Timestamp.fromMillis(Date.now() + 120000), updatedAt: serverTimestamp()
+    };
+    await setDoc(doc(db(uid), 'auctionOffers', auctionOfferId(orderId, uid)), item);
+    await assertSucceeds(choose(item, orderId, 'client-a'));
+    assert.equal((await getDoc(doc(db('client-a'), 'orders', orderId))).data().assignedDriverUid, uid);
+  });
   await test('bidding is visible to free drivers, contacts remain private', async () => {
     assert.equal((await getDocs(query(collection(db('driver-a'), 'orders'), where('status', 'in', ['searching', 'bidding']), where('serviceType', '==', 'auction')))).size, 1);
     await assertFails(getDoc(doc(db('driver-a'), 'orderContacts', 'order-a')));

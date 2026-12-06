@@ -709,8 +709,9 @@ service cloud.firestore {
 
     function validRouteCoordinate(point) {
       // Coordinates are optional for intermediate stops, but present values
-      // must be numeric and geographically bounded.
+      // must have exactly lat/lon numeric fields within geographic bounds.
       return point == null || (point is map
+        && point.keys().size() == 2
         && point.lat is number && point.lon is number
         && math.abs(point.lat) <= 90 && math.abs(point.lon) <= 180);
     }
@@ -722,16 +723,12 @@ service cloud.firestore {
         && data.stops is list
         && size == data.stops.size() + 2
         && size >= 2 && size <= 7
-        && validRouteCoordinate(points[0])
-        && (points[0] == null || points[0].keys().size() == 2)
-        && validRouteCoordinate(points[1])
-        && (points[1] == null || points[1].keys().size() == 2)
+        && validRouteCoordinate(points[0]) && validRouteCoordinate(points[1])
         && (size < 3 || validRouteCoordinate(points[2]))
         && (size < 4 || validRouteCoordinate(points[3]))
         && (size < 5 || validRouteCoordinate(points[4]))
         && (size < 6 || validRouteCoordinate(points[5]))
-        && (size < 7 || (validRouteCoordinate(points[6])
-          && (points[6] == null || points[6].keys().size() == 2))));
+        && (size < 7 || validRouteCoordinate(points[6])));
     }
 
     function validCustomerOfferWithinLimit(offer) {

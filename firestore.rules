@@ -719,16 +719,17 @@ service cloud.firestore {
 
     function validRouteCoordinates(data) {
       let points = data.get('routeCoordinates', []);
+      let size = points.size();
       return !data.keys().hasAny(['routeCoordinates']) || (points is list
         && data.stops is list
-        && points.size() == data.stops.size() + 2
-        && points.size() >= 2 && points.size() <= 7
+        && size == data.stops.size() + 2
+        && size >= 2 && size <= 7
         && validRouteCoordinate(points[0]) && validRouteCoordinate(points[1])
-        && (points.size() < 3 || validRouteCoordinate(points[2]))
-        && (points.size() < 4 || validRouteCoordinate(points[3]))
-        && (points.size() < 5 || validRouteCoordinate(points[4]))
-        && (points.size() < 6 || validRouteCoordinate(points[5]))
-        && (points.size() < 7 || validRouteCoordinate(points[6])));
+        && (size < 3 || validRouteCoordinate(points[2]))
+        && (size < 4 || validRouteCoordinate(points[3]))
+        && (size < 5 || validRouteCoordinate(points[4]))
+        && (size < 6 || validRouteCoordinate(points[5]))
+        && (size < 7 || validRouteCoordinate(points[6])));
     }
 
     function validClientOrderCreate() {

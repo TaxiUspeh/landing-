@@ -79,8 +79,10 @@ try {
       priceAmount: 3500, arrivalMinutes: 5, round: 1, status: 'active',
       expiresAt: Timestamp.fromMillis(Date.now() + 120000), updatedAt: serverTimestamp()
     };
-    await setDoc(doc(db(uid), 'auctionOffers', auctionOfferId(orderId, uid)), item);
-    await assertSucceeds(choose(item, orderId, 'client-a'));
+    const offerDocument = doc(db(uid), 'auctionOffers', auctionOfferId(orderId, uid));
+    await setDoc(offerDocument, item);
+    const savedItem = (await getDoc(offerDocument)).data();
+    await assertSucceeds(choose(savedItem, orderId, 'client-a'));
     assert.equal((await getDoc(doc(db('client-a'), 'orders', orderId))).data().assignedDriverUid, uid);
   });
   await test('bidding is visible to free drivers, contacts remain private', async () => {

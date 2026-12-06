@@ -1,0 +1,49 @@
+name: Firestore expression-limit diagnostics
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - diagnostics/firestore-expression-limit
+    paths:
+      - 'firestore.rules'
+      - 'tests/firestore/**'
+      - 'firebase.test.json'
+      - '.github/workflows/firestore-expression-limit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/firestore/package-lock.json
+
+      - name: Set up Java for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Firestore test dependencies
+        run: npm ci --prefix tests/firestore --ignore-scripts
+
+      - name: Run customer-pricing and auction rules tests in isolated emulator
+        shell: bash
+        run: |
+          set -o pipefail
+          tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --config firebase.test.json \
+            --only firestore \
+            --project demo-taxi-rules-check \
+            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs"

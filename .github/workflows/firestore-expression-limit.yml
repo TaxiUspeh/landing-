@@ -18,6 +18,8 @@ jobs:
   firestore-diagnostics:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      FIRESTORE_EMULATOR_BINARY_PATH: ${{ runner.temp }}/cloud-firestore-emulator-v1.22.0.jar
     steps:
       - name: Check out diagnostic branch
         uses: actions/checkout@v4
@@ -34,6 +36,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Download pinned Firestore Emulator v1.22.0
+        shell: bash
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar' \
+            -o "$FIRESTORE_EMULATOR_BINARY_PATH"
+          test -s "$FIRESTORE_EMULATOR_BINARY_PATH"
+          ls -lh "$FIRESTORE_EMULATOR_BINARY_PATH"
 
       - name: Install Firestore test dependencies
         run: npm ci --prefix tests/firestore --ignore-scripts
@@ -52,6 +63,11 @@ jobs:
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
+          if ! grep -Fq 'cloud-firestore-emulator-v1.22.0.jar' "$LOG"; then
+            echo "::error::The pinned Firestore Emulator v1.22.0 was not selected."
+            exit 1
+          fi
+
           if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
             echo "::error::Firestore Rules hit the 1000-expression evaluation limit. The diagnostic run must not be marked successful."
             exit 1
@@ -64,7 +80,7 @@ jobs:
 
           echo "No Firestore 1000-expression-limit diagnostic was detected."
 
-      - name: Run isolated client cancellation-request UPDATE probe
+      - name: Run isolated UPDATE probes on Firestore Emulator v1.22.0
         if: always()
         shell: bash
         run: |
@@ -87,13 +103,18 @@ jobs:
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
+          if ! grep -Fq 'cloud-firestore-emulator-v1.22.0.jar' "$LOG"; then
+            echo "::error::The pinned Firestore Emulator v1.22.0 was not selected for isolated probes."
+            exit 1
+          fi
+
           if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
-            echo "::error::Isolated client cancellation-request UPDATE hit the Firestore 1000-expression limit."
+            echo "::error::An isolated UPDATE probe hit the Firestore 1000-expression limit."
             exit 1
           fi
 
           if [ "$TEST_EXIT" -ne 0 ]; then
-            echo "::error::Isolated client cancellation-request UPDATE probe failed with exit code $TEST_EXIT."
+            echo "::error::Isolated UPDATE probes failed with exit code $TEST_EXIT."
             exit "$TEST_EXIT"
           fi
 

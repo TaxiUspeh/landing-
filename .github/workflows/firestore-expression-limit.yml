@@ -268,6 +268,28 @@ jobs:
           if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
           grep -Fq 'CREATE_DIRECT_PRICE_UPDATE_DENY_ZERO_PRICE_CHECK_PASSED' "$LOG"
 
+      - name: Test auth-only CREATE predicate with UPDATE denied
+        if: always()
+        shell: bash
+        run: |
+          CONFIG="$RUNNER_TEMP/firebase-create-auth-false.json"
+          LOG="$RUNNER_TEMP/firestore-create-auth-false.log"
+          sed -e 's/"port":8088/"port":8089/' \
+            -e "s#\"rules\":\"firestore.rules\"#\"rules\":\"$GITHUB_WORKSPACE/firestore.create-auth-false-probe.rules\"#" \
+            firebase.test.json > "$CONFIG"
+          set +e
+          tests/firestore/node_modules/.bin/firebase emulators:exec --config "$CONFIG" --only firestore \
+            --project demo-taxi-rules-create-auth-false \
+            "cd tests/firestore && node order-create-auth-false-probe.test.mjs" 2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|evaluation[[:space:]]+error' "$LOG"; then
+            echo "::error::Auth-only CREATE predicate still has evaluator errors."
+            exit 1
+          fi
+          if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
+          grep -Fq 'CREATE_AUTH_FALSE_ZERO_PRICE_CHECK_PASSED' "$LOG"
+
       - name: Run isolated UPDATE probes on Firestore Emulator v1.22.0
         if: always()
         shell: bash

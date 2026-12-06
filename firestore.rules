@@ -1222,7 +1222,9 @@ service cloud.firestore {
       allow get: if signedIn() && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(orderDocument(orderId));
       allow update: if (isAdmin() && validAdminCategoryUpdate() && adminFinanceOrderUpdate(orderId))
         || (resource.data.clientUid == request.auth.uid
-          && (clientCancelsOwnSearchingOrder() || clientRequestsCancellationAfterAssignment() || clientRaisesOwnPrice(orderId)))
+          && (clientCancelsOwnSearchingOrder() || clientRequestsCancellationAfterAssignment()
+            || (resource.data.serviceType in ['taxi', 'delivery', 'soberDriver', 'assistance']
+              && clientRaisesOwnPrice(orderId))))
         || (resource.data.status == 'bidding' && request.resource.data.status == 'accepted'
           && validAuctionSelection(orderId, resource.data, request.resource.data))
         || (resource.data.status == 'searching' && request.resource.data.status == 'accepted'

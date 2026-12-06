@@ -183,38 +183,38 @@ service cloud.firestore {
     function validOwnOnlineCommissionHistoryCreate(entryId) {
       let data = request.resource.data;
       let driverId = linkedDriverId();
-      let order = getAfter(orderDocument(data.orderId));
+      let orderId = data.get('orderId', '');
       return hasDriverAccount()
-        && entryId == data.orderId
+        && orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && entryId == orderId
         && data.keys().hasOnly([
           'driverId', 'driverNumber', 'orderId', 'orderNumber', 'source',
           'commissionRate', 'commissionBaseAmount', 'commissionAmount', 'previousBalance', 'newBalance',
           'difference', 'reason', 'changedAt', 'changedBy'
         ])
         && data.driverId == driverId
+        && existsAfter(linkedDriverDocument())
         && data.driverNumber == getAfter(linkedDriverDocument()).data.driverNumber
-        && data.orderId is string
-        && data.orderId.size() > 0
+        && existsAfter(orderDocument(orderId))
         && data.orderNumber is string
         && data.orderNumber.size() <= 32
         && data.source == 'online'
-        && data.commissionRate == rate
+        && data.commissionRate == commissionRateForOrder(orderId)
         && data.commissionBaseAmount is number
         && data.commissionAmount is number
         && data.previousBalance is number
         && data.newBalance is number
         && data.difference is number
-        && existsAfter(orderDocument(data.orderId))
-        && data.reason == (meteredCargo(order.data) ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order.data) ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от оплаты перегона без подачи и обратного такси' : order.data.get('auctionRound', 0) > 0
-          ? 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от согласованной цены аукциона' : 'Комиссия ' + string(commissionRateForOrder(data.orderId)) + '% от максимальной цены онлайн-заказа')
+        && data.reason == (meteredCargo(getAfter(orderDocument(orderId)).data) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(getAfter(orderDocument(orderId)).data) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от оплаты перегона без подачи и обратного такси' : getAfter(orderDocument(orderId)).data.get('auctionRound', 0) > 0
+          ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от согласованной цены аукциона' : 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от максимальной цены онлайн-заказа')
         && data.changedAt == request.time
         && data.changedBy == request.auth.uid
-        && data.commissionBaseAmount == commissionBaseAmountForOrder(data.orderId)
-        && data.commissionAmount == commissionAmountForOrder(data.orderId)
+        && data.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
+        && data.commissionAmount == commissionAmountForOrder(orderId)
         && data.difference == data.commissionAmount
         && data.previousBalance == get(driverDocument(driverId)).data.balance
         && data.newBalance == getAfter(driverDocument(driverId)).data.balance
-        && validCommissionOrderAndBalance(data.orderId, driverId);
+        && validCommissionOrderAndBalance(orderId, driverId);
     }
 
     function driverAppliesOwnOnlineCommission(driverId) {

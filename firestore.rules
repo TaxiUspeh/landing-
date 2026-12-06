@@ -236,10 +236,7 @@ service cloud.firestore {
       let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
       let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
       let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
-      let terms = order.get('commissionTerms', null);
-      let baseAmount = commissionBaseForData(order);
-      let rate = terms == null ? 20 : terms.rate;
-      let amount = terms == null ? baseAmount / 5 : terms.amount;
+      let historyExistsAfter = orderExistsAfter && existsAfter(onlineCommissionHistoryDocument(orderId));
       return isLinkedDriver(driverId)
         && resource.data.balance is number
         && request.resource.data.balance is number
@@ -249,8 +246,17 @@ service cloud.firestore {
           'balance', 'lastCommissionOrderId', 'updatedAt'
         ])
         && orderExistsAfter
-        && validCommissionOrderAndBalance(orderId, driverId, order)
-        && request.resource.data.balance == resource.data.balance + amount;
+        && order.status == 'completed'
+        && order.assignedDriverUid == request.auth.uid
+        && order.assignedDriverId == driverId
+        && order.commissionBalanceBefore == resource.data.balance
+        && order.commissionBalanceAfter == request.resource.data.balance
+        && order.commissionAmount is number
+        && order.commissionRate is number
+        && order.commissionChargedAt == request.time
+        && order.updatedAt == request.time
+        && historyExistsAfter
+        && request.resource.data.balance == resource.data.balance + order.commissionAmount;
     }
 
     function validDriverStateData(data) {

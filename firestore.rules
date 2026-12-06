@@ -427,6 +427,7 @@ service cloud.firestore {
         && (!hasFinanceSettings(driver) && driver.get('cargoProfile', null) == null && order.get('serviceType', 'taxi') != 'cargo' && order.get('commissionTerms', null) == null
           || (driver.status == 'active' && get(accountPath).data.active == true && get(accountPath).data.driverId == order.assignedDriverId
             && (!exists(statePath) || (get(statePath).data.status != 'busy' && get(statePath).data.activeOrderId == ''))
+            && existsAfter(statePath)
             && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
             && getAfter(statePath).data.driverId == order.assignedDriverId));
     }

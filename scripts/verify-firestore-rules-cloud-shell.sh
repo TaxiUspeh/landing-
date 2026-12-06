@@ -14,10 +14,10 @@ TESTS="$ROOT/tests/firestore"
 CREATE_TEST="$TESTS/order-create-service-types-v1.22-diagnostic.test.mjs"
 CLI="$TESTS/node_modules/.bin/firebase"
 JAR="$HOME/.cache/firebase/emulators/cloud-firestore-emulator-v1.22.0.jar"
-PIN="46ad1ce669cf3a6d5c245ace1169122febf1fc54"
+PIN="c66987e884e3a88f48ff52e325dfae851f0717ae"
 RAW="https://raw.githubusercontent.com/TaxiUspeh/landing-/$PIN"
 EXPECTED_RULES_BLOB="3d70b82b80a7a360b1326c5e5b5304e98ae91b9f"
-EXPECTED_TEST_BLOB="7b3febcc99c81eaec5f32b12023afb805b205ca3"
+EXPECTED_TEST_BLOB="799e4249128bb81251680550b479abf36eb7c8e7"
 
 for f in "$RULES" "$ROOT/firebase.test.json" "$CLI" \
   "$TESTS/admin-cancellation-main-v1.22-diagnostic.test.mjs" \

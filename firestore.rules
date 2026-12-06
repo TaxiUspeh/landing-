@@ -713,8 +713,7 @@ service cloud.firestore {
       return point == null || (point is map
         && point.keys().size() == 2
         && point.lat is number && point.lon is number
-        && point.lat >= -90 && point.lat <= 90
-        && point.lon >= -180 && point.lon <= 180);
+        && math.abs(point.lat) <= 90 && math.abs(point.lon) <= 180);
     }
 
     function validRouteCoordinates(data) {
@@ -732,17 +731,17 @@ service cloud.firestore {
         && (size < 7 || validRouteCoordinate(points[6])));
     }
 
-    function validSoberCustomerPrice(data) {
+    function validCustomerOfferWithinLimit(offer) {
       let cfg = customerPricingConfig();
+      return cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000);
+    }
+
+    function validSoberCustomerPrice(data) {
       let calculated = data.get('calculatedPrice', null);
       let offer = data.get('customerOfferPrice', null);
       let amount = data.priceAmount;
-      return amount is int && amount > 0 && amount <= 10000000
-        && data.finalDisplayedPrice == amount
+      return data.finalDisplayedPrice == amount
         && data.priceText == string(amount) + ' ₸'
-        && data.priceRevision is int && data.priceRevision >= 0
-        && data.priceUpdatedAt is timestamp
-        && data.customerIncreasedPrice is bool
         && (data.get('routeDistanceMeters', null) == null
           || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))
         && ((calculated == null && offer == amount
@@ -752,8 +751,8 @@ service cloud.firestore {
             && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
             && ((offer == null && amount == calculated && data.pricingType == 'calculated')
               || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated')))))
-        && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
-        && data.customerIncreasedPrice == (data.priceRevision > 0 || (calculated != null && amount > calculated));
+        && (offer == null || validCustomerOfferWithinLimit(offer))
+        && data.customerIncreasedPrice == (calculated != null && amount > calculated);
     }
 
     function validClientSoberDriverCreate() {

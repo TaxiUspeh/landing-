@@ -10,7 +10,7 @@ const env = await initializeTestEnvironment({
   projectId: 'demo-taxi-rules-check',
   firestore: {
     host: '127.0.0.1',
-    port: 8088,
+    port: 8089,
     rules: await readFile('../../firestore.rules', 'utf8')
   }
 });

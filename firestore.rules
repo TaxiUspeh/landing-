@@ -656,13 +656,20 @@ service cloud.firestore {
           && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
           && data.customerIncreasedPrice == (data.priceRevision > 0 || (calculated != null && amount > calculated)));
     }
+    function validPriceChangeAudit(orderId, operation, before, after) {
+      let changePath = /databases/$(database)/documents/orders/$(orderId)/priceChanges/$(operation);
+      return !exists(changePath) && existsAfter(changePath)
+        && getAfter(changePath).data.clientUid == request.auth.uid
+        && getAfter(changePath).data.oldPrice == before.priceAmount
+        && getAfter(changePath).data.newPrice == after.priceAmount
+        && getAfter(changePath).data.revision == after.priceRevision
+        && getAfter(changePath).data.changedAt == request.time;
+    }
     function clientRaisesOwnPrice(orderId) {
       let before = resource.data;
       let after = request.resource.data;
       let cfg = customerPricingConfig();
       let operation = after.get('lastPriceOperationId', '');
-      let changePath = /databases/$(database)/documents/orders/$(orderId)/priceChanges/$(operation);
-      let change = getAfter(changePath);
       return signedIn() && before.clientUid == request.auth.uid && before.serviceType in ['taxi', 'delivery', 'soberDriver', 'assistance']
         && before.status == 'searching' && before.get('assignedDriverUid', '') == ''
         && cfg.get('enabled', true) == true
@@ -674,13 +681,10 @@ service cloud.firestore {
         && after.customerOfferPrice == after.priceAmount && after.previousPrice == before.priceAmount
         && after.priceRevision == before.get('priceRevision', 0) + 1
         && after.priceUpdatedAt == request.time && after.updatedAt == request.time
-        && operation is string && operation.size() > 0 && operation.size() <= 80
-        && !exists(changePath) && existsAfter(changePath)
-        && change.data.clientUid == request.auth.uid && change.data.oldPrice == before.priceAmount
-        && change.data.newPrice == after.priceAmount && change.data.revision == after.priceRevision && change.data.changedAt == request.time
+        && operation is string && operation.matches('^[A-Za-z0-9_-]{1,80}$')
+        && validPriceChangeAudit(orderId, operation, before, after)
         && (before.serviceType == 'assistance' ? validAssistancePrice(after) : validCustomerPrice(after));
     }
-
     function validVehicleFare(data) {
       return !data.keys().hasAny(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax']) || validCategorizedFare(data);
     }

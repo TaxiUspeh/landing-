@@ -68,7 +68,7 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/firestore-rules-regression.log"
           set +e
-          tests/firestore/node_modules/.bin/firebase emulators:exec \
+          tests/firestore/node_modules/.bin/firebase --debug emulators:exec \
             --config firebase.test.json \
             --only firestore \
             --project demo-taxi-rules-check \
@@ -81,3 +81,14 @@ jobs:
             exit 1
           fi
           exit "$TEST_EXIT"
+      - name: Upload Firestore rule evaluation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-rule-evaluation-diagnostics
+          path: |
+            ${{ runner.temp }}/firestore-rules-regression.log
+            firestore-debug.log
+            firebase-debug.log
+          if-no-files-found: ignore
+          retention-days: 7

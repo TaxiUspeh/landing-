@@ -182,7 +182,6 @@ service cloud.firestore {
 
     function validOwnOnlineCommissionHistoryCreate(entryId) {
       let data = request.resource.data;
-      let driverId = linkedDriverId();
       let orderId = data.get('orderId', '');
       return hasDriverAccount()
         && orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
@@ -192,7 +191,7 @@ service cloud.firestore {
           'commissionRate', 'commissionBaseAmount', 'commissionAmount', 'previousBalance', 'newBalance',
           'difference', 'reason', 'changedAt', 'changedBy'
         ])
-        && data.driverId == driverId
+        && data.driverId == linkedDriverId()
         && existsAfter(linkedDriverDocument())
         && data.driverNumber == getAfter(linkedDriverDocument()).data.driverNumber
         && existsAfter(orderDocument(orderId))
@@ -212,9 +211,9 @@ service cloud.firestore {
         && data.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
         && data.commissionAmount == commissionAmountForOrder(orderId)
         && data.difference == data.commissionAmount
-        && data.previousBalance == get(driverDocument(driverId)).data.balance
-        && data.newBalance == getAfter(driverDocument(driverId)).data.balance
-        && validCommissionOrderAndBalance(orderId, driverId);
+        && data.previousBalance == get(driverDocument(linkedDriverId())).data.balance
+        && data.newBalance == getAfter(driverDocument(linkedDriverId())).data.balance
+        && validCommissionOrderAndBalance(orderId, linkedDriverId());
     }
 
     function driverAppliesOwnOnlineCommission(driverId) {

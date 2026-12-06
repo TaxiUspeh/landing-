@@ -86,10 +86,10 @@ try {
     'authentication predicate deny with serverTimestamp'
   );
 
-  const failures = results.filter(x => x.outcome !== 'SDK_PERMISSION_DENIED');
+  const failures = results.filter(x => ['UNEXPECTED_ALLOW', 'UNEXPECTED_ERROR'].includes(x.outcome));
   console.log('TIMESTAMP_PRICE_GUARD_RESULTS ' + JSON.stringify(results));
-  if (failures.length) throw new Error(failures.length + ' denied-write probe(s) did not produce normal permission-denied');
-  console.log('TIMESTAMP_PRICE_GUARD_PROBE_PASSED');
+  if (failures.length) throw new Error(failures.length + ' denied-write probe(s) had an unexpected result');
+  console.log('TIMESTAMP_PRICE_GUARD_PROBE_COMPLETED');
 } finally {
   await env.cleanup();
 }

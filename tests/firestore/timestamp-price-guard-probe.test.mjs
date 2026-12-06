@@ -21,7 +21,7 @@ async function recordDeny(write, label) {
     return;
   }
   const message = String(error.message || error);
-  if (/evaluation\\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
     results.push({ label, outcome: 'EVALUATOR_ERROR', message });
     console.log('EVALUATOR_ERROR ' + label + ': ' + message);
     return;
@@ -31,8 +31,8 @@ async function recordDeny(write, label) {
     console.log('FAIL ' + label + ': expected permission-denied, got ' + error.code + ': ' + message);
     return;
   }
-  results.push({ label, outcome: 'NORMAL_DENY' });
-  console.log('PASS ' + label + ' denied normally');
+  results.push({ label, outcome: 'SDK_PERMISSION_DENIED' });
+  console.log('SDK_PERMISSION_DENIED ' + label + ': inspect emulator debug log for evaluator diagnostics');
 }
 
 try {
@@ -86,7 +86,7 @@ try {
     'authentication predicate deny with serverTimestamp'
   );
 
-  const failures = results.filter(x => x.outcome !== 'NORMAL_DENY');
+  const failures = results.filter(x => x.outcome !== 'SDK_PERMISSION_DENIED');
   console.log('TIMESTAMP_PRICE_GUARD_RESULTS ' + JSON.stringify(results));
   if (failures.length) throw new Error(failures.length + ' denied-write probe(s) did not produce normal permission-denied');
   console.log('TIMESTAMP_PRICE_GUARD_PROBE_PASSED');

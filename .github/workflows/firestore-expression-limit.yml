@@ -52,6 +52,33 @@ jobs:
       - name: Install Firebase Functions dependencies for admin-backed tests
         run: npm ci --prefix functions --ignore-scripts
 
+      - name: Run unchanged main rules as a diagnostic control
+        continue-on-error: true
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/firestore-baseline-control.log"
+          CURRENT="$RUNNER_TEMP/firestore-current.rules"
+          cp firestore.rules "$CURRENT"
+          cp tests/firestore/firestore.baseline-main-dd27a58.rules firestore.rules
+          trap 'cp "$CURRENT" firestore.rules' EXIT
+
+          set +e
+          tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --config firebase.test.json \
+            --only firestore \
+            --project demo-taxi-rules-baseline-control \
+            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs" \
+            2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "BASELINE_CONTROL_REPRODUCED_1000_EXPRESSION_LIMIT"
+          else
+            echo "BASELINE_CONTROL_DID_NOT_REPRODUCE_EXPLICIT_1000_EXPRESSION_MESSAGE"
+          fi
+          echo "Baseline control exit code: $TEST_EXIT"
+
       - name: Run rules tests and fail on expression-limit diagnostics
         shell: bash
         run: |
@@ -133,6 +160,7 @@ jobs:
         with:
           name: firestore-expression-limit-diagnostics
           path: |
+            ${{ runner.temp }}/firestore-baseline-control.log
             ${{ runner.temp }}/firestore-diagnostics.log
             ${{ runner.temp }}/firestore-isolated-update-diagnostics.log
           if-no-files-found: ignore

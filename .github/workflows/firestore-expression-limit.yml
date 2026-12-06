@@ -110,6 +110,33 @@ jobs:
 
           echo "No Firestore 1000-expression-limit diagnostic was detected."
 
+      - name: Isolate CREATE evaluation with order UPDATE disabled
+        if: always()
+        shell: bash
+        run: |
+          CONFIG="$RUNNER_TEMP/firebase-create-only-probe.json"
+          LOG="$RUNNER_TEMP/firestore-create-only-probe.log"
+          sed -e 's/"port":8088/"port":8089/' \
+            -e "s#\"rules\":\"firestore.rules\"#\"rules\":\"$GITHUB_WORKSPACE/firestore.create-only-probe.rules\"#" \
+            firebase.test.json > "$CONFIG"
+          grep -o '"rules":"[^"]*"' "$CONFIG"
+          set +e
+          tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --config "$CONFIG" --only firestore --project demo-taxi-rules-create-only \
+            "cd tests/firestore && node order-create-update-disabled-probe.test.mjs" \
+            2>&1 | tee "$LOG"
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
+            echo "::error::CREATE-only probe hit the 1000-expression limit."
+            exit 1
+          fi
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "::error::CREATE-only probe failed with exit code $TEST_EXIT."
+            exit "$TEST_EXIT"
+          fi
+          grep -Fq 'ALL 9 ORDER-CREATE SERVICE-TYPE CHECKS PASSED' "$LOG"
+
       - name: Run isolated UPDATE probes on Firestore Emulator v1.22.0
         if: always()
         shell: bash

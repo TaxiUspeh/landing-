@@ -96,22 +96,24 @@ service cloud.firestore {
 
     function driverBecomesAvailableAfterRequeue(orderId) {
       let stateAfter = getAfter(driverStateDocument());
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let orderAfter = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
       return existsAfter(driverStateDocument())
         && stateAfter.data.driverId == linkedDriverId()
         && stateAfter.data.status == 'available'
         && stateAfter.data.activeOrderId == ''
         && stateAfter.data.lastSeen == request.time
         && stateAfter.data.updatedAt == request.time
-        && orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
-        && existsAfter(orderDocument(orderId))
-        && getAfter(orderDocument(orderId)).data.status in ['searching', 'bidding']
-        && getAfter(orderDocument(orderId)).data.assignedDriverUid == ''
-        && getAfter(orderDocument(orderId)).data.assignedDriverId == ''
-        && getAfter(orderDocument(orderId)).data.driverName == ''
-        && getAfter(orderDocument(orderId)).data.driverPhone == ''
-        && getAfter(orderDocument(orderId)).data.driverCar == ''
-        && getAfter(orderDocument(orderId)).data.driverColor == ''
-        && getAfter(orderDocument(orderId)).data.requeuedAt == request.time;
+        && orderExistsAfter
+        && orderAfter.status in ['searching', 'bidding']
+        && orderAfter.assignedDriverUid == ''
+        && orderAfter.assignedDriverId == ''
+        && orderAfter.driverName == ''
+        && orderAfter.driverPhone == ''
+        && orderAfter.driverCar == ''
+        && orderAfter.driverColor == ''
+        && orderAfter.requeuedAt == request.time;
     }
 
     function orderDocument(orderId) {
@@ -151,26 +153,28 @@ service cloud.firestore {
     function validCommissionOrderAndBalance(orderId, driverId) {
       let beforeDriver = get(driverDocument(driverId));
       let afterDriver = getAfter(driverDocument(driverId));
-      return orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
-        && existsAfter(orderDocument(orderId))
-        && getAfter(orderDocument(orderId)).data.status == 'completed'
-        && (getAfter(orderDocument(orderId)).data.assignedDriverUid == request.auth.uid || isAdmin())
-        && getAfter(orderDocument(orderId)).data.assignedDriverId == driverId
-        && getAfter(orderDocument(orderId)).data.commissionRate == commissionRateForOrder(orderId)
-        && getAfter(orderDocument(orderId)).data.commissionBaseAmount is number
-        && getAfter(orderDocument(orderId)).data.commissionBaseAmount > 0
-        && getAfter(orderDocument(orderId)).data.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
-        && getAfter(orderDocument(orderId)).data.commissionAmount is number
-        && getAfter(orderDocument(orderId)).data.commissionAmount == commissionAmountForOrder(orderId)
-        && getAfter(orderDocument(orderId)).data.commissionBalanceBefore is number
-        && getAfter(orderDocument(orderId)).data.commissionBalanceAfter is number
-        && getAfter(orderDocument(orderId)).data.commissionChargedAt == request.time
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
+      return orderExistsAfter
+        && order.status == 'completed'
+        && (order.assignedDriverUid == request.auth.uid || isAdmin())
+        && order.assignedDriverId == driverId
+        && order.commissionRate == commissionRateForOrder(orderId)
+        && order.commissionBaseAmount is number
+        && order.commissionBaseAmount > 0
+        && order.commissionBaseAmount == commissionBaseAmountForOrder(orderId)
+        && order.commissionAmount is number
+        && order.commissionAmount == commissionAmountForOrder(orderId)
+        && order.commissionBalanceBefore is number
+        && order.commissionBalanceAfter is number
+        && order.commissionChargedAt == request.time
         && exists(driverDocument(driverId))
         && existsAfter(driverDocument(driverId))
         && beforeDriver.data.balance is number
         && afterDriver.data.balance is number
-        && getAfter(orderDocument(orderId)).data.commissionBalanceBefore == beforeDriver.data.balance
-        && getAfter(orderDocument(orderId)).data.commissionBalanceAfter == afterDriver.data.balance
+        && order.commissionBalanceBefore == beforeDriver.data.balance
+        && order.commissionBalanceAfter == afterDriver.data.balance
         && afterDriver.data.lastCommissionOrderId == orderId
         && afterDriver.data.updatedAt == request.time;
     }
@@ -183,8 +187,11 @@ service cloud.firestore {
     function validOwnOnlineCommissionHistoryCreate(entryId) {
       let data = request.resource.data;
       let orderId = data.get('orderId', '');
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let order = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
       return hasDriverAccount()
-        && orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && validOrderId
         && entryId == orderId
         && data.keys().hasOnly([
           'driverId', 'driverNumber', 'orderId', 'orderNumber', 'source',
@@ -194,7 +201,7 @@ service cloud.firestore {
         && data.driverId == linkedDriverId()
         && existsAfter(linkedDriverDocument())
         && data.driverNumber == getAfter(linkedDriverDocument()).data.driverNumber
-        && existsAfter(orderDocument(orderId))
+        && orderExistsAfter
         && data.orderNumber is string
         && data.orderNumber.size() <= 32
         && data.source == 'online'
@@ -204,7 +211,7 @@ service cloud.firestore {
         && data.previousBalance is number
         && data.newBalance is number
         && data.difference is number
-        && data.reason == (meteredCargo(getAfter(orderDocument(orderId)).data) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(getAfter(orderDocument(orderId)).data) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от оплаты перегона без подачи и обратного такси' : getAfter(orderDocument(orderId)).data.get('auctionRound', 0) > 0
+        && data.reason == (meteredCargo(order) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от подтверждённой стоимости грузоперевозки' : hasSoberFare(order) ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от оплаты перегона без подачи и обратного такси' : order.get('auctionRound', 0) > 0
           ? 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от согласованной цены аукциона' : 'Комиссия ' + string(commissionRateForOrder(orderId)) + '% от максимальной цены онлайн-заказа')
         && data.changedAt == request.time
         && data.changedBy == request.auth.uid
@@ -369,6 +376,9 @@ service cloud.firestore {
 
     function clientReservesAuctionDriver(accountUid) {
       let orderId = request.resource.data.get('activeOrderId', '');
+      let validOrderId = orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$');
+      let orderExistsAfter = validOrderId && existsAfter(orderDocument(orderId));
+      let orderAfter = orderExistsAfter ? getAfter(orderDocument(orderId)).data : {};
       // The /orders rule performs the full offer, driver, fare and finance validation.
       // Keep this companion state check deliberately small to avoid evaluating
       // validAuctionSelection() a second time in the same atomic selection.
@@ -376,15 +386,14 @@ service cloud.firestore {
         && resource.data.status == 'available'
         && request.resource.data.status == 'busy'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeOrderId', 'lastSeen', 'updatedAt'])
-        && orderId is string && orderId.matches('^[A-Za-z0-9_-]{1,128}$')
-        && existsAfter(orderDocument(orderId))
-        && getAfter(orderDocument(orderId)).data.assignedDriverUid == accountUid
-        && getAfter(orderDocument(orderId)).data.serviceType == 'auction'
-        && getAfter(orderDocument(orderId)).data.status == 'accepted'
-        && getAfter(orderDocument(orderId)).data.selectedOfferId == orderId + '_' + accountUid
-        && getAfter(orderDocument(orderId)).data.acceptedAt == request.time
-        && getAfter(orderDocument(orderId)).data.updatedAt == request.time
-        && request.resource.data.driverId == getAfter(orderDocument(orderId)).data.assignedDriverId
+        && orderExistsAfter
+        && orderAfter.assignedDriverUid == accountUid
+        && orderAfter.serviceType == 'auction'
+        && orderAfter.status == 'accepted'
+        && orderAfter.selectedOfferId == orderId + '_' + accountUid
+        && orderAfter.acceptedAt == request.time
+        && orderAfter.updatedAt == request.time
+        && request.resource.data.driverId == orderAfter.assignedDriverId
         && request.resource.data.lastSeen == request.time
         && request.resource.data.updatedAt == request.time;
     }
@@ -682,12 +691,15 @@ service cloud.firestore {
     }
     function validPriceChangeAudit(orderId, operation, before, after) {
       let changePath = /databases/$(database)/documents/orders/$(orderId)/priceChanges/$(operation);
-      return !exists(changePath) && existsAfter(changePath)
-        && getAfter(changePath).data.clientUid == request.auth.uid
-        && getAfter(changePath).data.oldPrice == before.priceAmount
-        && getAfter(changePath).data.newPrice == after.priceAmount
-        && getAfter(changePath).data.revision == after.priceRevision
-        && getAfter(changePath).data.changedAt == request.time;
+      let changeExistsBefore = exists(changePath);
+      let changeExistsAfter = existsAfter(changePath);
+      let change = (!changeExistsBefore && changeExistsAfter) ? getAfter(changePath).data : {};
+      return !changeExistsBefore && changeExistsAfter
+        && change.clientUid == request.auth.uid
+        && change.oldPrice == before.priceAmount
+        && change.newPrice == after.priceAmount
+        && change.revision == after.priceRevision
+        && change.changedAt == request.time;
     }
     function clientRaisesOwnPrice(orderId) {
       let before = resource.data;
@@ -1061,17 +1073,19 @@ service cloud.firestore {
     }
 
     function driverAcceptsSearchingOrder(orderId) {
-      return driverIsAvailable()
-        && vehicleFitsOrder(resource.data, get(linkedDriverDocument()).data)
-        && validReservation(request.resource.data, get(linkedDriverDocument()).data)
+      let available = driverIsAvailable();
+      let driver = available ? get(linkedDriverDocument()).data : {};
+      return available
+        && vehicleFitsOrder(resource.data, driver)
+        && validReservation(request.resource.data, driver)
         && resource.data.status == 'searching'
         && request.resource.data.status == 'accepted'
         && request.resource.data.assignedDriverUid == request.auth.uid
         && request.resource.data.assignedDriverId == linkedDriverId()
-        && request.resource.data.driverName == get(linkedDriverDocument()).data.get('name', 'Водитель')
-        && request.resource.data.driverPhone == get(linkedDriverDocument()).data.get('phone', '')
-        && request.resource.data.driverCar == vehicleName(resource.data, get(linkedDriverDocument()).data)
-        && request.resource.data.driverColor == vehicleForOrder(resource.data, get(linkedDriverDocument()).data).get('color', '')
+        && request.resource.data.driverName == driver.get('name', 'Водитель')
+        && request.resource.data.driverPhone == driver.get('phone', '')
+        && request.resource.data.driverCar == vehicleName(resource.data, driver)
+        && request.resource.data.driverColor == vehicleForOrder(resource.data, driver).get('color', '')
         && request.resource.data.acceptedAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([

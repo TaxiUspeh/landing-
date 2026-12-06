@@ -1328,7 +1328,7 @@ service cloud.firestore {
                         : (request.resource.data.status == 'in_trip' && meteredCargo(resource.data)
                             ? driverUpdatesCargoWork(orderId)
                             : assignedDriverAdvancesOrder(orderId)))
-                    : false));
+                    : false)));
       allow delete: if isAdmin();
     }
 

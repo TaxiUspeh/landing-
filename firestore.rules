@@ -1376,7 +1376,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       // Cheaply route each CREATE to exactly one validator. Online clients
       // cannot enter the dispatcher-only create path.
-      allow create: if resource == null && (
+      allow create: if (
         request.resource.data.get('source', '') == 'online'
           ? (request.resource.data.get('serviceType', '') == 'cargo'
               ? validClientCargoCreate()
@@ -1398,7 +1398,7 @@ service cloud.firestore {
       allow get: if signedIn() && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(orderDocument(orderId));
       // Dispatch UPDATE by actor and operation before evaluating expensive
       // role-specific validators. This keeps unrelated branches out of budget.
-      allow update: if resource != null && (isAdmin()
+      allow update: if (isAdmin()
         ? ((request.resource.data.get('status', '') == 'cancelled'
               ? (adminCancelsOrder(orderId) || adminResolvesClientCancellation(orderId))
               : (validAdminCategoryUpdate() && adminFinanceOrderUpdate(orderId)))

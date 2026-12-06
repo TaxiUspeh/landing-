@@ -82,6 +82,7 @@ jobs:
           grep -Fq 'TIMESTAMP_PRICE_GUARD_PROBE_PASSED' "$LOG"
 
       - name: Run unchanged main rules as a diagnostic control
+        if: always()
         continue-on-error: true
         shell: bash
         run: |
@@ -109,6 +110,7 @@ jobs:
           echo "Baseline control exit code: $TEST_EXIT"
 
       - name: Run rules tests and verify expected allow/deny outcomes
+        if: always()
         shell: bash
         run: |
           LOG="$RUNNER_TEMP/firestore-diagnostics.log"

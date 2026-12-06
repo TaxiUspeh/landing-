@@ -88,7 +88,7 @@ jobs:
             --config firebase.test.json \
             --only firestore \
             --project demo-taxi-rules-check \
-            "cd tests/firestore && node customer-pricing.test.mjs && node auction.test.mjs && node completion.test.mjs && node vehicle-categories.test.mjs && node driver-finance.test.mjs && node driver-push.test.mjs && node carpool.test.mjs" \
+            "cd tests/firestore && node order-create-service-types-v1.22-diagnostic.test.mjs && node customer-pricing.test.mjs && node auction.test.mjs && node completion.test.mjs && node vehicle-categories.test.mjs && node driver-finance.test.mjs && node driver-push.test.mjs && node carpool.test.mjs" \
             2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e

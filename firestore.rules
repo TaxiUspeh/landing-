@@ -708,22 +708,26 @@ service cloud.firestore {
     }
 
     function validRouteCoordinate(point) {
-      // keys() requires a map; abs() requires numbers; missing coordinates deny access.
-      return point == null || (point.keys().hasOnly(['lat', 'lon'])
-        && math.abs(point.lat) <= 90 && math.abs(point.lon) <= 180);
+      // Coordinates are optional for intermediate stops, but present values
+      // must be numeric and geographically bounded.
+      return point == null || (point is map
+        && point.lat is number && point.lon is number
+        && point.lat >= -90 && point.lat <= 90
+        && point.lon >= -180 && point.lon <= 180);
     }
 
     function validRouteCoordinates(data) {
       let points = data.get('routeCoordinates', []);
-      let size = points.size();
       return !data.keys().hasAny(['routeCoordinates']) || (points is list
-        && size == data.stops.size() + 2 && size >= 2 && size <= 7
+        && data.stops is list
+        && points.size() == data.stops.size() + 2
+        && points.size() >= 2 && points.size() <= 7
         && validRouteCoordinate(points[0]) && validRouteCoordinate(points[1])
-        && (size < 3 || validRouteCoordinate(points[2]))
-        && (size < 4 || validRouteCoordinate(points[3]))
-        && (size < 5 || validRouteCoordinate(points[4]))
-        && (size < 6 || validRouteCoordinate(points[5]))
-        && (size < 7 || validRouteCoordinate(points[6])));
+        && (points.size() < 3 || validRouteCoordinate(points[2]))
+        && (points.size() < 4 || validRouteCoordinate(points[3]))
+        && (points.size() < 5 || validRouteCoordinate(points[4]))
+        && (points.size() < 6 || validRouteCoordinate(points[5]))
+        && (points.size() < 7 || validRouteCoordinate(points[6])));
     }
 
     function validClientOrderCreate() {

@@ -42,6 +42,7 @@ jobs:
 
   customer-price-rules:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +52,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Download pinned Firestore Emulator v1.22.0
+        shell: bash
+        run: |
+          export FIRESTORE_EMULATOR_BINARY_PATH="$RUNNER_TEMP/cloud-firestore-emulator-v1.22.0.jar"
+          echo "FIRESTORE_EMULATOR_BINARY_PATH=$FIRESTORE_EMULATOR_BINARY_PATH" >> "$GITHUB_ENV"
+          curl -fL --retry 3 --retry-delay 2 \
+            'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar' \
+            -o "$FIRESTORE_EMULATOR_BINARY_PATH"
+          test -s "$FIRESTORE_EMULATOR_BINARY_PATH"
+          ls -lh "$FIRESTORE_EMULATOR_BINARY_PATH"
       - run: npm ci --prefix tests/firestore --ignore-scripts
       - run: npm ci --prefix functions --ignore-scripts
       - name: Check customer price and commission transactions

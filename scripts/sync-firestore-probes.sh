@@ -42,17 +42,26 @@ if [[ "$count" -eq 0 ]]; then
   exit 1
 fi
 
-echo "3/5 Проверяю, что в коммит попадут только файлы tests/firestore..."
+echo "3/5 Добавляю актуальные правила из рабочей копии..."
+if [[ ! -s "$ROOT/firestore.rules" ]]; then
+  echo "ОШИБКА: корневой firestore.rules не найден или пуст."
+  exit 1
+fi
+cp "$ROOT/firestore.rules" "$WORKTREE/firestore.rules"
+git -C "$WORKTREE" add -- firestore.rules
+printf '  + firestore.rules (текущая рабочая копия)\\n'
+
+echo "4/5 Проверяю состав диагностического коммита..."
 git -C "$WORKTREE" diff --cached --stat
-if git -C "$WORKTREE" diff --cached --name-only | grep -Ev '^tests/firestore/' >/dev/null; then
+if git -C "$WORKTREE" diff --cached --name-only | grep -Ev '^(tests/firestore/|firestore\\.rules$)' >/dev/null; then
   echo "ОШИБКА: обнаружен файл вне tests/firestore. Отправка отменена."
   exit 1
 fi
 
-echo "4/5 Создаю диагностический коммит..."
-git -C "$WORKTREE" -c user.name="Firestore Diagnostics" -c user.email="firestore-diagnostics@users.noreply.github.com" commit -m "Sync local Firestore v1.22 diagnostic probes"
+echo "5/5 Создаю диагностический коммит..."
+git -C "$WORKTREE" -c user.name="Firestore Diagnostics" -c user.email="firestore-diagnostics@users.noreply.github.com" commit -m "Sync current Firestore rules and v1.22 probes"
 
-echo "5/5 Отправляю файлы только в ветку $BRANCH..."
+echo "6/6 Отправляю файлы только в ветку $BRANCH..."
 git -C "$WORKTREE" push origin "HEAD:refs/heads/$BRANCH"
 
 echo

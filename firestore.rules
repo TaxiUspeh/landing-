@@ -1343,6 +1343,207 @@ service cloud.firestore {
     match /driverFinanceHistory/{entryId} {
       allow read: if isAdmin() || isLinkedDriver(resource.data.driverId);
       allow create: if isAdmin()
+        && request.resource.data.driverId is string
+        && request.resource.data.driverId.matches('^[A-Za-z0-9_-]{1,128}
+      allow update, delete: if false;
+    }
+
+    match /balanceHistory/{entryId} {
+      // Перед завершением водитель читает документ с ID заказа, чтобы не списать
+      // комиссию дважды. Разрешаем отсутствие только для своего текущего заказа.
+      allow get: if isAdmin()
+        || (hasDriverAccount()
+          && (
+            (exists(onlineCommissionHistoryDocument(entryId))
+              && resource.data.driverId == linkedDriverId())
+            || (!exists(onlineCommissionHistoryDocument(entryId))
+              && driverIsBusyWithOrder(entryId)
+              && exists(orderDocument(entryId))
+              && get(orderDocument(entryId)).data.assignedDriverUid == request.auth.uid
+              && get(orderDocument(entryId)).data.assignedDriverId == linkedDriverId()
+              && get(orderDocument(entryId)).data.status in ['arrived', 'in_trip'])
+          ));
+      allow list: if isAdmin()
+        || (hasDriverAccount() && resource.data.driverId == linkedDriverId());
+      allow create: if isAdmin() || (signedIn() && validOwnOnlineCommissionHistoryCreate(entryId));
+      allow update, delete: if false;
+    }
+
+    match /driverMessages/{messageId} {
+      allow read: if isAdmin()
+        || (hasDriverAccount()
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.driverId == linkedDriverId());
+      allow create: if validOwnDriverMessageCreate() || validAdminDriverMessageCreate();
+      allow update: if adminMarksDriverMessageRead();
+      allow delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read: if settingId in ['customerPricing', 'driverServices'] || isAdmin() || (settingId == 'driverPortal' && mayOpenOrders());
+      // A successful server read, even for an absent document, confirms v73 coordinate support.
+      allow get: if settingId in ['bookingCoordinates', 'soberDriverBooking', 'cargoBooking', 'assistanceBooking', 'carpoolBooking'];
+      allow create, update: if isAdmin() && (settingId != 'customerPricing' || validCustomerPricingConfig(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+
+    // Poputki commands use callable functions. Public trip cards contain no phone numbers.
+    function mayReadPassengerRequests() {
+      return mayOpenOrders()
+        && get(linkedDriverDocument()).data.get('passengerEnabled', true) == true
+        && get(linkedDriverDocument()).data.get('passengerStatus', 'active') == 'active'
+        && get(linkedDriverDocument()).data.get('carpoolEnabled', false) == true;
+    }
+    match /passenger_requests/{requestId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || isAdmin()
+        || (mayReadPassengerRequests() && resource.data.status == 'open'));
+      allow write: if false;
+    }
+    match /passenger_request_contacts/{requestId} {
+      allow get: if signedIn() && (resource.data.clientUid == request.auth.uid || isAdmin()
+        || (mayReadPassengerRequests()
+          && get(/databases/$(database)/documents/passenger_requests/$(requestId)).data.status == 'open'
+          && get(/databases/$(database)/documents/passenger_requests/$(requestId)).data.departureAt > request.time));
+      allow list, write: if false;
+    }
+    match /carpoolTrips/{tripId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /carpoolBookings/{bookingId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    match /carpoolContacts/{bookingId} {
+      allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    match /carpoolTripContacts/{tripId} {
+      allow read: if signedIn() && (resource.data.driverUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+    // Legacy boarding codes are retired; the driver starts the whole trip.
+    match /carpoolBoardingCodes/{bookingId} {
+      allow read, write: if false;
+    }
+
+    function validClientOrDriverOrderUpdate(orderId) {
+      return signedIn() && (resource.data.clientUid == request.auth.uid
+        ? (resource.data.status == 'bidding' && request.resource.data.get('status', '') == 'accepted'
+            ? validAuctionSelection(orderId, resource.data, request.resource.data)
+            : request.resource.data.get('status', '') == 'cancelled'
+              ? clientCancelsOwnSearchingOrder()
+              : request.resource.data.get('cancellationRequestStatus', '') == 'pending'
+                ? clientRequestsCancellationAfterAssignment()
+                : clientRaisesOwnPrice(orderId))
+        : (resource.data.status == 'searching' && request.resource.data.get('status', '') == 'accepted'
+            ? driverAcceptsSearchingOrder(orderId)
+            : (resource.data.get('assignedDriverUid', '') == request.auth.uid
+                ? (request.resource.data.get('status', '') in ['searching', 'bidding']
+                    ? assignedDriverReturnsOrderToSearch(orderId)
+                    : (request.resource.data.get('status', '') == 'in_trip' && meteredCargo(resource.data)
+                        ? driverUpdatesCargoWork(orderId)
+                        : assignedDriverAdvancesOrder(orderId)))
+                : false)));
+    }
+
+    match /orders/{orderId} {
+      // Cheaply route each CREATE to exactly one validator. Online clients
+      // cannot enter the dispatcher-only create path.
+      allow create: if (
+        request.resource.data.get('source', '') == 'online'
+          ? (request.resource.data.get('serviceType', '') == 'cargo'
+              ? validClientCargoCreate()
+              : request.resource.data.get('serviceType', '') == 'assistance'
+                ? validClientAssistanceCreate()
+                : request.resource.data.get('serviceType', '') == 'soberDriver'
+                  ? validClientSoberDriverCreate()
+                  : (validClientOrderCreate()
+                    && (request.resource.data.serviceType != 'auction'
+                      || !exists(auctionSubmissionCancellationDocument(orderId)))))
+          : (isAdmin()
+            && validVehicleFare(request.resource.data)
+            && adminAssignsSuitableVehicle(request.resource.data)
+            && adminFinanceOrderCreate(orderId)));
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.clientUid == request.auth.uid)
+        || (mayOpenOrders() && resource.data.status in ['searching', 'bidding'] && directionAllowed(resource.data, get(linkedDriverDocument()).data))
+        || (signedIn() && resource.data.get('assignedDriverUid', '') == request.auth.uid);
+      allow get: if signedIn() && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+') && !exists(orderDocument(orderId));
+      // Dispatch UPDATE by actor and operation before evaluating expensive
+      // role-specific validators. This keeps unrelated branches out of budget.
+      allow update: if exists(orderDocument(orderId)) && (isAdmin()
+        ? ((request.resource.data.get('status', '') == 'cancelled'
+              ? (adminCancelsOrder(orderId) || adminResolvesClientCancellation(orderId))
+              : (validAdminCategoryUpdate() && adminFinanceOrderUpdate(orderId)))
+            || validClientOrDriverOrderUpdate(orderId))
+        : validClientOrDriverOrderUpdate(orderId));
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId}/priceChanges/{operationId} {
+      allow read: if isAdmin()
+        || (signedIn() && exists(orderDocument(orderId))
+          && get(orderDocument(orderId)).data.clientUid == request.auth.uid);
+      allow create: if signedIn()
+        && exists(orderDocument(orderId))
+        && existsAfter(orderDocument(orderId))
+        && get(orderDocument(orderId)).data.clientUid == request.auth.uid
+        && get(orderDocument(orderId)).data.status == 'searching'
+        && getAfter(orderDocument(orderId)).data.lastPriceOperationId == operationId
+        && getAfter(orderDocument(orderId)).data.priceRevision == get(orderDocument(orderId)).data.get('priceRevision', 0) + 1
+        && request.resource.data.keys().hasOnly(['clientUid', 'oldPrice', 'newPrice', 'revision', 'changedAt'])
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.oldPrice == get(orderDocument(orderId)).data.priceAmount
+        && request.resource.data.newPrice == getAfter(orderDocument(orderId)).data.priceAmount
+        && request.resource.data.revision == getAfter(orderDocument(orderId)).data.priceRevision
+        && request.resource.data.changedAt == request.time;
+    }
+
+    match /auctionOffers/{offerId} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.driverUid == request.auth.uid
+        || (resource.data.get('orderId', '') is string
+          && exists(orderDocument(resource.data.orderId))
+          && get(orderDocument(resource.data.orderId)).data.clientUid == request.auth.uid)));
+      allow create: if validOwnAuctionOffer(offerId);
+      allow update: if signedIn() && resource.data.driverUid == request.auth.uid
+        && (validOwnAuctionOffer(offerId)
+          || (request.resource.data.status == 'withdrawn' && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])));
+      allow delete: if false;
+    }
+
+    match /orderContacts/{orderId} {
+      allow create: if isAdmin() || validClientContactCreate(orderId);
+      allow read: if isAdmin()
+        || (signedIn() && resource != null && resource.data.clientUid == request.auth.uid)
+        || (signedIn()
+          && exists(orderDocument(orderId))
+          && get(orderDocument(orderId)).data.get('assignedDriverUid', '') == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /auctionSubmissionCancellations/{orderId} {
+      allow get: if signedIn()
+        && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+');
+      allow list: if false;
+      allow create: if signedIn()
+        && orderId.matches(request.auth.uid + '_[a-zA-Z0-9-]+')
+        && request.resource.data.keys().hasOnly(['clientUid', 'createdAt'])
+        && request.resource.data.clientUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && !exists(orderDocument(orderId));
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+)
+        && existsAfter(driverDocument(request.resource.data.driverId))
         && getAfter(driverDocument(request.resource.data.driverId)).data.financeChangeId == entryId
         && validFinanceAudit(request.resource.data.driverId,
           exists(driverDocument(request.resource.data.driverId)) ? financeSettings(get(driverDocument(request.resource.data.driverId)).data) : null,

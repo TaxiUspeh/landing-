@@ -124,7 +124,7 @@ async function expectPermissionDenied(name, operation) {
   }
   if (!error) throw new Error(`${name}: expected permission-denied, operation succeeded`);
   const message = String(error.message || error);
-  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+  if (/maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000|Null value error|Property .+ is undefined on object/i.test(message)) {
     throw new Error(`${name}: rules evaluation failed instead of denying normally: ${message}`);
   }
   if (error.code !== 'permission-denied') {
@@ -153,18 +153,18 @@ try {
 
   const zeroPrice = makeOrder('taxi', 'ZERO');
   zeroPrice.priceAmount = 0;
-  await expectPermissionDenied('REJECT_ZERO_PRICE_WITHOUT_RULES_EVALUATION_ERROR', () =>
+  await expectPermissionDenied('REJECT_ZERO_PRICE', () =>
     setDoc(doc(client, 'orders', 'create-zero-price'), zeroPrice)
   );
 
   const extraField = makeOrder('taxi', 'EXTRA');
   extraField.admin = true;
-  await expectPermissionDenied('REJECT_EXTRA_FIELD_WITHOUT_RULES_EVALUATION_ERROR', () =>
+  await expectPermissionDenied('REJECT_EXTRA_FIELD', () =>
     setDoc(doc(client, 'orders', 'create-extra-field'), extraField)
   );
 
   const anonymous = env.unauthenticatedContext().firestore();
-  await expectPermissionDenied('REJECT_UNAUTHENTICATED_CREATE_WITHOUT_RULES_EVALUATION_ERROR', () =>
+  await expectPermissionDenied('REJECT_UNAUTHENTICATED_CREATE', () =>
     setDoc(doc(anonymous, 'orders', 'create-unauthenticated'), makeOrder('taxi', 'ANON'))
   );
 

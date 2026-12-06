@@ -19,7 +19,7 @@ async function expectPermissionDeniedNormally(name, operation) {
   try { await operation(); } catch (caught) { error = caught; }
   if (!error) throw new Error(`${name}: expected permission-denied, write succeeded`);
   const message = String(error.message || error);
-  if (/evaluation\\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
     throw new Error(`${name}: rules evaluation error: ${message}`);
   }
   if (error.code !== 'permission-denied') {

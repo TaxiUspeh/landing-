@@ -1,0 +1,156 @@
+import { readFile } from 'node:fs/promises';
+import {
+  initializeTestEnvironment,
+  assertSucceeds
+} from '@firebase/rules-unit-testing';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { offerFields, priceSettings } from '../../customer-pricing.js';
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-taxi-rules-minimal-price-guard',
+  firestore: {
+    host: '127.0.0.1',
+    port: 8089,
+    rules: await readFile('../../firestore.minimal-price-guard-probe.rules', 'utf8')
+  }
+});
+
+const config = priceSettings();
+const base = (serviceType, suffix) => ({
+  orderNumber: `TU-CREATE-${serviceType}-${suffix}`,
+  serviceType,
+  source: 'online',
+  clientUid: 'create-test-client',
+  fromAddress: 'Секисовка А',
+  toAddress: 'Глубокое Б',
+  stops: [],
+  wishes: '',
+  scheduledFor: '',
+  direction: '',
+  status: serviceType === 'auction' ? 'bidding' : 'searching',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp()
+});
+
+function makeOrder(type, suffix = 'VALID') {
+  if (type === 'taxi') {
+    return {
+      ...base(type, suffix),
+      ...offerFields(4232, null, 'taxi', config, 'distance'),
+      priceUpdatedAt: serverTimestamp(),
+      routeDistanceMeters: 18400
+    };
+  }
+  if (type === 'delivery') {
+    return {
+      ...base(type, suffix),
+      serviceDetails: { store: 'Магазин', items: 'Продукты' },
+      ...offerFields(2200, null, 'delivery', config, 'delivery_local'),
+      priceUpdatedAt: serverTimestamp(),
+      routeDistanceMeters: null
+    };
+  }
+  if (type === 'auction') {
+    return {
+      ...base(type, suffix),
+      proposedPrice: 3000,
+      priceAmount: 3000,
+      priceText: '3000 ₸',
+      auctionRound: 1
+    };
+  }
+  if (type === 'soberDriver') {
+    return {
+      ...base(type, suffix),
+      serviceDetails: { carModel: 'Toyota Camry', transmission: 'automatic' },
+      ...offerFields(5000, null, 'soberDriver', config, 'sober_route'),
+      priceUpdatedAt: serverTimestamp(),
+      routeDistanceMeters: 12000,
+      soberFare: {
+        schemaVersion: 1,
+        base: 'Белоусовка',
+        pickupAmount: 1000,
+        returnAmount: 1000
+      }
+    };
+  }
+  if (type === 'cargo') {
+    return {
+      ...base(type, suffix),
+      priceAmount: 6000,
+      priceText: 'Предварительно: 6000 ₸',
+      serviceDetails: { description: 'Перевозка груза' },
+      cargoFare: {
+        schemaVersion: 1,
+        baseAmount: 6000,
+        includedMinutes: 60,
+        kmRate: 250,
+        moversCount: 0,
+        moverAmount: 0
+      }
+    };
+  }
+  if (type === 'assistance') {
+    return {
+      ...base(type, suffix),
+      toAddress: 'Помощь: Подкачать колесо',
+      serviceDetails: {
+        assistanceType: 'Подкачать колесо',
+        carModel: 'Тест',
+        licencePlate: '123ABC',
+        task: ''
+      },
+      calculatedPrice: null,
+      customerOfferPrice: 1500,
+      finalDisplayedPrice: 1500,
+      priceAmount: 1500,
+      priceText: '1500 ₸',
+      pricingType: 'customer_offer_unavailable',
+      calculationType: 'unavailable',
+      customerIncreasedPrice: false,
+      priceRevision: 0,
+      priceUpdatedAt: serverTimestamp()
+    };
+  }
+  throw new Error(`Unknown service type: ${type}`);
+}
+
+async function expectPermissionDenied(name, operation) {
+  let error;
+  try {
+    await operation();
+  } catch (caught) {
+    error = caught;
+  }
+  if (!error) throw new Error(`${name}: expected permission-denied, operation succeeded`);
+  const message = String(error.message || error);
+  if (/evaluation\s+error|maximum.{0,40}1000|1000.{0,40}expressions/i.test(message)) {
+    throw new Error(`${name}: rules evaluation failed instead of denying normally: ${message}`);
+  }
+  if (error.code !== 'permission-denied') {
+    throw new Error(`${name}: expected permission-denied, received ${error.code}: ${message}`);
+  }
+  console.log(`PASS ${name}`);
+}
+
+try {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const setting of ['cargoBooking', 'assistanceBooking', 'soberDriverBooking']) {
+      await setDoc(doc(db, 'settings', setting), { schemaVersion: 1 });
+    }
+  });
+
+  const client = env.authenticatedContext('create-test-client').firestore();
+
+  const zeroPrice = makeOrder('taxi', 'ZERO');
+  zeroPrice.priceAmount = 0;
+  await expectPermissionDenied('REJECT_ZERO_PRICE_WITHOUT_RULES_EVALUATION_ERROR', () =>
+    setDoc(doc(client, 'orders', 'create-zero-price'), zeroPrice)
+  );
+
+  console.log('MINIMAL_PRICE_GUARD_ZERO_PRICE_CHECK_PASSED');
+} finally {
+  await env.cleanup();
+}

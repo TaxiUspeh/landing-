@@ -219,6 +219,7 @@ service cloud.firestore {
 
     function driverAppliesOwnOnlineCommission(driverId) {
       return isLinkedDriver(driverId)
+        && request.resource.data.keys().hasAll(['balance', 'lastCommissionOrderId', 'updatedAt'])
         && resource.data.balance is number
         && request.resource.data.balance is number
         && request.resource.data.lastCommissionOrderId is string
@@ -232,7 +233,8 @@ service cloud.firestore {
     }
 
     function validDriverStateData(data) {
-      return data.keys().hasOnly([
+      return data.keys().hasAll(['driverId', 'status', 'activeOrderId', 'lastSeen', 'updatedAt'])
+        && data.keys().hasOnly([
           'driverId', 'status', 'activeOrderId', 'lastSeen', 'updatedAt'
         ])
         && data.driverId is string
@@ -298,6 +300,8 @@ service cloud.firestore {
     function validOwnAuctionOffer(offerId) {
       let data = request.resource.data;
       return driverIsAvailable()
+        && data.keys().hasAll(['orderId', 'driverUid', 'driverId', 'driverName', 'driverPhone',
+          'driverCar', 'driverColor', 'priceAmount', 'arrivalMinutes', 'round', 'status', 'expiresAt', 'updatedAt'])
         && data.keys().hasOnly(['orderId', 'driverUid', 'driverId', 'driverName', 'driverPhone',
           'driverCar', 'driverColor', 'priceAmount', 'arrivalMinutes', 'round', 'status', 'expiresAt', 'updatedAt', 'commissionRate'])
         && data.driverUid == request.auth.uid
@@ -771,6 +775,10 @@ service cloud.firestore {
       let data = request.resource.data;
       let details = data.get('serviceDetails', {});
       return signedIn()
+        && data.keys().hasAll(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress',
+          'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status',
+          'createdAt', 'updatedAt', 'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType',
+          'calculationType', 'priceUpdatedAt', 'customerIncreasedPrice', 'priceRevision', 'soberFare'])
         && data.serviceType == 'soberDriver'
         && data.source == 'online' && data.clientUid == request.auth.uid
         && data.keys().hasOnly([
@@ -805,10 +813,12 @@ service cloud.firestore {
 
     function validClientOrderCreate() {
       let data = request.resource.data;
-      let kind = data.serviceType;
+      let kind = data.get('serviceType', '');
       let details = data.get('serviceDetails', {});
       let priced = data.keys().hasAny(['pricingType']);
       return signedIn()
+        && data.keys().hasAll(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress',
+          'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'status', 'createdAt', 'updatedAt'])
         && data.clientUid == request.auth.uid && data.source == 'online'
         && data.keys().hasOnly([
           'orderNumber', 'serviceType', 'source', 'clientUid',
@@ -876,7 +886,11 @@ service cloud.firestore {
 
     function validClientCargoCreate() {
       let data = request.resource.data;
-      return signedIn() && data.serviceType == 'cargo' && data.source == 'online' && data.clientUid == request.auth.uid
+      return signedIn()
+        && data.keys().hasAll(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress',
+          'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status',
+          'createdAt', 'updatedAt', 'cargoFare'])
+        && data.serviceType == 'cargo' && data.source == 'online' && data.clientUid == request.auth.uid
         && data.keys().hasOnly(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status', 'createdAt', 'updatedAt', 'routeCoordinates', 'cargoFare'])
         && data.get('cargoFare', null) != null && validInitialCargo(data)
         && get(/databases/$(database)/documents/settings/cargoBooking).data.schemaVersion == 1
@@ -907,7 +921,12 @@ service cloud.firestore {
     function validClientAssistanceCreate() {
       let data = request.resource.data;
       let details = data.get('serviceDetails', {});
-      return signedIn() && data.serviceType == 'assistance' && data.source == 'online' && data.clientUid == request.auth.uid
+      return signedIn()
+        && data.keys().hasAll(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress',
+          'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status',
+          'createdAt', 'updatedAt', 'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType',
+          'calculationType', 'priceUpdatedAt', 'customerIncreasedPrice', 'priceRevision'])
+        && data.serviceType == 'assistance' && data.source == 'online' && data.clientUid == request.auth.uid
         && data.keys().hasOnly(['orderNumber', 'serviceType', 'source', 'clientUid', 'fromAddress', 'toAddress', 'stops', 'wishes', 'scheduledFor', 'direction', 'priceText', 'priceAmount', 'serviceDetails', 'status', 'createdAt', 'updatedAt', 'routeCoordinates',
           'calculatedPrice', 'customerOfferPrice', 'finalDisplayedPrice', 'pricingType', 'calculationType', 'priceUpdatedAt', 'customerIncreasedPrice', 'priceRevision'])
         && get(/databases/$(database)/documents/settings/assistanceBooking).data.schemaVersion == 1
@@ -931,6 +950,7 @@ service cloud.firestore {
 
     function clientCancelsOwnSearchingOrder() {
       return signedIn()
+        && request.resource.data.keys().hasAll(['status', 'cancelledBy', 'cancelledAt', 'updatedAt'])
         && resource.data.clientUid == request.auth.uid
         && resource.data.status in ['searching', 'bidding']
         && request.resource.data.status == 'cancelled'
@@ -944,6 +964,8 @@ service cloud.firestore {
 
     function clientRequestsCancellationAfterAssignment() {
       return signedIn()
+        && request.resource.data.keys().hasAll(['cancellationRequestStatus', 'cancellationReason',
+          'cancellationRequestedBy', 'cancellationRequestedAt', 'updatedAt'])
         && resource.data.clientUid == request.auth.uid
         && resource.data.status in ['accepted', 'en_route', 'arrived']
         && resource.data.assignedDriverUid is string
@@ -1033,6 +1055,8 @@ service cloud.firestore {
       let driverId = linkedDriverId();
       let driver = get(driverDocument(driverId)).data;
       return driverIsAvailable()
+        && request.resource.data.keys().hasAll(['status', 'assignedDriverUid', 'assignedDriverId',
+          'driverName', 'driverPhone', 'driverCar', 'driverColor', 'acceptedAt', 'updatedAt'])
         && vehicleFitsOrder(resource.data, driver)
         && validReservation(request.resource.data, driver)
         && resource.data.status == 'searching'
@@ -1064,6 +1088,7 @@ service cloud.firestore {
 
     function assignedDriverAdvancesOrder(orderId) {
       return driverIsBusyWithOrder(orderId)
+        && request.resource.data.keys().hasAll(['status', 'updatedAt'])
         && (!meteredCargo(resource.data) || (!(request.resource.data.status in ['in_trip', 'completed'])
           || (request.resource.data.status == 'completed' && resource.data.get('cargoConfirmedAt', null) is timestamp)))
         && resource.data.assignedDriverUid == request.auth.uid
@@ -1092,6 +1117,9 @@ service cloud.firestore {
 
     function assignedDriverReturnsOrderToSearch(orderId) {
       return driverIsBusyWithOrder(orderId)
+        && request.resource.data.keys().hasAll(['status', 'assignedDriverUid', 'assignedDriverId',
+          'driverName', 'driverPhone', 'driverCar', 'driverColor', 'requeueReason', 'requeuedBy',
+          'requeuedByDriverId', 'requeuedAt', 'requeueCount', 'updatedAt'])
         && resource.data.assignedDriverUid == request.auth.uid
         && resource.data.assignedDriverId == linkedDriverId()
         && resource.data.get('cancellationRequestStatus', '') != 'pending'
@@ -1132,6 +1160,8 @@ service cloud.firestore {
 
     function validClientContactCreate(orderId) {
       return signedIn()
+        && request.resource.data.keys().hasAll(['clientUid', 'customerName', 'customerPhone', 'passengerPhone',
+          'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasOnly([
           'clientUid', 'customerName', 'customerPhone', 'passengerPhone',
           'createdAt', 'updatedAt'
@@ -1152,7 +1182,9 @@ service cloud.firestore {
     }
 
     function validDriverMessageData(data) {
-      return data.keys().hasOnly([
+      return data.keys().hasAll(['driverUid', 'driverId', 'driverName', 'driverCar', 'sender',
+          'text', 'createdAt', 'readByDispatcher', 'dispatcherReadAt'])
+        && data.keys().hasOnly([
           'driverUid', 'driverId', 'driverName', 'driverCar', 'sender',
           'text', 'createdAt', 'readByDispatcher', 'dispatcherReadAt'
         ])

@@ -134,7 +134,7 @@ jobs:
             --config "$CONFIG" \
             --only firestore \
             --project demo-taxi-rules-check \
-            "cd tests/firestore && node order-create-service-types-v1.22-diagnostic.test.mjs && node client-cancel-isolated-v1.22-diagnostic.test.mjs && node client-price-raise-isolated-v1.22-diagnostic.test.mjs && node admin-cancellation-isolated-v1.22-diagnostic.test.mjs && node admin-finance-isolated-v1.22-diagnostic.test.mjs && node driver-accept-isolated-v1.22-diagnostic.test.mjs && node assigned-driver-actions-isolated-v1.22-diagnostic.test.mjs && node auction-main-v1.22-diagnostic.test.mjs" \
+            "cd tests/firestore && node order-create-service-types-v1.22-diagnostic.test.mjs && node admin-cancellation-main-v1.22-diagnostic.test.mjs && node driver-accept-main-v1.22-diagnostic.test.mjs && node completion-main-v1.22-diagnostic.test.mjs && node vehicle-categories-main-v1.22-diagnostic.test.mjs && node auction-main-v1.22-diagnostic.test.mjs && node client-cancel-isolated-v1.22-diagnostic.test.mjs && node client-price-raise-isolated-v1.22-diagnostic.test.mjs && node admin-cancellation-isolated-v1.22-diagnostic.test.mjs && node admin-finance-isolated-v1.22-diagnostic.test.mjs && node driver-accept-isolated-v1.22-diagnostic.test.mjs && node assigned-driver-actions-isolated-v1.22-diagnostic.test.mjs && node auction-main-v1.22-diagnostic.test.mjs" \
             2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e

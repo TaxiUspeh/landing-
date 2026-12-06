@@ -324,31 +324,45 @@ service cloud.firestore {
     }
 
     function validAuctionSelection(orderId, before, after) {
-      let offer = get(auctionOfferDocument(after.selectedOfferId)).data;
-      let accountPath = /databases/$(database)/documents/driverAccounts/$(offer.driverUid);
-      let statePath = /databases/$(database)/documents/driverStates/$(offer.driverUid);
+      let offerId = after.get('selectedOfferId', '__missing__');
+      let offer = (offerId is string && offerId.matches('^[A-Za-z0-9_-]{1,256}$')
+        && exists(auctionOfferDocument(offerId)))
+        ? get(auctionOfferDocument(offerId)).data : {};
+      let offerDriverUid = offer.get('driverUid', '__missing__');
+      let safeDriverUid = offerDriverUid is string && offerDriverUid.matches('^[A-Za-z0-9_-]{1,128}$') ? offerDriverUid : '__missing__';
+      let driverId = offer.get('driverId', '__missing__');
+      let safeDriverId = driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$') ? driverId : '__missing__';
+      let accountPath = /databases/$(database)/documents/driverAccounts/$(safeDriverUid);
+      let statePath = /databases/$(database)/documents/driverStates/$(safeDriverUid);
+      let driverPath = driverDocument(safeDriverId);
       return signedIn() && before.clientUid == request.auth.uid
         && before.serviceType == 'auction' && before.status == 'bidding'
         && after.status == 'accepted'
-        && after.selectedOfferId == orderId + '_' + offer.driverUid
-        && offer.orderId == orderId && offer.status == 'active'
-        && offer.round == before.auctionRound && offer.expiresAt > request.time
-        && get(accountPath).data.active == true && get(accountPath).data.driverId == offer.driverId
-        && get(driverDocument(offer.driverId)).data.status == 'active'
-        && passengerEnabled(get(driverDocument(offer.driverId)).data)
-        && validReservation(after, get(driverDocument(offer.driverId)).data)
-        && get(statePath).data.driverId == offer.driverId
+        && offerId is string && offerId.matches('^[A-Za-z0-9_-]{1,256}$')
+        && exists(auctionOfferDocument(offerId))
+        && offerDriverUid is string && offerDriverUid.matches('^[A-Za-z0-9_-]{1,128}$')
+        && driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && offerId == orderId + '_' + offerDriverUid
+        && offer.get('orderId', '') == orderId && offer.get('status', '') == 'active'
+        && offer.get('round', -1) == before.auctionRound && offer.get('expiresAt', request.time) > request.time
+        && exists(accountPath) && get(accountPath).data.active == true && get(accountPath).data.driverId == driverId
+        && exists(driverPath) && get(driverPath).data.status == 'active'
+        && passengerEnabled(get(driverPath).data)
+        && validReservation(after, get(driverPath).data)
+        && exists(statePath)
+        && get(statePath).data.driverId == driverId
         && get(statePath).data.status == 'available' && get(statePath).data.activeOrderId == ''
         && get(statePath).data.lastSeen > request.time - duration.value(2, 'm')
-        && after.assignedDriverUid == offer.driverUid && after.assignedDriverId == offer.driverId
-        && after.driverName == offer.driverName && after.driverPhone == offer.driverPhone
-        && after.driverCar == offer.driverCar && after.driverColor == offer.driverColor
-        && after.priceAmount == offer.priceAmount && after.priceText == string(offer.priceAmount) + ' ₸'
-        && after.arrivalMinutes == offer.arrivalMinutes
+        && after.assignedDriverUid == offerDriverUid && after.assignedDriverId == driverId
+        && after.driverName == offer.get('driverName', '') && after.driverPhone == offer.get('driverPhone', '')
+        && after.driverCar == offer.get('driverCar', '') && after.driverColor == offer.get('driverColor', '')
+        && after.priceAmount == offer.get('priceAmount', 0) && after.priceText == string(offer.get('priceAmount', 0)) + ' ₸'
+        && after.arrivalMinutes == offer.get('arrivalMinutes', 0)
         && after.acceptedAt == request.time && after.updatedAt == request.time
         && after.diff(before).affectedKeys().hasOnly(['status', 'assignedDriverUid', 'assignedDriverId',
           'driverName', 'driverPhone', 'driverCar', 'driverColor', 'priceAmount', 'priceText',
           'selectedOfferId', 'arrivalMinutes', 'acceptedAt', 'updatedAt', 'commissionTerms'])
+        && existsAfter(statePath)
         && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
         && getAfter(statePath).data.lastSeen == request.time && getAfter(statePath).data.updatedAt == request.time;
     }
@@ -471,16 +485,23 @@ service cloud.firestore {
     }
 
     function adminReservation(orderId, order) {
-      let driver = get(driverDocument(order.assignedDriverId)).data;
-      let statePath = /databases/$(database)/documents/driverStates/$(order.assignedDriverUid);
-      let accountPath = /databases/$(database)/documents/driverAccounts/$(order.assignedDriverUid);
-      return validReservation(order, driver)
+      let driverId = order.get('assignedDriverId', '');
+      let driver = (driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(driverDocument(driverId))) ? get(driverDocument(driverId)).data : {};
+      let driverUid = order.get('assignedDriverUid', '');
+      let safeDriverUid = driverUid is string && driverUid.matches('^[A-Za-z0-9_-]{1,128}$') ? driverUid : '__missing__';
+      let statePath = /databases/$(database)/documents/driverStates/$(safeDriverUid);
+      let accountPath = /databases/$(database)/documents/driverAccounts/$(safeDriverUid);
+      return driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(driverDocument(driverId))
+        && validReservation(order, driver)
         && (!hasFinanceSettings(driver) && driver.get('cargoProfile', null) == null && order.get('serviceType', 'taxi') != 'cargo' && order.get('commissionTerms', null) == null
-          || (driver.status == 'active' && get(accountPath).data.active == true && get(accountPath).data.driverId == order.assignedDriverId
+          || (driverUid is string && driverUid.matches('^[A-Za-z0-9_-]{1,128}$')
+            && driver.status == 'active' && exists(accountPath) && get(accountPath).data.active == true && get(accountPath).data.driverId == driverId
             && (!exists(statePath) || (get(statePath).data.status != 'busy' && get(statePath).data.activeOrderId == ''))
             && existsAfter(statePath)
             && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
-            && getAfter(statePath).data.driverId == order.assignedDriverId));
+            && getAfter(statePath).data.driverId == driverId));
     }
 
     function adminFinanceOrderCreate(orderId) {
@@ -1040,19 +1061,17 @@ service cloud.firestore {
     }
 
     function driverAcceptsSearchingOrder(orderId) {
-      let driverId = linkedDriverId();
-      let driver = get(driverDocument(driverId)).data;
       return driverIsAvailable()
-        && vehicleFitsOrder(resource.data, driver)
-        && validReservation(request.resource.data, driver)
+        && vehicleFitsOrder(resource.data, get(linkedDriverDocument()).data)
+        && validReservation(request.resource.data, get(linkedDriverDocument()).data)
         && resource.data.status == 'searching'
         && request.resource.data.status == 'accepted'
         && request.resource.data.assignedDriverUid == request.auth.uid
-        && request.resource.data.assignedDriverId == driverId
-        && request.resource.data.driverName == driver.get('name', 'Водитель')
-        && request.resource.data.driverPhone == driver.get('phone', '')
-        && request.resource.data.driverCar == vehicleName(resource.data, driver)
-        && request.resource.data.driverColor == vehicleForOrder(resource.data, driver).get('color', '')
+        && request.resource.data.assignedDriverId == linkedDriverId()
+        && request.resource.data.driverName == get(linkedDriverDocument()).data.get('name', 'Водитель')
+        && request.resource.data.driverPhone == get(linkedDriverDocument()).data.get('phone', '')
+        && request.resource.data.driverCar == vehicleName(resource.data, get(linkedDriverDocument()).data)
+        && request.resource.data.driverColor == vehicleForOrder(resource.data, get(linkedDriverDocument()).data).get('color', '')
         && request.resource.data.acceptedAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([

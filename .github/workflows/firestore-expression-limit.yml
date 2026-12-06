@@ -143,7 +143,7 @@ jobs:
         run: |
           CONFIG="$RUNNER_TEMP/firebase-create-validator-disabled.json"
           LOG="$RUNNER_TEMP/firestore-create-validator-disabled.log"
-          sed -e 's/"port":8088/"port":8090/' \
+          sed -e 's/"port":8088/"port":8089/' \
             -e "s#\"rules\":\"firestore.rules\"#\"rules\":\"$GITHUB_WORKSPACE/firestore.create-validator-disabled-probe.rules\"#" \
             firebase.test.json > "$CONFIG"
           grep -o '"rules":"[^"]*"' "$CONFIG"
@@ -164,6 +164,7 @@ jobs:
             echo "::error::CREATE validator-disabled probe failed with exit code $TEST_EXIT."
             exit "$TEST_EXIT"
           fi
+          grep -Fq 'CREATE_VALIDATOR_DISABLED_ZERO_PRICE_CHECK_PASSED' "$LOG"
 
       - name: Run isolated UPDATE probes on Firestore Emulator v1.22.0
         if: always()

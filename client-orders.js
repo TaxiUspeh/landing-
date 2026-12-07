@@ -999,6 +999,22 @@ function restoreSavedContact() {
     }
 }
 
+function rememberCustomerPhoneAcrossServices(sourceView) {
+    const phone = normalizePhone(sourceView.customerPhone?.value || '');
+    if (!validPhone(phone)) return;
+    storeValue(CUSTOMER_PHONE_STORAGE_KEY, phone);
+    for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+        const target = orderView(service).customerPhone;
+        if (target && target !== sourceView.customerPhone) target.value = phone;
+    }
+}
+
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+    const view = orderView(service);
+    view.customerPhone?.addEventListener('input', () => rememberCustomerPhoneAcrossServices(view));
+    view.customerPhone?.addEventListener('change', () => rememberCustomerPhoneAcrossServices(view));
+}
+
 async function restoreActiveOrder() {
     const pending = pendingSubmission();
     if (pending?.writes) {

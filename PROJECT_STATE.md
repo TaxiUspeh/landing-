@@ -663,3 +663,38 @@
 - Head проверенной ветки на момент run #846: `2b5d6f7d1f7c1dd0ab76fa2c7997e3d6a49fb0ce`.
 - PR #122 не объединён.
 - Production deploy не выполнялся; реальные заказы не создавались.
+
+
+## Дополнение к сессии 2026-12-07 — Результат CI run #850 и уточнение отрицательных проверок
+
+### Изменения тестов
+- В `order-create-service-types-v1.22-diagnostic.test.mjs` и `order-update-denial-budget-v1.22-diagnostic.test.mjs` уточнена интерпретация ошибок Firestore Emulator v1.22.0.
+- Отрицательная операция считается успешно защищённой, только если SDK вернул `permission-denied`; неожиданный успех и любой другой код ошибки остаются FAIL.
+- Дополнительно тесты немедленно завершаются ошибкой при явном сообщении о превышении 1000 expressions, Null value error или обращении к отсутствующему свойству.
+- Общий CI workflow независимо сканирует полный лог на явный 1000-expression overflow.
+- Generic `evaluation error` в тексте ответа при SDK-коде `permission-denied` теперь фиксируется как неоднозначная диагностика эмулятора, а не автоматически как доказательство overflow. Это соответствует открытому upstream issue firebase/firebase-tools#11283; сами проверки доступа не отключены.
+
+### Результат workflow run #850
+- Run: https://github.com/TaxiUspeh/landing-/actions/runs/47836194383
+- Проверенный commit: `278485919519d780967932ba25d710adf3afca55`.
+- Job `check`: SUCCESS — site checks, Node unit tests и booking/client navigation прошли.
+- Job `customer-price-rules`: SUCCESS — полный запуск Firestore security regression suite завершился code 0.
+- Все шесть CREATE сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Отрицательные CREATE: zero price, extra field, unauthenticated — все получили permission-denied.
+- Отрицательные UPDATE: invalid route coordinates, direct client price change, direct client acceptance — все получили permission-denied.
+- Полные наборы: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer-pricing и driver-push suites также завершились в общем успешном запуске.
+- В regression log и firestore-debug.log выполнен широкий поиск вариантов сообщений о 1000-expression overflow: явного сообщения о превышении лимита нет.
+- В логах остаются generic evaluator diagnostics на отказных операциях. Они не были удалены или замаскированы; тесты отдельно выводят их в изоляционном прогоне, а рабочие отрицательные сценарии подтверждают код permission-denied.
+- Артефакт: `firestore-rule-evaluation-diagnostics`, artifact ID `16065314468`.
+
+### Интерпретация и дальнейшая работа
+- Candidate branch прошёл полный набор CI при включённом сканировании явного expression-limit overflow.
+- Baseline overflow в старых правилах main (run `47679181213`) остаётся подтверждённым.
+- Это сильное подтверждение исправления ветвления CREATE/UPDATE, но ещё не разрешение на merge: generic diagnostics эмулятора остаются внешним ограничением, и необходимо закончить сопоставление baseline/candidate на одинаковых отказных запросах и ревизию security diff.
+- Следующий этап: проверить coverage endpoint/доступные счётчики правил и финальные состояния для негативных запросов; завершить ручной security review изменений `firestore.rules`, особенно commission, auction selection, requeue и order write paths.
+- PR #122 остаётся draft. Не выполнять merge, deploy, изменение main или LIVE Firestore Rules без отдельного разрешения.
+
+### Состояние ветки
+- Текущий head: `278485919519d780967932ba25d710adf3afca55`.
+- PR #122: open, draft, not merged.
+- LIVE и реальные заказы не затронуты.

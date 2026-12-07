@@ -175,3 +175,34 @@ body.booking-open { overflow: hidden; }
 .booking-city-suggestion:last-child { border-bottom: 0; }
 .booking-city-suggestion:active,
 .booking-city-suggestion[aria-selected="true"] { background: #eff6ff; }
+
+
+/* Mobile UI preview refinements */
+#mapModal .booking-city { min-height:44px; padding:8px 10px; }
+#mapModal .booking-detail { min-height:44px; font-size:16px; }
+#mapModal .booking-icon-button,
+#mapModal .booking-location,
+#mapModal .leaflet-control-zoom a { width:44px; min-width:44px; height:44px; min-height:44px; }
+#mapModal .leaflet-control-zoom a { display:grid; place-items:center; line-height:42px; }
+#mapModal .booking-price-breakdown summary,
+#mapModal .booking-price-help { min-height:44px; display:flex; align-items:center; justify-content:center; }
+#mapModal .booking-submit { min-height:48px; }
+#mapModal .customer-price-control:not([hidden]) {
+  position:fixed; z-index:1110; left:12px; right:12px;
+  bottom:calc(12px + env(safe-area-inset-bottom)); padding:10px;
+  border:1px solid #bfdbfe; border-radius:18px; background:#fff;
+  box-shadow:0 8px 28px #0f172a30; color:#172554;
+}
+#mapModal .customer-price-toggle { width:100%; min-height:44px; border-radius:12px; font-weight:750; }
+#mapModal .customer-price-control.is-unknown-fare .customer-price-toggle {
+  background:#dbeafe; border:1px solid #60a5fa; color:#1e40af;
+}
+#mapModal .customer-price-control:has(.customer-price-editor:not([hidden])) {
+  bottom:0; left:0; right:0; padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius:22px 22px 0 0; box-shadow:0 -8px 32px #0f172a35;
+  max-height:min(78dvh,620px); overflow-y:auto;
+}
+#mapModal .customer-price-editor { display:grid; gap:10px; }
+#mapModal .customer-price-editor input,
+#mapModal .customer-price-editor button { min-height:44px; font-size:16px; }
+#mapModal .customer-price-editor[hidden] { display:none !important; }

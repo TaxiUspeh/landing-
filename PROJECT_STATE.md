@@ -630,3 +630,36 @@
 ### Безопасность
 - PR #122 draft, не merged.
 - `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+
+
+## Дополнение к сессии 2026-12-07 — Результат CI run 47829981228 (run #846)
+
+### Результаты
+- Workflow run: https://github.com/TaxiUspeh/landing-/actions/runs/47829981228
+- Проверенный commit: `2b5d6f7d1f7c1dd0ab76fa2c7997e3d6a49fb0ce`, ветка `fix/firestore-order-expression-budget`.
+- Job `check`: SUCCESS. Проверки сайта, Node.js unit tests и booking/client navigation завершились успешно.
+- Job `customer-price-rules`: диагностический FAIL на строгом сценарии `REJECT_ZERO_PRICE`.
+- Все шесть позитивных CREATE-сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Включены и выполнены новые probes `STANDALONE_DIRECT_FIELD_CREATE_FULL_ORDER` и `STANDALONE_DIRECT_FIELD_UPDATE_FULL_ORDER`; оба возвращают generic `EVALUATION_ERROR`, несмотря на прямой доступ к полям и полный payload заказа.
+- Простые standalone direct-field CREATE на малом payload ранее давали штатный `permission-denied`; полный payload меняет результат. Это показывает, что нельзя приписывать generic error исключительно `.get()` / `.diff()`.
+- Standalone minimal CREATE/UPDATE и минимальные варианты внутри полного ruleset также дают generic evaluator errors.
+- В debug-логе этого запуска нет явного сообщения `maximum of 1000 expressions`, `maximum expressions` или иного явного expression-budget overflow.
+- Артефакт CI: `firestore-rule-evaluation-diagnostics`, artifact ID `16063752842`; скачан и изучен. Regression log: `_temp/firestore-rules-regression.log`; emulator debug log: `firestore-debug.log`.
+
+### Интерпретация
+- Новый прогон не подтвердил превышение 1000 выражений в candidate branch.
+- Он также не доказал, что candidate rules безопасны: строгий отрицательный тест нулевой цены по-прежнему не получает обычный отказ.
+- Upstream emulator issue `firebase/firebase-tools#11283` объясняет generic false-result diagnostics для некоторых Rules predicates, но full-order direct-field probes показывают, что в нашем случае требуется дополнительная изоляция payload / timestamp / context; одной ссылки на upstream issue недостаточно.
+- Подтверждённый baseline overflow в старых правилах main (run `47679181213`) остаётся отдельным фактом.
+- Не ослаблять security assertions, не переписывать правила только ради устранения warning, не merge/deploy.
+
+### Следующий шаг
+1. Сопоставить тестовый payload и timestamp transforms в direct-field small-payload vs full-order cases; по одному исключать поля/группы полей и повторять минимальный standalone ruleset.
+2. Проверить, связана ли ошибка с конкретным значением/типом поля, timestamp transform, размером структуры или с самим контекстом запроса.
+3. Добиться штатного `permission-denied` для всех негативных проверок и отдельного контроля expression budget до рассмотрения PR #122.
+4. PR #122 оставить draft. `main`, Firebase Hosting и LIVE Firestore Rules не изменять.
+
+### Безопасность и состояние
+- Head проверенной ветки на момент run #846: `2b5d6f7d1f7c1dd0ab76fa2c7997e3d6a49fb0ce`.
+- PR #122 не объединён.
+- Production deploy не выполнялся; реальные заказы не создавались.

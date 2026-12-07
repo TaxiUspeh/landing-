@@ -915,3 +915,14 @@
 - Требуется повторный CI; итог ещё не подтверждён.
 
 - Повторный CI: статическая проверка прошла, из 129 Node.js тестов прошли 128; один тест задержанного ответа всё ещё использовал одну и ту же координату для всех точек. Исправлен сам тестовый stub: ожидание задержки отделено от выдачи уникальных координат адресам. Следующий CI должен подтвердить полный результат.
+
+
+### Результат повторного CI — run #932 (2026-12-07)
+- `scripts/check-site.mjs`: PASS.
+- Node.js regression: 129 тестов PASS, 0 FAIL, 0 cancelled.
+- Проверка booking/client navigation в CI: PASS.
+- Шаг Firestore security regression suite: PASS; изменённые UI-файлы не затрагивают Firestore Rules.
+- На момент записи GitHub Actions ещё завершал финальный cleanup шага checkout; результаты самих проверок завершены успешно.
+- Сравнение `main` → `preview/mobile-ui`: ветка впереди на 27 коммитов, отставания нет; изменены только 14 UI/тестовых/журнальных файлов. Firestore Rules, Firebase Functions и production-конфигурация не входят в diff.
+- PR #123 закрыт без merge. Текущий открытый PR для изолированного review: #124.
+- Firebase Preview channel `mobile-ui-preview` после этих изменений пока не опубликован. LIVE Firebase Hosting и GitHub Pages не изменялись.

@@ -374,7 +374,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   function renderMapStatus() {
     // Public driver availability is not exposed by Firestore. Animation is not availability.
     const status = $(`${state.service.form}-online-order-status`)?.textContent.trim();
-    const message = `${activeCard() ? status || 'Ваш заказ' : 'Подбор водителя после заказа'} · Онлайн-машины · движение смоделировано`;
+    const message = activeCard() ? status || 'Ваш заказ' : 'Подбор ближайшего водителя после оформления заказа';
     if (mapMessage.textContent !== message) mapMessage.textContent = message;
   }
   function activeCard() {
@@ -409,6 +409,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const calculated = service.form === 'taxi' ? window.getTaxiFareForOrder?.()?.priceMax ?? null : service.form === 'delivery' ? window.getDeliveryFareForOrder?.()?.priceAmount ?? null : service.form === 'soberDriver' ? window.getSoberFareForOrder?.()?.priceAmount ?? null : null;
     const offerAvailable = window.customerPricingReady && window.customerPriceSettings?.enabled && ['taxi', 'delivery', 'soberDriver', 'assistance'].includes(service.form) && !missingRoute();
     customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
+    $('bookingCustomerPrice').classList.toggle('is-unknown-fare', unknownFare);
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;
     const selectedPrice = hasOffer ? customerPrice.value() : calculated;

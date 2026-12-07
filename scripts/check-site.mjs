@@ -79,8 +79,10 @@ for (const expected of [
   'getTaxiRatePoints()',
   'getTaxiRoutePoints()',
   'getRouteDistance(coordinates)',
+  'hasDistinctRouteLegs(coordinates)',
   'data-taxi-stop-city',
-  'Повторите расчёт или предложите свою цену.'
+  'Повторите расчёт или предложите свою цену.',
+  'Точки отправления и назначения совпадают или находятся слишком близко.'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: city-based taxi pricing is missing ' + expected);
 }
@@ -132,12 +134,13 @@ if (lineStatusStart === -1 || lineStatusEnd === -1) {
   const lineStatusScript = index.slice(lineStatusStart, lineStatusEnd);
   for (const expected of [
     "statusEl.setAttribute('onclick', 'window.openMapModal()')",
-    'На линии ',
+    'Текущий тариф:',
     'Нажмите, чтобы открыть карту.',
     'updateHolidayBanner()'
   ]) {
     if (!lineStatusScript.includes(expected)) failures.push('index.html: line status behavior changed: ' + expected);
   }
+  if (lineStatusScript.includes('На линии ${cars}')) failures.push('index.html: modeled vehicle count is presented as real availability');
   if (lineStatusScript.includes('ПРАЗДНИЧНЫЙ ДЕНЬ')) failures.push('index.html: holiday text still replaces the car status card');
 }
 
@@ -164,6 +167,7 @@ if (mapStart === -1 || mapEnd === -1) {
     'requestAnimationFrame(animateCars)',
     'initToken !== window.simInitToken',
     'data-map-view="district"',
+    'width:44px;height:44px;line-height:44px;',
     'navigator.geolocation.watchPosition',
     'navigator.geolocation.clearWatch',
     'enableHighAccuracy: true',

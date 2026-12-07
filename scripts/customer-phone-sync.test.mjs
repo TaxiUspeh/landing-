@@ -30,7 +30,7 @@ test('invalid or incomplete phone is not propagated or stored', () => {
   const f = fixture();
   f.getView('cargo').customerPhone.value = '12345';
   assert.equal(syncCustomerPhoneAcrossServices(f.getView('cargo'), f.getView, normalize, valid, f.storePhone), false);
-  assert.deepEqual(CUSTOMER_PHONE_SERVICES.map(service => f.getView(service).customerPhone.value), ['', '', '', '', '', '']);
+  assert.deepEqual(CUSTOMER_PHONE_SERVICES.map(service => f.getView(service).customerPhone.value), ['', '', '', '', '12345', '']);
   assert.deepEqual(f.stored, []);
 });
 

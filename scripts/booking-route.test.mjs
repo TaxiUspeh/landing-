@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coordinatePoint, addressCoordinates, navigationRoute, routeCoordinates, within } from '../booking-route.js';
+import { coordinatePoint, addressCoordinates, navigationRoute, routeCoordinates, within, distanceBetweenCoordinates, hasDistinctRouteLegs } from '../booking-route.js';
 
 test('unnamed map points retain numeric position without inventing a town', () => {
   const point = coordinatePoint({lat:50.123456,lon:82.987654});
@@ -22,4 +22,19 @@ test('directory timeouts and rejection do not hold a selected point indefinitely
   assert.deepEqual(await within(new Promise(()=>{}),10,[]),[]);
   assert.deepEqual(await within(Promise.reject(new Error('offline')),10,[]),[]);
   assert.equal(await within(Promise.resolve('address'),10),'address');
+});
+
+test('route legs reject coincident and near-identical waypoints without rejecting normal routes', () => {
+  const origin = { lat: 50.1234, lon: 82.1234 };
+  const same = { ...origin };
+  const near = { lat: 50.1234, lon: 82.1235 };
+  const destination = { lat: 50.1234, lon: 82.1240 };
+  assert.equal(distanceBetweenCoordinates(origin, same), 0);
+  assert.ok(distanceBetweenCoordinates(origin, near) < 10);
+  assert.equal(hasDistinctRouteLegs([origin, same]), false);
+  assert.equal(hasDistinctRouteLegs([origin, near]), false);
+  assert.equal(hasDistinctRouteLegs([origin, destination]), true);
+  assert.equal(hasDistinctRouteLegs([origin, destination, destination]), false);
+  assert.equal(hasDistinctRouteLegs([origin, { lat: NaN, lon: 0 }]), false);
+  assert.equal(hasDistinctRouteLegs([origin]), false);
 });

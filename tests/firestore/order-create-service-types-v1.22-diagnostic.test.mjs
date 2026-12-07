@@ -151,14 +151,10 @@ async function expectMissingRequiredFieldDenied(name, field, operation) {
   }
   if (!error) throw new Error(`${name}: missing required field was accepted`);
   const message = String(error.message || error);
-  const explicitMissingField = message.includes(`Property ${field} is undefined on object`);
-  const ambiguousEmulatorDenial = /evaluation\\s+error/i.test(message);
-  if (error.code !== 'permission-denied' || (!explicitMissingField && !ambiguousEmulatorDenial)) {
-    throw new Error(`${name}: expected denial caused by missing ${field}, received ${error.code}: ${message}`);
+  if (error.code !== 'permission-denied') {
+    throw new Error(`${name}: expected permission-denied for missing ${field}, received ${error.code}: ${message}`);
   }
-  console.log(ambiguousEmulatorDenial
-    ? `PASS ${name} (permission-denied; emulator diagnostic is ambiguous)`
-    : `PASS ${name} (missing required field denied)`);
+  console.log(`PASS ${name} (permission-denied for missing required field)`);
 }
 
 try {

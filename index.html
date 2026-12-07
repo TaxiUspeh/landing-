@@ -515,8 +515,8 @@
         }
 
     </style>
-    <link rel="stylesheet" href="./styles/client-home.css?v=85">
-    <link rel="stylesheet" href="./styles/bus-schedule.css?v=76">
+    <link rel="stylesheet" href="./styles/client-home.css?v=86">
+    <link rel="stylesheet" href="./styles/bus-schedule.css?v=77">
 <link rel="stylesheet" href="./styles/customer-pricing.css?v=67">
 <link rel="stylesheet" href="./styles/carpool.css?v=82">
 </head>
@@ -584,7 +584,7 @@
 <button type="button" class="home-tile" data-home-service="auction" >
 <i class="fas fa-gavel" aria-hidden="true">
 </i>
-<span>Аукцион</span>
+<span>Аукцион<small>Своя цена от 500 ₸ · выбор водителя</small></span>
 </button>
 <button type="button" class="home-tile" data-home-modal="towTruckModal">
 <i class="fas fa-truck-pickup" aria-hidden="true">
@@ -598,7 +598,7 @@
 </button>
 </div>
 <button type="button" class="home-row home-intercity" data-home-carpool-open>
-<i class="fas fa-car" aria-hidden="true"></i><span><strong>Межгород / Попутки</strong><b class="home-intercity-count" data-carpool-available-count hidden></b><small>Найти попутку или оставить заявку</small></span><i class="fas fa-chevron-right" aria-hidden="true"></i>
+<i class="fas fa-car" aria-hidden="true"></i><span><strong>Межгород / Попутки</strong><b class="home-intercity-count" data-carpool-available-count hidden></b><small>На линии 4 машины · Обычный тариф. Нажмите, чтобы открыть карту.</small></span><i class="fas fa-chevron-right" aria-hidden="true"></i>
 </button>
 <h2 class="home-section-title">Полезное рядом</h2>
 <button type="button" class="home-row" data-home-modal="busScheduleModal">
@@ -909,12 +909,12 @@
                     <h3 class="text-xl font-black text-gray-800 dark:text-white flex items-center gap-2 uppercase tracking-tight">
                         <i class="fas fa-bus text-indigo-600"></i> Расписание
                     </h3>
-                    <button class="close-btn text-2xl text-gray-500 hover:text-gray-700 btn-active p-1" data-modal="busScheduleModal">×</button>
+                    <button class="close-btn text-2xl text-gray-500 hover:text-gray-700 btn-active p-1" data-modal="busScheduleModal" aria-label="Закрыть расписание">×</button>
                 </div>
 
                 <div class="bus-route-tabs" role="tablist" aria-label="Маршрут автобуса">
                     <button type="button" id="btnRouteLocal" data-bus-route="local" class="bus-route-tab" role="tab" aria-selected="false" aria-controls="routeLocalContent" tabindex="-1">По Белоусовке</button>
-                    <button type="button" id="btnRouteUka" data-bus-route="uka" class="bus-route-tab" role="tab" aria-selected="true" aria-controls="routeUkaContent">В Усть-Каменогорск</button>
+                    <button type="button" id="btnRouteUka" data-bus-route="uka" class="bus-route-tab" role="tab" aria-selected="true" aria-controls="routeUkaContent">В У-Ка</button>
                     <button type="button" id="btnRouteGlub" data-bus-route="glub" class="bus-route-tab" role="tab" aria-selected="false" aria-controls="routeGlubContent" tabindex="-1">В Глубокое</button>
                 </div>
 

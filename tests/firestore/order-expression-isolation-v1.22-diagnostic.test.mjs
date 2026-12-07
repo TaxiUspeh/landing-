@@ -120,7 +120,7 @@ await runProbe('STANDALONE_DIRECT_FIELD_CREATE', directFieldCreateRules, async e
     return 'UNEXPECTED_SUCCESS';
   } catch (error) {
     const message = String(error?.message || error);
-    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
       ? `EVALUATION_ERROR: ${message}`
       : `DENIED_NORMALLY: ${error.code}`;
   }
@@ -137,7 +137,7 @@ await runProbe('STANDALONE_DIRECT_FIELD_UPDATE', directFieldUpdateRules, async e
     return 'UNEXPECTED_SUCCESS';
   } catch (error) {
     const message = String(error?.message || error);
-    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
       ? `EVALUATION_ERROR: ${message}`
       : `DENIED_NORMALLY: ${error.code}`;
   }

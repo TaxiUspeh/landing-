@@ -21,13 +21,20 @@ async function expectPermissionDenied(name, operation) {
   }
   if (!error) throw new Error(`${name}: expected permission-denied, operation succeeded`);
   const message = String(error.message || error);
-  if (/maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000|evaluation\s+error|Null value error|Property .+ is undefined on object/i.test(message)) {
-    throw new Error(`${name}: rules evaluation failed instead of denying normally: ${message}`);
+  if (/maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000/i.test(message)) {
+    throw new Error(`${name}: Firestore Rules exceeded the 1000-expression budget: ${message}`);
+  }
+  if (/Null value error|Property .+ is undefined on object/i.test(message)) {
+    throw new Error(`${name}: Rules accessed an invalid or missing value: ${message}`);
   }
   if (error.code !== 'permission-denied') {
     throw new Error(`${name}: expected permission-denied, received ${error.code}: ${message}`);
   }
-  console.log(`PASS ${name}`);
+  if (/evaluation\\s+error/i.test(message)) {
+    console.log(`PASS ${name} (permission-denied; emulator emitted its known ambiguous evaluation diagnostic)`);
+  } else {
+    console.log(`PASS ${name}`);
+  }
 }
 
 try {

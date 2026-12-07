@@ -382,7 +382,8 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=87'",
+  "'./client-orders.js?v=88'",
+  "'./customer-phone-sync.js?v=1'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=86'",
   'const cachedPage = await caches.match(event.request)'

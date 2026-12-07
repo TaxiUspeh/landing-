@@ -88,6 +88,61 @@ service cloud.firestore {
   }
 }`;
 
+const directFieldCreateRules = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /orders/{orderId} {
+      allow create: if request.resource.data.priceAmount > 0;
+      allow update: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}`;
+const directFieldUpdateRules = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /orders/{orderId} {
+      allow create: if false;
+      allow update: if request.resource.data.priceAmount == resource.data.priceAmount;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}`;
+
+await runProbe('STANDALONE_DIRECT_FIELD_CREATE', directFieldCreateRules, async env => {
+  const client = env.authenticatedContext('isolation-client').firestore();
+  try {
+    await setDoc(doc(client, 'orders/isolation-direct-create'), { source: 'online', priceAmount: 0 });
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});
+
+await runProbe('STANDALONE_DIRECT_FIELD_UPDATE', directFieldUpdateRules, async env => {
+  const path = 'orders/isolation-direct-update';
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), path), { clientUid: 'isolation-client', priceAmount: 0 });
+  });
+  const client = env.authenticatedContext('isolation-client').firestore();
+  try {
+    await updateDoc(doc(client, path), { priceAmount: 1 });
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});
+
 await runProbe('STANDALONE_MINIMAL_CREATE', standaloneRules, async env => {
   const client = env.authenticatedContext('isolation-client').firestore();
   const invalid = baseOrder();

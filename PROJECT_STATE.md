@@ -604,3 +604,29 @@
 - Текущий head ветки: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
 - PR #122 открыт как draft, mergeable, не merged.
 - `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+
+## Дополнение — Найдено известное ограничение диагностики Firestore Emulator
+
+### Важное внешнее подтверждение
+- Найдена открытая проблема Firebase CLI / Firestore Emulator: `firebase/firebase-tools#11283` — https://github.com/firebase/firebase-tools/issues/11283.
+- В ней на Firestore Emulator v1.22.0 воспроизводится ровно такой же тип неоднозначного `evaluation error` для заведомо false-предикатов, включая `Map.get()` и `exists()`, при том что запрос корректно отклоняется.
+- Автор репорта показывает: `allow create: if false` даёт чистый отказ, но false-результаты `exists(...)`, `request.resource.data.get(...) == 'never'` и `keys().hasAny(...)` дают общий `evaluation error`; при этом явный доступ к отсутствующему полю даёт конкретную причину. В логе нет expression-limit warning.
+- Дополнительные независимые комментарии к issue сообщают о таком поведении также на Emulator 1.20.2 и 1.20.4. На 2026-12-07 issue остаётся открытой; подтверждённого исправления или документированного способа отличить generic false-result diagnostic от реальной ошибки в обсуждении нет.
+- Официальная документация Firebase подтверждает, что `Map.diff()` и `MapDiff.affectedKeys()` — штатный поддерживаемый способ проверять изменённые поля; следовательно, само использование `.diff()` не является ошибкой правил. Документация: https://firebase.google.com/docs/firestore/security/rules-fields.
+
+### Пересмотр интерпретации наших результатов
+- `evaluation error at L...` на candidate rules нельзя автоматически считать доказательством превышения 1000 expressions или дефектом `.get()` / `.diff()`: известный дефект диагностики эмулятора воспроизводит такую же картину на валидных false-предикатах.
+- Старый baseline run `47679181213` по-прежнему отдельно и явно подтвердил превышение лимита 1000 в старых правилах `main`.
+- В candidate run `47826152488` в логе нет явного сообщения `maximum of 1000 expressions`; тест `REJECT_ZERO_PRICE` блокируется strict diagnostic assertion из-за неоднозначного generic error.
+- Не переписывать массово `.get()` / `.diff()` и не ослаблять security assertions только ради исчезновения generic warning. Сначала нужно получить функциональное и coverage-подтверждение каждого отказного сценария и, по возможности, дождаться исправления upstream emulator diagnostics.
+- Full-order direct-field probes уже добавлены, но не были включены в run `47826152488`; автоматический Actions run на последующих commits через GitHub connector не появился. Их результат остаётся pending.
+
+### Следующий шаг
+1. Сохранить текущую ветку как диагностическую, не менять production rules.
+2. Получить запуск CI на текущем head `ace605607ac9d3f5e1c3f64bb9493c1e7c9a2b30` (последний коммит — пустой trigger commit с тем же tree, только для попытки инициировать push workflow; файловый код не менялся).
+3. Проверить full-order direct-field probes и coverage. Отдельно зафиксировать реальные expression-limit сообщения (если есть) от generic false-result diagnostics.
+4. До подтверждения отсутствия expression overflow и корректности всех отказов PR #122 остаётся draft и не объединяется.
+
+### Безопасность
+- PR #122 draft, не merged.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.

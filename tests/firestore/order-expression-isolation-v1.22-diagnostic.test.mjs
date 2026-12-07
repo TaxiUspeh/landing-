@@ -1,0 +1,97 @@
+import { readFile } from 'node:fs/promises';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { offerFields, priceSettings } from '../../customer-pricing.js';
+
+const originalRules = await readFile('../../firestore.rules', 'utf8');
+
+function replaceExactly(source, pattern, replacement, label) {
+  const matches = [...source.matchAll(pattern)];
+  if (matches.length !== 1) throw new Error(`${label}: expected one rules block, found ${matches.length}`);
+  return source.replace(pattern, replacement);
+}
+
+const updateOffRules = replaceExactly(
+  originalRules,
+  /      allow update: if[\\s\\S]*?;\\n      allow delete:/g,
+  '      allow update: if false;\\n      allow delete:',
+  'disable /orders update'
+);
+const createOffRules = replaceExactly(
+  originalRules,
+  /      allow create: if[\\s\\S]*?;\\n      allow read:/g,
+  '      allow create: if false;\\n      allow read:',
+  'disable /orders create'
+);
+
+const baseOrder = () => ({
+  orderNumber: 'TU-EXPRESSION-ISOLATION',
+  serviceType: 'taxi',
+  source: 'online',
+  clientUid: 'isolation-client',
+  fromAddress: 'Секисовка А',
+  toAddress: 'Глубокое Б',
+  stops: [],
+  wishes: '',
+  scheduledFor: '',
+  direction: '',
+  status: 'searching',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+  ...offerFields(4232, null, 'taxi', priceSettings(), 'distance'),
+  priceUpdatedAt: serverTimestamp(),
+  routeDistanceMeters: 18400
+});
+
+async function runProbe(name, rules, action) {
+  const env = await initializeTestEnvironment({
+    projectId: 'demo-taxi-rules-check',
+    firestore: { host: '127.0.0.1', port: 8088, rules }
+  });
+  try {
+    await env.clearFirestore();
+    const outcome = await action(env);
+    console.log(`ISOLATION_${name}: ${outcome}`);
+  } catch (error) {
+    console.log(`ISOLATION_${name}: HARNESS_ERROR ${String(error?.message || error)}`);
+  } finally {
+    await env.cleanup();
+  }
+}
+
+await runProbe('CREATE_WITH_UPDATE_DISABLED', updateOffRules, async env => {
+  const client = env.authenticatedContext('isolation-client').firestore();
+  const invalid = baseOrder();
+  invalid.priceAmount = 0;
+  try {
+    await setDoc(doc(client, 'orders', 'isolation-zero-price'), invalid);
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});
+
+await runProbe('UPDATE_WITH_CREATE_DISABLED', createOffRules, async env => {
+  const orderRefPath = 'orders/isolation-existing-order';
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), orderRefPath), {
+      ...baseOrder(),
+      clientUid: 'isolation-client',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+  });
+  const client = env.authenticatedContext('isolation-client').firestore();
+  try {
+    await updateDoc(doc(client, orderRefPath), { priceAmount: 1, priceText: '1 ₸' });
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});

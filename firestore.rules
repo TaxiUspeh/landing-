@@ -353,13 +353,13 @@ service cloud.firestore {
     }
 
     function validAuctionSelection(orderId, before, after) {
-      let offerId = after.get('selectedOfferId', 'missing-offer-id');
+      let offerId = after.get('selectedOfferId', '__missing__');
       let offer = (offerId is string && offerId.matches('^[^/]{1,512}$') && offerId != '.' && offerId != '..' && !offerId.matches('^__.*__$')
         && exists(auctionOfferDocument(offerId)))
         ? get(auctionOfferDocument(offerId)).data : {};
-      let offerDriverUid = offer.get('driverUid', 'missing-driver-uid');
+      let offerDriverUid = offer.get('driverUid', '__missing__');
       let safeDriverUid = offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$') ? offerDriverUid : 'missing-driver-uid';
-      let driverId = offer.get('driverId', 'missing-driver-id');
+      let driverId = offer.get('driverId', '__missing__');
       let safeDriverId = driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}
       let accountPath = /databases/$(database)/documents/driverAccounts/$(safeDriverUid);
       let statePath = /databases/$(database)/documents/driverStates/$(safeDriverUid);

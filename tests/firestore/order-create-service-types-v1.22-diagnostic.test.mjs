@@ -169,12 +169,24 @@ try {
     setDoc(doc(client, 'orders', 'create-extra-field'), extraField)
   );
 
+  const missingOfferField = makeOrder('soberDriver', 'MISSING_OFFER');
+  delete missingOfferField.customerOfferPrice;
+  await expectPermissionDenied('REJECT_MISSING_SOBER_CUSTOMER_OFFER_FIELD', () =>
+    setDoc(doc(client, 'orders', 'create-sober-missing-offer'), missingOfferField)
+  );
+
+  const missingCalculatedField = makeOrder('soberDriver', 'MISSING_CALCULATED');
+  delete missingCalculatedField.calculatedPrice;
+  await expectPermissionDenied('REJECT_MISSING_SOBER_CALCULATED_PRICE_FIELD', () =>
+    setDoc(doc(client, 'orders', 'create-sober-missing-calculated'), missingCalculatedField)
+  );
+
   const anonymous = env.unauthenticatedContext().firestore();
   await expectPermissionDenied('REJECT_UNAUTHENTICATED_CREATE', () =>
     setDoc(doc(anonymous, 'orders', 'create-unauthenticated'), makeOrder('taxi', 'ANON'))
   );
 
-  console.log('ALL 9 ORDER-CREATE SERVICE-TYPE CHECKS PASSED');
+  console.log('ALL 11 ORDER-CREATE SERVICE-TYPE CHECKS PASSED');
 } finally {
   await env.cleanup();
 }

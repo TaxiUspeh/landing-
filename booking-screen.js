@@ -374,7 +374,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   function renderMapStatus() {
     // Public driver availability is not exposed by Firestore. Animation is not availability.
     const status = $(`${state.service.form}-online-order-status`)?.textContent.trim();
-    const message = activeCard() ? status || 'Ваш заказ' : 'Подбор ближайшего водителя после оформления заказа';
+    const message = activeCard() ? status || 'Ваш заказ' : 'Подбор водителя начнётся после оформления заказа';
     if (mapMessage.textContent !== message) mapMessage.textContent = message;
   }
   function activeCard() {

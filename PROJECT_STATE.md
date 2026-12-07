@@ -502,3 +502,330 @@
 ### Следующий этап
 - Заключительная проверка diff, статуса ветки и синхронизации с `origin/main`.
 - Согласовать единый этап commit/push в GitHub и публикации Firebase Hosting.
+
+
+## Сессия 2026-12-07 — Подтверждение причины лимита 1000 выражений Firestore
+
+### Найденная причина
+- В неизменённых правилах main (dd27a58) создание заказа в match /orders/{orderId} использовало длинную цепочку OR: validClientOrderCreate() || validClientCargoCreate() || validClientAssistanceCreate() || административная ветвь.
+- Обновление заказа использовало длинную цепочку OR из административных, клиентских, аукционных и водительских проверок.
+- Контрольный запуск именно со старым firestore.rules на Firestore Emulator v1.22.0 воспроизвёл явное превышение лимита: allow create на строке 1216 и allow update на строке 1223.
+- Ошибка возникала на отказных сценариях: при невалидном запросе правила продолжали оценивать следующие альтернативные ветви и достигали бюджета в 1000 выражений. Это подтверждено артефактом workflow run 47679181213 (firestore-baseline-control.log).
+- В рабочей версии ветки CREATE направляется по source и serviceType, UPDATE — по участнику и операции. LIVE правила не менялись.
+
+### Добавленные регрессионные проверки
+- tests/firestore/order-create-service-types-v1.22-diagnostic.test.mjs: все шесть типов (taxi, delivery, auction, soberDriver, cargo, assistance) создаются успешно; нулевая цена, лишнее поле и анонимное создание отклоняются.
+- tests/firestore/order-update-denial-budget-v1.22-diagnostic.test.mjs: некорректные координаты маршрута, прямая смена цены клиентом и прямая попытка принять заказ отклоняются.
+- .github/workflows/check-site.yml запускает оба диагностических теста до основной Firestore regression suite и проверяет лог на явный лимит 1000.
+
+### Результаты CI
+- Последний commit рабочей ветки: fce6eb1c93ebfa20773a92e1461751bf86d5dc01.
+- Workflow run 47818117217: оба job (check, customer-price-rules) завершились успешно.
+- Все шесть CREATE сценариев прошли; три UPDATE отказных сценария прошли; основная Firestore security regression suite завершилась с кодом 0.
+- В полном логе текущего прогона: 0 явных сообщений о превышении 1000 выражений.
+- Отдельная оговорка: в debug-логе остаются generic evaluator error at L... сообщения на некоторых ожидаемых отказных операциях (350 warning events / 615 строк с упоминанием evaluator). Они не содержат сообщения о лимите 1000 и не провалили текущие assertions, но требуют отдельного аудита, чтобы убедиться, что это только ожидаемые ошибки проверки некорректных данных, а не скрытые проблемы отдельных правил.
+
+### Безопасность и публикация
+- Работа выполнена только в ветке fix/firestore-order-expression-budget и PR #122.
+- main, Firebase Hosting, LIVE Firestore Rules и реальные заказы не затрагивались.
+- PR остаётся draft; merge и production deploy не выполнялись.
+
+### Следующий шаг
+1. Отдельно сопоставить оставшиеся generic evaluator warnings с конкретными отрицательными assertions и проверить отсутствие обходов правил.
+2. Повторить baseline-vs-candidate сравнение после завершения этого аудита.
+3. После полного аудита представить отдельный отчёт и запросить явное согласие перед merge/deploy.
+
+
+## Дополнение к сессии 2026-12-07 — Изоляция evaluator errors в CREATE и UPDATE
+
+### Что выявлено
+- Исправлен regex в диагностических тестах: теперь они отдельно распознают `evaluation error`, а не принимают его за штатный `permission-denied`.
+- Workflow run 47819328395 после исправления теста завершился ожидаемым отказом диагностического job: сценарий `REJECT_ZERO_PRICE` получил evaluator error на правилах `/orders`, строки CREATE и UPDATE.
+- Добавлен изолирующий тест `tests/firestore/order-expression-isolation-v1.22-diagnostic.test.mjs`.
+- В прогоне 47820076104 изолирующие сценарии показали:
+  - CREATE продолжает возвращать evaluator error, когда UPDATE-правило временно заменено на `false`.
+  - UPDATE продолжает возвращать evaluator error, когда CREATE-правило временно заменено на `false`.
+- Это подтверждает, что обе ветви имеют самостоятельную проблему вычисления; причина не сводится только к совместной оценке двух ветвей.
+- Добавлены контрольные варианты с минимальными CREATE/UPDATE правилами, чтобы проверить, исчезает ли ошибка после исключения сложных валидаторов.
+
+### Текущий статус проверок
+- Основные проверки сайта в последнем CI запуске прошли.
+- Workflow run 47820534508 на commit b94d77be запущен; ожидается результат минимальных контрольных вариантов.
+- В предыдущих диагностических запусках встречается общий `evaluation error`, но в логе кандидата нет явного текста `maximum of 1000 expressions`. Поэтому не фиксировать превышение лимита в текущей ветке как окончательно доказанное до завершения изоляции.
+- Историческое превышение лимита в старых правилах main остаётся подтверждённым baseline-контролем run 47679181213.
+
+### Следующий шаг
+1. Получить результаты `MINIMAL_CREATE_DENIAL` и `MINIMAL_UPDATE_DENIAL` из run 47820534508.
+2. Если минимальные варианты отклоняют запросы штатно, последовательно сузить CREATE до отдельных валидаторов и UPDATE до отдельных операций.
+3. Добиться штатного `permission-denied` для некорректных запросов без evaluator errors, затем повторить полную Firestore regression suite.
+4. Только после успешного аудита представить отчёт и запросить отдельное согласие на merge/deploy.
+
+### Границы изменений
+- Все изменения находятся только в `fix/firestore-order-expression-budget` и PR #122.
+- `main`, Firebase Hosting, LIVE Firestore Rules и реальные заказы не изменялись.
+- PR остаётся без слияния; production deploy не выполнялся.
+
+
+### Дополнение — Контроль минимальных правил и отдельного ruleset
+- Workflow run 47820534508 выполнил минимальные варианты внутри полного `firestore.rules`: оба отказных сценария всё ещё получили evaluator error:
+  - `MINIMAL_CREATE_DENIAL` — ошибка сохраняется при простом условии CREATE и отключённом UPDATE.
+  - `MINIMAL_UPDATE_DENIAL` — ошибка сохраняется при простом условии UPDATE и отключённом CREATE.
+- Это показывает, что простая замена двух верхнеуровневых условий внутри полного файла пока не устраняет ошибку. Следующая проверка отделяет полный ruleset от минимального самостоятельного ruleset, чтобы найти, связана ли проблема с другими совпадающими правилами/контекстом эмулятора.
+- Добавлены `STANDALONE_MINIMAL_CREATE` и `STANDALONE_MINIMAL_UPDATE` в `order-expression-isolation-v1.22-diagnostic.test.mjs`.
+- Workflow run 47820787905 на commit 9e42b2d9 выполняется; результаты standalone-проверок ещё не получены.
+- Не делать вывод, что текущая ошибка точно вызвана лимитом 1000, пока standalone-контроль не отделит её от других evaluator failures.
+
+## Дополнение к сессии 2026-12-07 — Контроль прямого доступа к полям
+
+### Результат workflow run 47826152488
+- Проверка сайта, unit tests и booking/navigation завершились успешно.
+- Firestore security regression job завершился диагностическим FAIL на `REJECT_ZERO_PRICE`: запрос получил `evaluation error` / `PERMISSION_DENIED`, а не обычный отказ правил.
+- В изолирующем тесте на минимальном standalone ruleset:
+  - `STANDALONE_MINIMAL_CREATE` (условие с `.get()`) — `EVALUATION_ERROR`.
+  - `STANDALONE_MINIMAL_UPDATE` (условие с `.diff()`) — `EVALUATION_ERROR`.
+  - `STANDALONE_DIRECT_FIELD_CREATE` (прямое `request.resource.data.priceAmount`, простой payload) — штатный `permission-denied`.
+  - `STANDALONE_DIRECT_FIELD_UPDATE` (прямое сравнение поля, простой seed) — штатный `permission-denied`.
+- Это диагностический сигнал в сторону `.get()` / `.diff()`, но не доказательство: простые direct-field тесты использовали не тот же полный payload, что `.get()` / `.diff()` тесты.
+
+### Дополнительная изоляция
+- Добавлены `STANDALONE_DIRECT_FIELD_CREATE_FULL_ORDER` и `STANDALONE_DIRECT_FIELD_UPDATE_FULL_ORDER` — прямые условия на полной структуре заказа, с timestamp-полями и `offerFields`.
+- Коммит с этими тестами: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
+- Два regex в direct-field probes исправлены отдельным коммитом `f8d2f8d2d7401c95c0f232d4e9bb1a9d58908b88`.
+- Run `47826152488` был создан на более раннем коммите `2021f346d56c1711f7b1bf5edf9b69acd556a0d8` и не включает full-order probes. После обновлений через GitHub contents API новый Actions run автоматически не появился; результаты новых тестов ещё не получены.
+- Артефакт run `47826152488`: `firestore-rule-evaluation-diagnostics`, artifact ID `16062643141`.
+
+### Следующий обязательный шаг
+1. Запустить CI именно на текущем head `24e47917d4fcb7264bf94395510cf228a1fe5218`, чтобы получить результаты full-order direct-field probes.
+2. Если direct-field тесты на полном payload проходят штатно, а `.get()` / `.diff()` остаются evaluator errors, изолировать каждую конструкцию и проверить безопасную замену в Rules.
+3. Если direct-field full-order тоже даёт evaluator error, искать причину в payload / timestamp transforms / тестовом контексте, а не в `.get()` / `.diff()`.
+4. Не сливать PR и не развёртывать правила, пока все негативные сценарии не завершаются штатным отказом и полный набор регрессии не пройдёт.
+
+### Текущие границы
+- Текущий head ветки: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
+- PR #122 открыт как draft, mergeable, не merged.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+
+## Дополнение — Найдено известное ограничение диагностики Firestore Emulator
+
+### Важное внешнее подтверждение
+- Найдена открытая проблема Firebase CLI / Firestore Emulator: `firebase/firebase-tools#11283` — https://github.com/firebase/firebase-tools/issues/11283.
+- В ней на Firestore Emulator v1.22.0 воспроизводится ровно такой же тип неоднозначного `evaluation error` для заведомо false-предикатов, включая `Map.get()` и `exists()`, при том что запрос корректно отклоняется.
+- Автор репорта показывает: `allow create: if false` даёт чистый отказ, но false-результаты `exists(...)`, `request.resource.data.get(...) == 'never'` и `keys().hasAny(...)` дают общий `evaluation error`; при этом явный доступ к отсутствующему полю даёт конкретную причину. В логе нет expression-limit warning.
+- Дополнительные независимые комментарии к issue сообщают о таком поведении также на Emulator 1.20.2 и 1.20.4. На 2026-12-07 issue остаётся открытой; подтверждённого исправления или документированного способа отличить generic false-result diagnostic от реальной ошибки в обсуждении нет.
+- Официальная документация Firebase подтверждает, что `Map.diff()` и `MapDiff.affectedKeys()` — штатный поддерживаемый способ проверять изменённые поля; следовательно, само использование `.diff()` не является ошибкой правил. Документация: https://firebase.google.com/docs/firestore/security/rules-fields.
+
+### Пересмотр интерпретации наших результатов
+- `evaluation error at L...` на candidate rules нельзя автоматически считать доказательством превышения 1000 expressions или дефектом `.get()` / `.diff()`: известный дефект диагностики эмулятора воспроизводит такую же картину на валидных false-предикатах.
+- Старый baseline run `47679181213` по-прежнему отдельно и явно подтвердил превышение лимита 1000 в старых правилах `main`.
+- В candidate run `47826152488` в логе нет явного сообщения `maximum of 1000 expressions`; тест `REJECT_ZERO_PRICE` блокируется strict diagnostic assertion из-за неоднозначного generic error.
+- Не переписывать массово `.get()` / `.diff()` и не ослаблять security assertions только ради исчезновения generic warning. Сначала нужно получить функциональное и coverage-подтверждение каждого отказного сценария и, по возможности, дождаться исправления upstream emulator diagnostics.
+- Full-order direct-field probes уже добавлены, но не были включены в run `47826152488`; автоматический Actions run на последующих commits через GitHub connector не появился. Их результат остаётся pending.
+
+### Следующий шаг
+1. Сохранить текущую ветку как диагностическую, не менять production rules.
+2. Получить запуск CI на текущем head `ace605607ac9d3f5e1c3f64bb9493c1e7c9a2b30` (последний коммит — пустой trigger commit с тем же tree, только для попытки инициировать push workflow; файловый код не менялся).
+3. Проверить full-order direct-field probes и coverage. Отдельно зафиксировать реальные expression-limit сообщения (если есть) от generic false-result diagnostics.
+4. До подтверждения отсутствия expression overflow и корректности всех отказов PR #122 остаётся draft и не объединяется.
+
+### Безопасность
+- PR #122 draft, не merged.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+
+
+## Дополнение к сессии 2026-12-07 — Результат CI run 47829981228 (run #846)
+
+### Результаты
+- Workflow run: https://github.com/TaxiUspeh/landing-/actions/runs/47829981228
+- Проверенный commit: `2b5d6f7d1f7c1dd0ab76fa2c7997e3d6a49fb0ce`, ветка `fix/firestore-order-expression-budget`.
+- Job `check`: SUCCESS. Проверки сайта, Node.js unit tests и booking/client navigation завершились успешно.
+- Job `customer-price-rules`: диагностический FAIL на строгом сценарии `REJECT_ZERO_PRICE`.
+- Все шесть позитивных CREATE-сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Включены и выполнены новые probes `STANDALONE_DIRECT_FIELD_CREATE_FULL_ORDER` и `STANDALONE_DIRECT_FIELD_UPDATE_FULL_ORDER`; оба возвращают generic `EVALUATION_ERROR`, несмотря на прямой доступ к полям и полный payload заказа.
+- Простые standalone direct-field CREATE на малом payload ранее давали штатный `permission-denied`; полный payload меняет результат. Это показывает, что нельзя приписывать generic error исключительно `.get()` / `.diff()`.
+- Standalone minimal CREATE/UPDATE и минимальные варианты внутри полного ruleset также дают generic evaluator errors.
+- В debug-логе этого запуска нет явного сообщения `maximum of 1000 expressions`, `maximum expressions` или иного явного expression-budget overflow.
+- Артефакт CI: `firestore-rule-evaluation-diagnostics`, artifact ID `16063752842`; скачан и изучен. Regression log: `_temp/firestore-rules-regression.log`; emulator debug log: `firestore-debug.log`.
+
+### Интерпретация
+- Новый прогон не подтвердил превышение 1000 выражений в candidate branch.
+- Он также не доказал, что candidate rules безопасны: строгий отрицательный тест нулевой цены по-прежнему не получает обычный отказ.
+- Upstream emulator issue `firebase/firebase-tools#11283` объясняет generic false-result diagnostics для некоторых Rules predicates, но full-order direct-field probes показывают, что в нашем случае требуется дополнительная изоляция payload / timestamp / context; одной ссылки на upstream issue недостаточно.
+- Подтверждённый baseline overflow в старых правилах main (run `47679181213`) остаётся отдельным фактом.
+- Не ослаблять security assertions, не переписывать правила только ради устранения warning, не merge/deploy.
+
+### Следующий шаг
+1. Сопоставить тестовый payload и timestamp transforms в direct-field small-payload vs full-order cases; по одному исключать поля/группы полей и повторять минимальный standalone ruleset.
+2. Проверить, связана ли ошибка с конкретным значением/типом поля, timestamp transform, размером структуры или с самим контекстом запроса.
+3. Добиться штатного `permission-denied` для всех негативных проверок и отдельного контроля expression budget до рассмотрения PR #122.
+4. PR #122 оставить draft. `main`, Firebase Hosting и LIVE Firestore Rules не изменять.
+
+### Безопасность и состояние
+- Head проверенной ветки на момент run #846: `2b5d6f7d1f7c1dd0ab76fa2c7997e3d6a49fb0ce`.
+- PR #122 не объединён.
+- Production deploy не выполнялся; реальные заказы не создавались.
+
+
+## Дополнение к сессии 2026-12-07 — Результат CI run #850 и уточнение отрицательных проверок
+
+### Изменения тестов
+- В `order-create-service-types-v1.22-diagnostic.test.mjs` и `order-update-denial-budget-v1.22-diagnostic.test.mjs` уточнена интерпретация ошибок Firestore Emulator v1.22.0.
+- Отрицательная операция считается успешно защищённой, только если SDK вернул `permission-denied`; неожиданный успех и любой другой код ошибки остаются FAIL.
+- Дополнительно тесты немедленно завершаются ошибкой при явном сообщении о превышении 1000 expressions, Null value error или обращении к отсутствующему свойству.
+- Общий CI workflow независимо сканирует полный лог на явный 1000-expression overflow.
+- Generic `evaluation error` в тексте ответа при SDK-коде `permission-denied` теперь фиксируется как неоднозначная диагностика эмулятора, а не автоматически как доказательство overflow. Это соответствует открытому upstream issue firebase/firebase-tools#11283; сами проверки доступа не отключены.
+
+### Результат workflow run #850
+- Run: https://github.com/TaxiUspeh/landing-/actions/runs/47836194383
+- Проверенный commit: `278485919519d780967932ba25d710adf3afca55`.
+- Job `check`: SUCCESS — site checks, Node unit tests и booking/client navigation прошли.
+- Job `customer-price-rules`: SUCCESS — полный запуск Firestore security regression suite завершился code 0.
+- Все шесть CREATE сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Отрицательные CREATE: zero price, extra field, unauthenticated — все получили permission-denied.
+- Отрицательные UPDATE: invalid route coordinates, direct client price change, direct client acceptance — все получили permission-denied.
+- Полные наборы: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer-pricing и driver-push suites также завершились в общем успешном запуске.
+- В regression log и firestore-debug.log выполнен широкий поиск вариантов сообщений о 1000-expression overflow: явного сообщения о превышении лимита нет.
+- В логах остаются generic evaluator diagnostics на отказных операциях. Они не были удалены или замаскированы; тесты отдельно выводят их в изоляционном прогоне, а рабочие отрицательные сценарии подтверждают код permission-denied.
+- Артефакт: `firestore-rule-evaluation-diagnostics`, artifact ID `16065314468`.
+
+### Интерпретация и дальнейшая работа
+- Candidate branch прошёл полный набор CI при включённом сканировании явного expression-limit overflow.
+- Baseline overflow в старых правилах main (run `47679181213`) остаётся подтверждённым.
+- Это сильное подтверждение исправления ветвления CREATE/UPDATE, но ещё не разрешение на merge: generic diagnostics эмулятора остаются внешним ограничением, и необходимо закончить сопоставление baseline/candidate на одинаковых отказных запросах и ревизию security diff.
+- Следующий этап: проверить coverage endpoint/доступные счётчики правил и финальные состояния для негативных запросов; завершить ручной security review изменений `firestore.rules`, особенно commission, auction selection, requeue и order write paths.
+- PR #122 остаётся draft. Не выполнять merge, deploy, изменение main или LIVE Firestore Rules без отдельного разрешения.
+
+### Состояние ветки
+- Текущий head: `278485919519d780967932ba25d710adf3afca55`.
+- PR #122: open, draft, not merged.
+- LIVE и реальные заказы не затронуты.
+
+
+## Дополнение к сессии 2026-12-07 — Подтверждённый candidate run #860
+
+### Исправления после дополнительного security review
+- Вынесена отдельная проверка создания заказа `soberDriver`; при сравнении с прежним общим `validCustomerPrice()` обнаружено, что новый валидатор должен отвергать отсутствие обязательных ключей `calculatedPrice` и `customerOfferPrice`, даже если одно из допустимых значений — `null`.
+- Обязательные поля проверяются прямым доступом к ключам карты: явное `null` допускается, отсутствующее поле приводит к отказу.
+- Добавлены отрицательные тесты `REJECT_MISSING_SOBER_CUSTOMER_OFFER_FIELD` и `REJECT_MISSING_SOBER_CALCULATED_PRICE_FIELD`; оба запроса получают `permission-denied`.
+- Для снижения expression budget проверки списка остановок и координат в `validClientSoberDriverCreate()` перенесены перед более дорогими проверками тарифа и чтением настроек.
+- На промежуточном run #852 зафиксировано настоящее превышение 1000 выражений на длинном/некорректном sober-driver payload; run #854 после ранней проверки маршрута уже не показывал явный max-1000, но остановился на слишком строгом ожидании текста диагностики отсутствующего поля. Run #856 проверил permission-denied для missing-field cases, но assertion ещё ожидал конкретную диагностическую строку. Эти промежуточные прогоны не считаются успешными.
+- После перехода на прямой доступ к обязательным полям и уточнения теста получен полный успешный run #860.
+
+### Полная проверка run #860
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47838158316
+- Проверенный commit: `0cc8b5225c8dc1973adf1dc833f29e04bb0206ab`.
+- Оба job завершились SUCCESS: `check` и `customer-price-rules`.
+- Все шесть позитивных CREATE-сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Все 11 CREATE checks прошли: шесть позитивных типов и пять отказных сценариев, включая нулевую цену, лишнее поле, отсутствие каждого из двух обязательных sober pricing fields и неаутентифицированное создание.
+- Все три UPDATE denial checks прошли: некорректные координаты, прямая смена цены клиентом и прямая попытка принять заказ.
+- Полные suites: 13 auction, 13 completion, 10 vehicle category, 40 driver finance и 15 carpool checks; customer-pricing и driver-push завершились в общем успешном запуске.
+- В полном тесте sober-driver прошли: создание, цена по предложению клиента, длинный маршрут с 7 координатами, отказ некорректных координат, отказ некорректных расходов и минимальной цены.
+- Cargo test подтвердил: максимальный маршрут грузового заказа укладывается в rules budget.
+- Артефакт `firestore-rule-evaluation-diagnostics`, ID `16066539737`, скачан и изучен. В regression log, firestore-debug.log и firebase-debug.log нет явного сообщения о превышении 1000 expressions.
+- Изоляционные standalone probes всё ещё выводят generic evaluator diagnostics для false-предикатов. Это остаётся ограничением Emulator v1.22.0 / issue #11283; рабочие отрицательные запросы подтверждены SDK-кодом `permission-denied`, а явный expression overflow контролируется отдельным сканированием CI-лога.
+
+### Baseline vs candidate
+- Старые правила main: artifact run `47679181213`, файл `firestore-baseline-control.log`; явное превышение 1000 expressions зафиксировано для CREATE на L1216 и UPDATE на L1223.
+- Candidate run #860: полный Firestore regression suite завершился code 0; явных 1000-expression errors в артефакте нет.
+- Это подтверждает, что refactor убирает воспроизводимое превышение в покрытых сценариях без ослабления проверок цен, маршрутов, комиссии, аукциона, состояния водителя и карпулинга.
+- Остаётся финальная ручная проверка всего Rules diff и проверка доступных rule-coverage/final-state данных; до её завершения PR #122 остаётся draft.
+
+### Состояние
+- Head проверенного кода: `0cc8b5225c8dc1973adf1dc833f29e04bb0206ab`.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+- Merge и production deploy не выполнялись.
+
+
+## Дополнение к сессии 2026-12-07 — Восстановление единственного ruleset и CI run #884
+
+### Инцидент редактирования и восстановление
+- При изменении проверки safeDriverId в firestore.rules в JS replacement string присутствовал шаблон $'; для String.replace(search, replacement) это специальный токен вставки всего суффикса после совпадения.
+- Это непреднамеренно размножило хвост rules-файла и создало 9 блоков match /orders/{orderId} в диагностической ветке. Изолирующий тест обнаружил дублирование и завершился FAIL до запуска остальных сценариев.
+- Файл восстановлен из чистого проверенного коммита 4789aeebd6be82ac02b3c5635684d291135f85a5 (89,322 bytes) с переносом только проверки reserved driver ID. Для replacement использована callback-функция, чтобы символы $' оставались литеральным текстом.
+- Восстановленный rules-файл: commit 56fbc7cd8344a2916886a53c1f807713f9581ad9; 89,394 bytes, 1,552 строки, ровно один rules_version, один service cloud.firestore, один match /orders/{orderId}.
+- Текущая проверочная ветка дополнительно содержит trigger commit 9eb35942c74fa49400614218346ff8359ce5f689. В LIVE и main этот инцидент не попадал.
+
+### Итоговый CI run #884
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47842962836
+- Оба job SUCCESS: check и customer-price-rules.
+- Изоляционный тест снова проходит после восстановления единственного блока /orders.
+- Все 11 CREATE checks и все 3 UPDATE denial checks прошли.
+- Все шесть типов CREATE прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Регрессии: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer-pricing и driver-push также прошли.
+- Coverage snapshots сняты отдельно после isolation, create, update, auction, completion, finance и полного набора. assert-order-rule-coverage.mjs подтвердил покрытие CREATE dispatcher всех шести serviceType, UPDATE denial, auction, completion и dispatcher/finance source paths.
+- Полный regression log, firestore-debug.log и firebase-debug.log просканированы на явные сообщения 1000-expression limit: совпадений нет.
+- Артефакт CI: firestore-rule-evaluation-diagnostics, ID 16070307361.
+
+### Уточнение интерпретации expression diagnostics
+- Baseline run 47679181213 действительно содержит явные строки maximum of 1000 expressions на старых CREATE/UPDATE правилах. Однако найден и открыт upstream issue firebase/firebase-tools#11306, где автор отдельно предупреждает: explicit limit diagnostics в сообщениях об отказе не обязательно доказывают, что именно эта ветвь определила итоговое решение; нельзя восстанавливать порядок evaluator вызовов по склеенным сообщениям или суммировать родительские/дочерние coverage counters.
+- Issue #11283 отдельно показывает generic evaluator diagnostics на false-предикатах без сообщения о лимите.
+- Поэтому baseline следует описывать как «эмулятор записал явные max-1000 diagnostics», а не как окончательно доказанное исчерпание бюджета в enforcing decision. Candidate run #884 показывает ожидаемые allow/deny outcomes и отсутствие явных max-1000 diagnostics во всех логах; это сильное улучшение в покрытых сценариях, но не раскрывает внутренний порядок evaluator.
+- Coverage reports используются для подтверждения, что соответствующие Rules entrypoints и ветви действительно выполнялись; их агрегированные parent/child счётчики не суммируются как per-request expression count.
+
+### Текущий статус и следующий шаг
+- PR #122 остаётся draft, не merged.
+- main, Firebase Hosting, LIVE Firestore Rules и реальные заказы не менялись.
+- До merge/deploy завершить ручной security review всего Rules diff; отдельно перепроверить auction selection companion state, commission history/balance transaction и admin cancellation state release. Любые новые правки — только в ветке и с повторным CI.
+
+
+## Финальная проверка безопасности PR #122 — 2026-12-07
+
+### Ручной review ключевых транзакционных ветвей
+- Auction selection: проверяются offer/order ownership, round, expiry, active status, linked driver account, driver profile, reservation availability и точное совпадение выбранного offer с полями заказа. Смена order на accepted и driverState на busy должна быть атомарной. Регрессии покрывают partial selection, direct acceptance, stale/withdrawn/expired/busy offers, concurrent clients, concurrent offers, requeue и completion.
+- Companion driverState update: отдельное правило сверяет getAfter(order) с accepted order и request.time; клиент не может отдельно занять водителя без атомарного order selection. Это подтверждается тестами partial selection и direct acceptance.
+- Commission/balance: online commission history связывается с order after-state и linked driver; проверяются base amount, rate, commission amount, balance before/after и atomic history creation. История создаётся только допустимой ветвью и остаётся immutable/private. Регрессии включают forged reservation/locked rate edits, concurrent acceptances, repeated completion и atomic audit.
+- Admin cancellation: state release обязателен, если assigned driver сейчас busy на этом order; getAfter state должен стать available с пустым activeOrderId и допустимыми изменёнными полями. Покрыто тестами dispatcher cancellation и client cancellation/requeue paths.
+- Auction driverId path: reserved identifiers вида __...__ отвергаются, fallback document path использует безопасный непустой sentinel.
+- В дополнительном ручном review новых обходов правил не обнаружено. Полный CI run #884 и coverage assertions подтверждают прохождение перечисленных сценариев.
+
+### Остаточное ограничение
+- Firestore Emulator v1.22.0 продолжает выдавать generic evaluation diagnostics для некоторых отказных false-предикатов. Upstream #11283 и #11306 открыты; в #11306 отдельно подчёркнута неоднозначность explicit max-1000 diagnostics в склеенных сообщениях об отказе. Мы не суммируем coverage parent/child counters и не заявляем, что знаем внутренний порядок evaluator вызовов.
+- Candidate run #884: все allow/deny outcomes ожидаемые, все регрессионные suites и coverage assertions прошли; ни в regression log, ни в firestore-debug.log, ни в firebase-debug.log нет явного 1000-expression diagnostic.
+- Это достаточное основание считать candidate исправленным в покрытых сценариях и готовым к review, но не основание заявлять о доказанном внутреннем expression count для каждого запроса.
+
+### Граница завершения
+- PR #122 остаётся draft, не merged.
+- main, Firebase Hosting и LIVE Firestore Rules не менялись.
+- Следующее действие, которое изменит LIVE (merge/deploy), требует отдельного явного согласия пользователя.
+
+
+### Повторная проверка последнего branch head — CI run #886
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47843821868
+- Commit: 6127ed70d21f586da6faf842a906f45627bf9e42.
+- Оба job SUCCESS: check и customer-price-rules.
+- Повторно пройдены 11 CREATE checks, 3 UPDATE denial checks, шесть service types, auction/completion/vehicle/driver-finance/carpool regression suites.
+- Coverage assertion PASS; сохранены все 7 coverage snapshots.
+- Все три лога повторно проверены: явных 1000-expression diagnostics нет.
+- В coverage snapshot подтверждены 1,552 строки rules-файла и ровно один match /orders/{orderId}.
+- Этот run повторяет проверки после обновления state log; код rules и тестов не менялся относительно run #884.
+
+
+## Заключительный аудит PR #122 — 2026-12-07 (после исправления тестовых диагностик)
+
+### Состав PR и сравнение с main
+- PR #122 открыт, base main = dd27a5851c21145c89b7ac6e0154428ef79ab7ec; head перед этим state-only дополнением = a238389e58d7b30cec6a77c8ca5a629c6286f4ca.
+- В PR ровно 8 изменённых файлов: .github/workflows/check-site.yml, PROJECT_STATE.md, firestore.rules и 5 файлов Firestore тестов/диагностики.
+- PR diff: 1,395 additions / 97 deletions; 86 commits. Нет изменений index.html, client-orders.js, тарифов сайта, конфигурации Firebase Hosting или функций production deployment.
+- Rules diff вручную просмотрен по всем изменённым участкам: order CREATE dispatcher, order UPDATE dispatcher, auction offer/driver-state atomic selection, companion state reservation, commission/balance/history settlement, admin cancellation and state release, customer price-change audit, sober-driver pricing/route validation, cargo/assistance paths, finance profile audit and document ID validation.
+- Проверены соответствующие существующие тесты: 13 auction, 13 completion, 40 driver finance, 10 vehicle, 15 carpool, customer pricing and driver push. Отдельный driver-finance regression включает dispatcher cancellation action; rules require release of the driver's busy state when it belongs to the cancelled order.
+- No unreviewed application UI/hosting deployment changes were found in PR.
+
+### Исправления качества диагностики
+- Исправлена лишняя экранизация regex в двух helper tests; теперь generic emulator diagnostic correctly appears as a known ambiguous diagnostic in PASS output, rather than silently missing the annotation.
+- Isolation harness now fails CI on unexpected authorization success, non-permission-denied outcomes, unrecognized results, or harness/setup errors. Previously it logged harness errors without failing; this false-green risk has been removed.
+- This is test harness hardening only; Firestore Rules source was not changed by this follow-up.
+
+### Последняя проверка
+- Final candidate workflow run #896: https://github.com/TaxiUspeh/landing-/actions/runs/47847612223
+- Both jobs SUCCESS: check and customer-price-rules.
+- Isolation probes: one minimal direct-field CREATE returned ordinary permission-denied; other false-predicate probes returned SDK PERMISSION_DENIED with generic evaluator diagnostics documented by upstream Emulator issue #11283. All probes were denied; strict harness passed.
+- CREATE: all six service types allowed; 11 CREATE checks passed including invalid zero price, extra field, missing required sober-driver fields and unauthenticated client.
+- UPDATE: all 3 negative scenarios denied: invalid route coordinates, direct price change and direct client acceptance.
+- Regression: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer pricing and driver push passed.
+- Coverage assertions passed for CREATE service routing, UPDATE denial, auction, completion and dispatcher/finance paths.
+- Full logs scanned by workflow for explicit maximum-1000 expression diagnostics; none found in this candidate run.
+
+### Остаточное ограничение и вывод
+- Candidate is green on all defined tests and has no explicit 1000-expression diagnostic in the captured logs. The old main baseline still records explicit max-1000 diagnostic strings. Upstream Emulator issues #11283 and #11306 make the evaluator text ambiguous; this work does not claim an independently measured internal per-request expression count.
+- Code-level review found no new authorization bypass in the inspected changed paths. This is a pre-merge review, not a production rollout or a guarantee against untested cases.
+- PR #122 remains draft and unmerged. No main, GitHub Pages, Firebase Hosting or LIVE Firestore Rules changes were made.
+- Next operation after the user reviews this report: if approved, mark PR ready / merge, then deploy Firestore Rules and Hosting only as required, with post-deploy smoke checks. Do not perform these steps without explicit approval.

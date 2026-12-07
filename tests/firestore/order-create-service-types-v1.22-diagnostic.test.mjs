@@ -115,6 +115,8 @@ function makeOrder(type, suffix = 'VALID') {
   throw new Error(`Unknown service type: ${type}`);
 }
 
+// Emulator v1.22.0 can label valid false predicates as generic `evaluation error` (firebase/firebase-tools#11283).
+// Treat the request's permission-denied result as the security assertion; the workflow separately fails on explicit 1000-expression overflow.
 async function expectPermissionDenied(name, operation) {
   let error;
   try {

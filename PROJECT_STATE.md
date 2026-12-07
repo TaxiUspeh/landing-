@@ -564,3 +564,13 @@
 - Все изменения находятся только в `fix/firestore-order-expression-budget` и PR #122.
 - `main`, Firebase Hosting, LIVE Firestore Rules и реальные заказы не изменялись.
 - PR остаётся без слияния; production deploy не выполнялся.
+
+
+### Дополнение — Контроль минимальных правил и отдельного ruleset
+- Workflow run 47820534508 выполнил минимальные варианты внутри полного `firestore.rules`: оба отказных сценария всё ещё получили evaluator error:
+  - `MINIMAL_CREATE_DENIAL` — ошибка сохраняется при простом условии CREATE и отключённом UPDATE.
+  - `MINIMAL_UPDATE_DENIAL` — ошибка сохраняется при простом условии UPDATE и отключённом CREATE.
+- Это показывает, что простая замена двух верхнеуровневых условий внутри полного файла пока не устраняет ошибку. Следующая проверка отделяет полный ruleset от минимального самостоятельного ruleset, чтобы найти, связана ли проблема с другими совпадающими правилами/контекстом эмулятора.
+- Добавлены `STANDALONE_MINIMAL_CREATE` и `STANDALONE_MINIMAL_UPDATE` в `order-expression-isolation-v1.22-diagnostic.test.mjs`.
+- Workflow run 47820787905 на commit 9e42b2d9 выполняется; результаты standalone-проверок ещё не получены.
+- Не делать вывод, что текущая ошибка точно вызвана лимитом 1000, пока standalone-контроль не отделит её от других evaluator failures.

@@ -11,7 +11,7 @@ function readReport(name) {
 }
 
 function findSourceLine(content, fragment) {
-  const index = content.split('\\n').findIndex(line => line.includes(fragment));
+  const index = content.split('\n').findIndex(line => line.includes(fragment));
   assert.notEqual(index, -1, `Rules source fragment not found: ${fragment}`);
   return index + 1;
 }

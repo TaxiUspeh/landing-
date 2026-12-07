@@ -574,3 +574,33 @@
 - Добавлены `STANDALONE_MINIMAL_CREATE` и `STANDALONE_MINIMAL_UPDATE` в `order-expression-isolation-v1.22-diagnostic.test.mjs`.
 - Workflow run 47820787905 на commit 9e42b2d9 выполняется; результаты standalone-проверок ещё не получены.
 - Не делать вывод, что текущая ошибка точно вызвана лимитом 1000, пока standalone-контроль не отделит её от других evaluator failures.
+
+## Дополнение к сессии 2026-12-07 — Контроль прямого доступа к полям
+
+### Результат workflow run 47826152488
+- Проверка сайта, unit tests и booking/navigation завершились успешно.
+- Firestore security regression job завершился диагностическим FAIL на `REJECT_ZERO_PRICE`: запрос получил `evaluation error` / `PERMISSION_DENIED`, а не обычный отказ правил.
+- В изолирующем тесте на минимальном standalone ruleset:
+  - `STANDALONE_MINIMAL_CREATE` (условие с `.get()`) — `EVALUATION_ERROR`.
+  - `STANDALONE_MINIMAL_UPDATE` (условие с `.diff()`) — `EVALUATION_ERROR`.
+  - `STANDALONE_DIRECT_FIELD_CREATE` (прямое `request.resource.data.priceAmount`, простой payload) — штатный `permission-denied`.
+  - `STANDALONE_DIRECT_FIELD_UPDATE` (прямое сравнение поля, простой seed) — штатный `permission-denied`.
+- Это диагностический сигнал в сторону `.get()` / `.diff()`, но не доказательство: простые direct-field тесты использовали не тот же полный payload, что `.get()` / `.diff()` тесты.
+
+### Дополнительная изоляция
+- Добавлены `STANDALONE_DIRECT_FIELD_CREATE_FULL_ORDER` и `STANDALONE_DIRECT_FIELD_UPDATE_FULL_ORDER` — прямые условия на полной структуре заказа, с timestamp-полями и `offerFields`.
+- Коммит с этими тестами: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
+- Два regex в direct-field probes исправлены отдельным коммитом `f8d2f8d2d7401c95c0f232d4e9bb1a9d58908b88`.
+- Run `47826152488` был создан на более раннем коммите `2021f346d56c1711f7b1bf5edf9b69acd556a0d8` и не включает full-order probes. После обновлений через GitHub contents API новый Actions run автоматически не появился; результаты новых тестов ещё не получены.
+- Артефакт run `47826152488`: `firestore-rule-evaluation-diagnostics`, artifact ID `16062643141`.
+
+### Следующий обязательный шаг
+1. Запустить CI именно на текущем head `24e47917d4fcb7264bf94395510cf228a1fe5218`, чтобы получить результаты full-order direct-field probes.
+2. Если direct-field тесты на полном payload проходят штатно, а `.get()` / `.diff()` остаются evaluator errors, изолировать каждую конструкцию и проверить безопасную замену в Rules.
+3. Если direct-field full-order тоже даёт evaluator error, искать причину в payload / timestamp transforms / тестовом контексте, а не в `.get()` / `.diff()`.
+4. Не сливать PR и не развёртывать правила, пока все негативные сценарии не завершаются штатным отказом и полный набор регрессии не пройдёт.
+
+### Текущие границы
+- Текущий head ветки: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
+- PR #122 открыт как draft, mergeable, не merged.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.

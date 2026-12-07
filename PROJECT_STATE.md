@@ -797,3 +797,35 @@
 - Все три лога повторно проверены: явных 1000-expression diagnostics нет.
 - В coverage snapshot подтверждены 1,552 строки rules-файла и ровно один match /orders/{orderId}.
 - Этот run повторяет проверки после обновления state log; код rules и тестов не менялся относительно run #884.
+
+
+## Заключительный аудит PR #122 — 2026-12-07 (после исправления тестовых диагностик)
+
+### Состав PR и сравнение с main
+- PR #122 открыт, base main = dd27a5851c21145c89b7ac6e0154428ef79ab7ec; head перед этим state-only дополнением = a238389e58d7b30cec6a77c8ca5a629c6286f4ca.
+- В PR ровно 8 изменённых файлов: .github/workflows/check-site.yml, PROJECT_STATE.md, firestore.rules и 5 файлов Firestore тестов/диагностики.
+- PR diff: 1,395 additions / 97 deletions; 86 commits. Нет изменений index.html, client-orders.js, тарифов сайта, конфигурации Firebase Hosting или функций production deployment.
+- Rules diff вручную просмотрен по всем изменённым участкам: order CREATE dispatcher, order UPDATE dispatcher, auction offer/driver-state atomic selection, companion state reservation, commission/balance/history settlement, admin cancellation and state release, customer price-change audit, sober-driver pricing/route validation, cargo/assistance paths, finance profile audit and document ID validation.
+- Проверены соответствующие существующие тесты: 13 auction, 13 completion, 40 driver finance, 10 vehicle, 15 carpool, customer pricing and driver push. Отдельный driver-finance regression включает dispatcher cancellation action; rules require release of the driver's busy state when it belongs to the cancelled order.
+- No unreviewed application UI/hosting deployment changes were found in PR.
+
+### Исправления качества диагностики
+- Исправлена лишняя экранизация regex в двух helper tests; теперь generic emulator diagnostic correctly appears as a known ambiguous diagnostic in PASS output, rather than silently missing the annotation.
+- Isolation harness now fails CI on unexpected authorization success, non-permission-denied outcomes, unrecognized results, or harness/setup errors. Previously it logged harness errors without failing; this false-green risk has been removed.
+- This is test harness hardening only; Firestore Rules source was not changed by this follow-up.
+
+### Последняя проверка
+- Final candidate workflow run #896: https://github.com/TaxiUspeh/landing-/actions/runs/47847612223
+- Both jobs SUCCESS: check and customer-price-rules.
+- Isolation probes: one minimal direct-field CREATE returned ordinary permission-denied; other false-predicate probes returned SDK PERMISSION_DENIED with generic evaluator diagnostics documented by upstream Emulator issue #11283. All probes were denied; strict harness passed.
+- CREATE: all six service types allowed; 11 CREATE checks passed including invalid zero price, extra field, missing required sober-driver fields and unauthenticated client.
+- UPDATE: all 3 negative scenarios denied: invalid route coordinates, direct price change and direct client acceptance.
+- Regression: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer pricing and driver push passed.
+- Coverage assertions passed for CREATE service routing, UPDATE denial, auction, completion and dispatcher/finance paths.
+- Full logs scanned by workflow for explicit maximum-1000 expression diagnostics; none found in this candidate run.
+
+### Остаточное ограничение и вывод
+- Candidate is green on all defined tests and has no explicit 1000-expression diagnostic in the captured logs. The old main baseline still records explicit max-1000 diagnostic strings. Upstream Emulator issues #11283 and #11306 make the evaluator text ambiguous; this work does not claim an independently measured internal per-request expression count.
+- Code-level review found no new authorization bypass in the inspected changed paths. This is a pre-merge review, not a production rollout or a guarantee against untested cases.
+- PR #122 remains draft and unmerged. No main, GitHub Pages, Firebase Hosting or LIVE Firestore Rules changes were made.
+- Next operation after the user reviews this report: if approved, mark PR ready / merge, then deploy Firestore Rules and Hosting only as required, with post-deploy smoke checks. Do not perform these steps without explicit approval.

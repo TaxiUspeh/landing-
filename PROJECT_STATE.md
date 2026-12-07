@@ -698,3 +698,38 @@
 - Текущий head: `278485919519d780967932ba25d710adf3afca55`.
 - PR #122: open, draft, not merged.
 - LIVE и реальные заказы не затронуты.
+
+
+## Дополнение к сессии 2026-12-07 — Подтверждённый candidate run #860
+
+### Исправления после дополнительного security review
+- Вынесена отдельная проверка создания заказа `soberDriver`; при сравнении с прежним общим `validCustomerPrice()` обнаружено, что новый валидатор должен отвергать отсутствие обязательных ключей `calculatedPrice` и `customerOfferPrice`, даже если одно из допустимых значений — `null`.
+- Обязательные поля проверяются прямым доступом к ключам карты: явное `null` допускается, отсутствующее поле приводит к отказу.
+- Добавлены отрицательные тесты `REJECT_MISSING_SOBER_CUSTOMER_OFFER_FIELD` и `REJECT_MISSING_SOBER_CALCULATED_PRICE_FIELD`; оба запроса получают `permission-denied`.
+- Для снижения expression budget проверки списка остановок и координат в `validClientSoberDriverCreate()` перенесены перед более дорогими проверками тарифа и чтением настроек.
+- На промежуточном run #852 зафиксировано настоящее превышение 1000 выражений на длинном/некорректном sober-driver payload; run #854 после ранней проверки маршрута уже не показывал явный max-1000, но остановился на слишком строгом ожидании текста диагностики отсутствующего поля. Run #856 проверил permission-denied для missing-field cases, но assertion ещё ожидал конкретную диагностическую строку. Эти промежуточные прогоны не считаются успешными.
+- После перехода на прямой доступ к обязательным полям и уточнения теста получен полный успешный run #860.
+
+### Полная проверка run #860
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47838158316
+- Проверенный commit: `0cc8b5225c8dc1973adf1dc833f29e04bb0206ab`.
+- Оба job завершились SUCCESS: `check` и `customer-price-rules`.
+- Все шесть позитивных CREATE-сценариев прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Все 11 CREATE checks прошли: шесть позитивных типов и пять отказных сценариев, включая нулевую цену, лишнее поле, отсутствие каждого из двух обязательных sober pricing fields и неаутентифицированное создание.
+- Все три UPDATE denial checks прошли: некорректные координаты, прямая смена цены клиентом и прямая попытка принять заказ.
+- Полные suites: 13 auction, 13 completion, 10 vehicle category, 40 driver finance и 15 carpool checks; customer-pricing и driver-push завершились в общем успешном запуске.
+- В полном тесте sober-driver прошли: создание, цена по предложению клиента, длинный маршрут с 7 координатами, отказ некорректных координат, отказ некорректных расходов и минимальной цены.
+- Cargo test подтвердил: максимальный маршрут грузового заказа укладывается в rules budget.
+- Артефакт `firestore-rule-evaluation-diagnostics`, ID `16066539737`, скачан и изучен. В regression log, firestore-debug.log и firebase-debug.log нет явного сообщения о превышении 1000 expressions.
+- Изоляционные standalone probes всё ещё выводят generic evaluator diagnostics для false-предикатов. Это остаётся ограничением Emulator v1.22.0 / issue #11283; рабочие отрицательные запросы подтверждены SDK-кодом `permission-denied`, а явный expression overflow контролируется отдельным сканированием CI-лога.
+
+### Baseline vs candidate
+- Старые правила main: artifact run `47679181213`, файл `firestore-baseline-control.log`; явное превышение 1000 expressions зафиксировано для CREATE на L1216 и UPDATE на L1223.
+- Candidate run #860: полный Firestore regression suite завершился code 0; явных 1000-expression errors в артефакте нет.
+- Это подтверждает, что refactor убирает воспроизводимое превышение в покрытых сценариях без ослабления проверок цен, маршрутов, комиссии, аукциона, состояния водителя и карпулинга.
+- Остаётся финальная ручная проверка всего Rules diff и проверка доступных rule-coverage/final-state данных; до её завершения PR #122 остаётся draft.
+
+### Состояние
+- Head проверенного кода: `0cc8b5225c8dc1973adf1dc833f29e04bb0206ab`.
+- `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
+- Merge и production deploy не выполнялись.

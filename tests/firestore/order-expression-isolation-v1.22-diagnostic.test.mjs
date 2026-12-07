@@ -143,6 +143,45 @@ await runProbe('STANDALONE_DIRECT_FIELD_UPDATE', directFieldUpdateRules, async e
   }
 });
 
+await runProbe('STANDALONE_DIRECT_FIELD_CREATE_FULL_ORDER', directFieldCreateRules, async env => {
+  const client = env.authenticatedContext('isolation-client').firestore();
+  const invalid = baseOrder();
+  invalid.priceAmount = 0;
+  try {
+    await setDoc(doc(client, 'orders/isolation-direct-full-create'), invalid);
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});
+
+await runProbe('STANDALONE_DIRECT_FIELD_UPDATE_FULL_ORDER', directFieldUpdateRules, async env => {
+  const path = 'orders/isolation-direct-full-update';
+  const seed = {
+    ...baseOrder(),
+    clientUid: 'isolation-client',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    priceUpdatedAt: new Date()
+  };
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), path), seed);
+  });
+  const client = env.authenticatedContext('isolation-client').firestore();
+  try {
+    await updateDoc(doc(client, path), { priceAmount: 1, priceText: '1 ₸' });
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
+  }
+});
+
 await runProbe('STANDALONE_MINIMAL_CREATE', standaloneRules, async env => {
   const client = env.authenticatedContext('isolation-client').firestore();
   const invalid = baseOrder();

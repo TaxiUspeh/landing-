@@ -733,3 +733,35 @@
 - Head проверенного кода: `0cc8b5225c8dc1973adf1dc833f29e04bb0206ab`.
 - `main`, Firebase Hosting и LIVE Firestore Rules не менялись.
 - Merge и production deploy не выполнялись.
+
+
+## Дополнение к сессии 2026-12-07 — Восстановление единственного ruleset и CI run #884
+
+### Инцидент редактирования и восстановление
+- При изменении проверки safeDriverId в firestore.rules в JS replacement string присутствовал шаблон $'; для String.replace(search, replacement) это специальный токен вставки всего суффикса после совпадения.
+- Это непреднамеренно размножило хвост rules-файла и создало 9 блоков match /orders/{orderId} в диагностической ветке. Изолирующий тест обнаружил дублирование и завершился FAIL до запуска остальных сценариев.
+- Файл восстановлен из чистого проверенного коммита 4789aeebd6be82ac02b3c5635684d291135f85a5 (89,322 bytes) с переносом только проверки reserved driver ID. Для replacement использована callback-функция, чтобы символы $' оставались литеральным текстом.
+- Восстановленный rules-файл: commit 56fbc7cd8344a2916886a53c1f807713f9581ad9; 89,394 bytes, 1,552 строки, ровно один rules_version, один service cloud.firestore, один match /orders/{orderId}.
+- Текущая проверочная ветка дополнительно содержит trigger commit 9eb35942c74fa49400614218346ff8359ce5f689. В LIVE и main этот инцидент не попадал.
+
+### Итоговый CI run #884
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47842962836
+- Оба job SUCCESS: check и customer-price-rules.
+- Изоляционный тест снова проходит после восстановления единственного блока /orders.
+- Все 11 CREATE checks и все 3 UPDATE denial checks прошли.
+- Все шесть типов CREATE прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Регрессии: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer-pricing и driver-push также прошли.
+- Coverage snapshots сняты отдельно после isolation, create, update, auction, completion, finance и полного набора. assert-order-rule-coverage.mjs подтвердил покрытие CREATE dispatcher всех шести serviceType, UPDATE denial, auction, completion и dispatcher/finance source paths.
+- Полный regression log, firestore-debug.log и firebase-debug.log просканированы на явные сообщения 1000-expression limit: совпадений нет.
+- Артефакт CI: firestore-rule-evaluation-diagnostics, ID 16070307361.
+
+### Уточнение интерпретации expression diagnostics
+- Baseline run 47679181213 действительно содержит явные строки maximum of 1000 expressions на старых CREATE/UPDATE правилах. Однако найден и открыт upstream issue firebase/firebase-tools#11306, где автор отдельно предупреждает: explicit limit diagnostics в сообщениях об отказе не обязательно доказывают, что именно эта ветвь определила итоговое решение; нельзя восстанавливать порядок evaluator вызовов по склеенным сообщениям или суммировать родительские/дочерние coverage counters.
+- Issue #11283 отдельно показывает generic evaluator diagnostics на false-предикатах без сообщения о лимите.
+- Поэтому baseline следует описывать как «эмулятор записал явные max-1000 diagnostics», а не как окончательно доказанное исчерпание бюджета в enforcing decision. Candidate run #884 показывает ожидаемые allow/deny outcomes и отсутствие явных max-1000 diagnostics во всех логах; это сильное улучшение в покрытых сценариях, но не раскрывает внутренний порядок evaluator.
+- Coverage reports используются для подтверждения, что соответствующие Rules entrypoints и ветви действительно выполнялись; их агрегированные parent/child счётчики не суммируются как per-request expression count.
+
+### Текущий статус и следующий шаг
+- PR #122 остаётся draft, не merged.
+- main, Firebase Hosting, LIVE Firestore Rules и реальные заказы не менялись.
+- До merge/deploy завершить ручной security review всего Rules diff; отдельно перепроверить auction selection companion state, commission history/balance transaction и admin cancellation state release. Любые новые правки — только в ветке и с повторным CI.

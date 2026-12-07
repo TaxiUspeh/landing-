@@ -817,7 +817,8 @@ service cloud.firestore {
       let calculated = data.get('calculatedPrice', null);
       let offer = data.get('customerOfferPrice', null);
       let amount = data.priceAmount;
-      return data.finalDisplayedPrice == amount
+      return data.keys().hasAll(['calculatedPrice', 'customerOfferPrice'])
+        && data.finalDisplayedPrice == amount
         && data.priceText == string(amount) + ' ₸'
         && (data.get('routeDistanceMeters', null) == null
           || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))

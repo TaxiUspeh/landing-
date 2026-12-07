@@ -206,3 +206,18 @@ body.booking-open { overflow: hidden; }
 #mapModal .customer-price-editor input,
 #mapModal .customer-price-editor button { min-height:44px; font-size:16px; }
 #mapModal .customer-price-editor[hidden] { display:none !important; }
+
+
+/* Keep the collapsed price action in the footer; only the expanded editor floats as a sheet. */
+#mapModal .customer-price-control:not([hidden]) {
+  position:static; z-index:auto; left:auto; right:auto; bottom:auto;
+  padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+}
+#mapModal .customer-price-toggle { background:#f8fafc; border:1px solid #cbd5e1; color:#475569; }
+#mapModal .customer-price-control.is-unknown-fare .customer-price-toggle { background:#dbeafe; border:1px solid #60a5fa; color:#1e40af; }
+#mapModal .customer-price-control:has(.customer-price-editor:not([hidden])) {
+  position:fixed; z-index:1110; left:0; right:0; bottom:0;
+  padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  border:1px solid #bfdbfe; border-radius:22px 22px 0 0; background:#fff; color:#172554;
+  box-shadow:0 -8px 32px #0f172a35; max-height:min(78dvh,620px); overflow-y:auto;
+}

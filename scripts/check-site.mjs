@@ -132,8 +132,8 @@ if (lineStatusStart === -1 || lineStatusEnd === -1) {
   const lineStatusScript = index.slice(lineStatusStart, lineStatusEnd);
   for (const expected of [
     "statusEl.setAttribute('onclick', 'window.openMapModal()')",
-    'Онлайн-машины:',
-    'Модель влияет на тариф.',
+    'На линии ',
+    'Нажмите, чтобы открыть карту.',
     'updateHolidayBanner()'
   ]) {
     if (!lineStatusScript.includes(expected)) failures.push('index.html: line status behavior changed: ' + expected);

@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="./styles/tailwind.css">
     <link rel="stylesheet" href="./styles/vehicle-categories.css?v=69">
     <link rel="stylesheet" href="./styles/auction.css?v=51">
-    <link rel="stylesheet" href="./styles/booking-screen.css?v=73">
+    <link rel="stylesheet" href="./styles/booking-screen.css?v=74">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
     <!-- Leaflet Map (Для карты с машинками) -->
@@ -516,7 +516,7 @@
 
     </style>
     <link rel="stylesheet" href="./styles/client-home.css?v=86">
-    <link rel="stylesheet" href="./styles/bus-schedule.css?v=77">
+    <link rel="stylesheet" href="./styles/bus-schedule.css?v=78">
 <link rel="stylesheet" href="./styles/customer-pricing.css?v=67">
 <link rel="stylesheet" href="./styles/carpool.css?v=82">
 </head>
@@ -914,7 +914,7 @@
 
                 <div class="bus-route-tabs" role="tablist" aria-label="Маршрут автобуса">
                     <button type="button" id="btnRouteLocal" data-bus-route="local" class="bus-route-tab" role="tab" aria-selected="false" aria-controls="routeLocalContent" tabindex="-1">По Белоусовке</button>
-                    <button type="button" id="btnRouteUka" data-bus-route="uka" class="bus-route-tab" role="tab" aria-selected="true" aria-controls="routeUkaContent">В У-Ка</button>
+                    <button type="button" id="btnRouteUka" data-bus-route="uka" class="bus-route-tab" role="tab" aria-selected="true" aria-controls="routeUkaContent">В Усть-Каменогорск</button>
                     <button type="button" id="btnRouteGlub" data-bus-route="glub" class="bus-route-tab" role="tab" aria-selected="false" aria-controls="routeGlubContent" tabindex="-1">В Глубокое</button>
                 </div>
 
@@ -2419,7 +2419,7 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=95";
+        import { initBookingScreen } from "./booking-screen.js?v=96";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=87";
         import { hasDistinctRouteLegs } from "./booking-route.js?v=79";
@@ -5322,6 +5322,6 @@
         initClientHome({ historyStore: { loadMine: loadMyClientOrders } });
 
     </script>
-    <script type="module" src="./client-orders.js?v=87"></script>
+    <script type="module" src="./client-orders.js?v=88"></script>
 </body>
 </html>

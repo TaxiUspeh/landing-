@@ -44,7 +44,7 @@ assert.match(get('bookingFromValue').textContent,/Жукова/);
 assert.equal(get('bookingLocationStatus').textContent,'','Complete address needs no extra hint');
 requests[0].error(); await flush();
 assert.equal(get('bookingLocationStatus').textContent,'','Late location error must not erase a complete address');
-assert.equal(get('mapOverlayText').textContent,'Подбор водителя после заказа · Онлайн-машины · движение смоделировано');
+assert.equal(get('mapOverlayText').textContent,'Подбор ближайшего водителя после оформления заказа');
 assert.equal(window.bookingScreen.vehicleRequest().vehicleCategory,'minivan');
 
 // Independent mode and category: a scheduled minivan remains both scheduled and minivan.

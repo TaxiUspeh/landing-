@@ -849,6 +849,9 @@ service cloud.firestore {
           'routeCoordinates', 'soberFare'
         ])
         && data.priceAmount is int && data.priceAmount >= 3800 && data.priceAmount <= 10000000
+        // Reject malformed route payloads before pricing and settings lookups.
+        && data.stops is list && data.stops.size() <= 5
+        && validRouteCoordinates(data)
         && validSoberFare(data)
         && data.get('soberFare', null) != null
         && get(/databases/$(database)/documents/settings/soberDriverBooking).data.schemaVersion == 1
@@ -858,8 +861,6 @@ service cloud.firestore {
         && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 32
         && data.fromAddress is string && data.fromAddress.size() > 0 && data.fromAddress.size() <= 240
         && data.toAddress is string && data.toAddress.size() > 0 && data.toAddress.size() <= 240
-        && data.stops is list && data.stops.size() <= 5
-        && validRouteCoordinates(data)
         && data.wishes is string && data.wishes.size() <= 500
         && data.scheduledFor is string && data.scheduledFor.size() <= 40
         && data.direction is string && data.direction.size() <= 120

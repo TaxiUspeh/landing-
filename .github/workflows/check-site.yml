@@ -72,14 +72,16 @@ jobs:
             --config firebase.test.json \
             --only firestore \
             --project demo-taxi-rules-check \
-            "cd tests/firestore && node order-expression-isolation-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-isolation.json\" && node order-create-service-types-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-create.json\" && node order-update-denial-budget-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-update.json\" && node customer-pricing.test.mjs && node auction.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-auction.json\" && node completion.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-completion.json\" && node vehicle-categories.test.mjs && node driver-finance.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-finance.json\" && node driver-push.test.mjs && node carpool.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-full.json\" && node -e \"const fs=require('node:fs'); for (const n of ['isolation','create','update','auction','completion','finance','full']) JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/firestore-rule-coverage-' + n + '.json','utf8')); console.log('FIRESTORE_RULE_COVERAGE_CAPTURED: isolation, create, update, auction, completion, finance, full')\"" \
+            "cd tests/firestore && node order-expression-isolation-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-isolation.json\" && node order-create-service-types-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-create.json\" && node order-update-denial-budget-v1.22-diagnostic.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-update.json\" && node customer-pricing.test.mjs && node auction.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-auction.json\" && node completion.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-completion.json\" && node vehicle-categories.test.mjs && node driver-finance.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-finance.json\" && node driver-push.test.mjs && node carpool.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage-full.json\" && node assert-order-rule-coverage.mjs" \
             2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
-          if grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$LOG"; then
-            echo "::error::Firestore Rules exceeded the 1000-expression evaluation limit."
-            exit 1
-          fi
+          for FILE in "$LOG" firestore-debug.log firebase-debug.log; do
+            if [ -f "$FILE" ] && grep -Eqi 'maximum of 1000 expressions to evaluate has been reached|Unable to evaluate the expression as the maximum of 1000' "$FILE"; then
+              echo "::error::Firestore Emulator reported a 1000-expression evaluation-limit diagnostic in $FILE."
+              exit 1
+            fi
+          done
           exit "$TEST_EXIT"
       - name: Upload Firestore rule evaluation diagnostics
         if: always()

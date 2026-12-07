@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="./styles/tailwind.css">
     <link rel="stylesheet" href="./styles/vehicle-categories.css?v=69">
     <link rel="stylesheet" href="./styles/auction.css?v=51">
-    <link rel="stylesheet" href="./styles/booking-screen.css?v=72">
+    <link rel="stylesheet" href="./styles/booking-screen.css?v=73">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
     <!-- Leaflet Map (Для карты с машинками) -->
@@ -2419,9 +2419,10 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=94";
+        import { initBookingScreen } from "./booking-screen.js?v=95";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=87";
+        import { hasDistinctRouteLegs } from "./booking-route.js?v=79";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=79';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=78";
@@ -2927,8 +2928,7 @@
             priceMultiplier = pricingAdjustment.multiplier;
             if (statusEl) {
                 const message = document.createElement('strong');
-                const carsLabel = cars === 1 ? 'машина' : cars >= 2 && cars <= 4 ? 'машины' : 'машин';
-                message.textContent = `На линии ${cars} ${carsLabel} · ${adjustmentText(pricingAdjustment)}. Нажмите, чтобы открыть карту.`;
+                message.textContent = `Текущий тариф: ${adjustmentText(pricingAdjustment)}. Нажмите, чтобы открыть карту.`;
                 statusEl.replaceChildren(message);
                 statusEl.className = 'mb-3 p-3 rounded-xl border shadow-lg text-center text-sm cursor-pointer bg-blue-100/50 border-blue-400 text-blue-900 dark:bg-blue-900/40 dark:text-blue-100';
                 statusEl.setAttribute('onclick', 'window.openMapModal()');
@@ -3006,7 +3006,7 @@
         }
 
         async function getRouteDistance(coordinates) {
-            if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+            if (!hasDistinctRouteLegs(coordinates)) return null;
             if (window.bookingScreen) return window.bookingScreen.getRouteDistance(coordinates);
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 8000);
@@ -3072,6 +3072,11 @@
                 const coordinates = await Promise.all(routePoints.map(point => getCoordinates(point.address, point.city)));
                 if (requestId !== taxiRouteCalculationId) return;
                 if (coordinates.every(Boolean)) {
+                    if (!hasDistinctRouteLegs(coordinates)) {
+                        setTaxiPriceState('unavailable', 'Точки маршрута совпадают');
+                        setTaxiRouteHint('Точки отправления и назначения совпадают или находятся слишком близко. Укажите другое место назначения.', 'fallback');
+                        return;
+                    }
                     const distMeters = await getRouteDistance(coordinates);
                     if (requestId !== taxiRouteCalculationId) return;
                     let price = distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity);
@@ -4027,8 +4032,8 @@
                     const container = L.DomUtil.create('div', 'leaflet-bar');
                     container.style.background = 'white';
                     container.innerHTML =
-                        '<a href="#" data-map-view="village" title="Показать Белоусовку" aria-label="Показать Белоусовку" style="width:34px;height:34px;line-height:34px;text-align:center;"><i class="fas fa-home"></i></a>' +
-                        '<a href="#" data-map-view="district" title="Показать весь район" aria-label="Показать весь район" style="width:34px;height:34px;line-height:34px;text-align:center;"><i class="fas fa-route"></i></a>';
+                        '<a href="#" data-map-view="village" title="Показать Белоусовку" aria-label="Показать Белоусовку" style="width:44px;height:44px;line-height:44px;text-align:center;touch-action:manipulation;"><i class="fas fa-home"></i></a>' +
+                        '<a href="#" data-map-view="district" title="Показать весь район" aria-label="Показать весь район" style="width:44px;height:44px;line-height:44px;text-align:center;touch-action:manipulation;"><i class="fas fa-route"></i></a>';
 
                     L.DomEvent.disableClickPropagation(container);
                     L.DomEvent.disableScrollPropagation(container);

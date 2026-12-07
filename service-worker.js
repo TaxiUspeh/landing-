@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v105-mobile-ui-preview';
+const CACHE_NAME = 'taxi-uspeh-v106-route-guard-ui';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -41,10 +41,10 @@ const APP_SHELL = [
   './auction-core.js?v=79',
   './styles/auction.css?v=51',
   './styles/tailwind.css',
-  './styles/booking-screen.css?v=72',
-  './booking-screen.js?v=94',
+  './styles/booking-screen.css?v=73',
+  './booking-screen.js?v=95',
   './taxi-api.js?v=1',
-  './booking-route.js?v=78',
+  './booking-route.js?v=79',
   './booking-sheet.js?v=54',
   './booking-core.js?v=87',
   './data/street-aliases-kz.js?v=1',

@@ -73,6 +73,57 @@ const minimalUpdateRules = replaceExactly(
   'minimize /orders update'
 );
 
+
+const standaloneRules = \`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /orders/{orderId} {
+      allow create: if request.resource.data.get('source', '') == 'online'
+        && request.resource.data.get('priceAmount', 0) > 0;
+      allow update: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}\`;
+
+await runProbe('STANDALONE_MINIMAL_CREATE', standaloneRules, async env => {
+  const client = env.authenticatedContext('isolation-client').firestore();
+  const invalid = baseOrder();
+  invalid.priceAmount = 0;
+  try {
+    await setDoc(doc(client, 'orders', 'isolation-standalone-create'), invalid);
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? \`EVALUATION_ERROR: \${message}\`
+      : \`DENIED_NORMALLY: \${error.code}\`;
+  }
+});
+
+await runProbe('STANDALONE_MINIMAL_UPDATE', standaloneRules.replace(
+  "allow create: if request.resource.data.get('source', '') == 'online'\n        && request.resource.data.get('priceAmount', 0) > 0;",
+  "allow create: if false;"
+).replace("allow update: if false;", "allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']);"),
+async env => {
+  const orderRefPath = 'orders/isolation-standalone-update';
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), orderRefPath), { clientUid: 'isolation-client', updatedAt: new Date() });
+  });
+  const client = env.authenticatedContext('isolation-client').firestore();
+  try {
+    await updateDoc(doc(client, orderRefPath), { priceAmount: 1 });
+    return 'UNEXPECTED_SUCCESS';
+  } catch (error) {
+    const message = String(error?.message || error);
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+      ? \`EVALUATION_ERROR: \${message}\`
+      : \`DENIED_NORMALLY: \${error.code}\`;
+  }
+});
+
 await runProbe('MINIMAL_CREATE_DENIAL', minimalCreateRules, async env => {
   const client = env.authenticatedContext('isolation-client').firestore();
   const invalid = baseOrder();

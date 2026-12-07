@@ -765,3 +765,24 @@
 - PR #122 остаётся draft, не merged.
 - main, Firebase Hosting, LIVE Firestore Rules и реальные заказы не менялись.
 - До merge/deploy завершить ручной security review всего Rules diff; отдельно перепроверить auction selection companion state, commission history/balance transaction и admin cancellation state release. Любые новые правки — только в ветке и с повторным CI.
+
+
+## Финальная проверка безопасности PR #122 — 2026-12-07
+
+### Ручной review ключевых транзакционных ветвей
+- Auction selection: проверяются offer/order ownership, round, expiry, active status, linked driver account, driver profile, reservation availability и точное совпадение выбранного offer с полями заказа. Смена order на accepted и driverState на busy должна быть атомарной. Регрессии покрывают partial selection, direct acceptance, stale/withdrawn/expired/busy offers, concurrent clients, concurrent offers, requeue и completion.
+- Companion driverState update: отдельное правило сверяет getAfter(order) с accepted order и request.time; клиент не может отдельно занять водителя без атомарного order selection. Это подтверждается тестами partial selection и direct acceptance.
+- Commission/balance: online commission history связывается с order after-state и linked driver; проверяются base amount, rate, commission amount, balance before/after и atomic history creation. История создаётся только допустимой ветвью и остаётся immutable/private. Регрессии включают forged reservation/locked rate edits, concurrent acceptances, repeated completion и atomic audit.
+- Admin cancellation: state release обязателен, если assigned driver сейчас busy на этом order; getAfter state должен стать available с пустым activeOrderId и допустимыми изменёнными полями. Покрыто тестами dispatcher cancellation и client cancellation/requeue paths.
+- Auction driverId path: reserved identifiers вида __...__ отвергаются, fallback document path использует безопасный непустой sentinel.
+- В дополнительном ручном review новых обходов правил не обнаружено. Полный CI run #884 и coverage assertions подтверждают прохождение перечисленных сценариев.
+
+### Остаточное ограничение
+- Firestore Emulator v1.22.0 продолжает выдавать generic evaluation diagnostics для некоторых отказных false-предикатов. Upstream #11283 и #11306 открыты; в #11306 отдельно подчёркнута неоднозначность explicit max-1000 diagnostics в склеенных сообщениях об отказе. Мы не суммируем coverage parent/child counters и не заявляем, что знаем внутренний порядок evaluator вызовов.
+- Candidate run #884: все allow/deny outcomes ожидаемые, все регрессионные suites и coverage assertions прошли; ни в regression log, ни в firestore-debug.log, ни в firebase-debug.log нет явного 1000-expression diagnostic.
+- Это достаточное основание считать candidate исправленным в покрытых сценариях и готовым к review, но не основание заявлять о доказанном внутреннем expression count для каждого запроса.
+
+### Граница завершения
+- PR #122 остаётся draft, не merged.
+- main, Firebase Hosting и LIVE Firestore Rules не менялись.
+- Следующее действие, которое изменит LIVE (merge/deploy), требует отдельного явного согласия пользователя.

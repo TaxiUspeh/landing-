@@ -358,7 +358,7 @@ service cloud.firestore {
         && exists(auctionOfferDocument(offerId)))
         ? get(auctionOfferDocument(offerId)).data : {};
       let offerDriverUid = offer.get('driverUid', '__missing__');
-      let safeDriverUid = offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$') ? offerDriverUid : 'missing-driver-uid';
+      let safeDriverUid = offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$') ? offerDriverUid : '__missing__';
       let driverId = offer.get('driverId', '__missing__');
       let safeDriverId = driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}
       let accountPath = /databases/$(database)/documents/driverAccounts/$(safeDriverUid);
@@ -370,7 +370,8 @@ service cloud.firestore {
         && offerId is string && offerId.matches('^[^/]{1,512}$') && offerId != '.' && offerId != '..' && !offerId.matches('^__.*__$')
         && exists(auctionOfferDocument(offerId))
         && offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$')
-        && driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}        && offerId == orderId + '_' + offerDriverUid
+        && driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}
+        && offerId == orderId + '_' + offerDriverUid
         && offer.get('orderId', '') == orderId && offer.get('status', '') == 'active'
         && offer.get('round', -1) == before.auctionRound && offer.get('expiresAt', request.time) > request.time
         && exists(accountPath) && get(accountPath).data.active == true && get(accountPath).data.driverId == driverId
@@ -3926,7 +3927,8 @@ service cloud.firestore {
     }
   }
 }
-) && !driverId.matches('^__.*__        && offerId == orderId + '_' + offerDriverUid
+) && !driverId.matches('^__.*__
+        && offerId == orderId + '_' + offerDriverUid
         && offer.get('orderId', '') == orderId && offer.get('status', '') == 'active'
         && offer.get('round', -1) == before.auctionRound && offer.get('expiresAt', request.time) > request.time
         && exists(accountPath) && get(accountPath).data.active == true && get(accountPath).data.driverId == driverId

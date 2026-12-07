@@ -83,8 +83,8 @@ await runProbe('MINIMAL_CREATE_DENIAL', minimalCreateRules, async env => {
   } catch (error) {
     const message = String(error?.message || error);
     return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
-      ? \`EVALUATION_ERROR: \${message}\`
-      : \`DENIED_NORMALLY: \${error.code}\`;
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
   }
 });
 
@@ -105,8 +105,8 @@ await runProbe('MINIMAL_UPDATE_DENIAL', minimalUpdateRules, async env => {
   } catch (error) {
     const message = String(error?.message || error);
     return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
-      ? \`EVALUATION_ERROR: \${message}\`
-      : \`DENIED_NORMALLY: \${error.code}\`;
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
   }
 });
 

@@ -829,3 +829,31 @@
 - Code-level review found no new authorization bypass in the inspected changed paths. This is a pre-merge review, not a production rollout or a guarantee against untested cases.
 - PR #122 remains draft and unmerged. No main, GitHub Pages, Firebase Hosting or LIVE Firestore Rules changes were made.
 - Next operation after the user reviews this report: if approved, mark PR ready / merge, then deploy Firestore Rules and Hosting only as required, with post-deploy smoke checks. Do not perform these steps without explicit approval.
+
+## Завершение сессии 2026-12-07 — объединение PR #122
+
+### Слияние и состояние main
+- PR #122 `Fix Firestore order write expression limit` помечен Ready for review и объединён методом Squash.
+- Merge commit / актуальный `main`: `54ec8437933ffda87b34918a58dcc7e1c95f2dca`.
+- Сравнение с предыдущим main `dd27a5851c21145c89b7ac6e0154428ef79ab7ec`: один новый commit, 8 ожидаемых файлов; `index.html`, `client-orders.js`, тарифы и конфигурация Firebase Hosting не затронуты.
+- PR: https://github.com/TaxiUspeh/landing-/pull/122
+
+### Проверки после merge
+- Post-merge workflow #897: https://github.com/TaxiUspeh/landing-/actions/runs/47849877806
+- Оба job SUCCESS: `check` и `customer-price-rules`.
+- Job `check`: проверки сайта, Node.js regression tests и browser/navigation checks завершились успешно.
+- Job `customer-price-rules`: полный Firestore security regression suite завершился успешно.
+- Предыдущий полный candidate run #896 также прошёл до merge. В логах candidate нет явного сообщения о превышении 1000 expressions; ограничения интерпретации emulator diagnostics описаны выше. Внутренний expression count для каждого запроса отдельно не измерялся.
+
+### Публикация и границы LIVE
+- Автоматический GitHub Pages workflow запустился вследствие push в `main` и успешно завершился: run #446, https://github.com/TaxiUspeh/landing-/actions/runs/47849874792.
+- Это автоматическая публикация GitHub Pages; PR не менял клиентский UI, тарифы или оформление заказов.
+- Firebase Hosting LIVE не развёртывался.
+- LIVE Firestore Rules не публиковались и не менялись.
+- Firebase Functions и реальные заказы не затрагивались.
+
+### Следующий шаг
+1. Считать merge и CI завершёнными; не повторять уже успешные проверки без причины.
+2. Перед заменой LIVE Firestore Rules отдельно подготовить план публикации и smoke tests для всех шести сервисов, истории заказов и основных клиентских/диспетчерских сценариев.
+3. Firebase Hosting и LIVE Firestore Rules не обновлять без отдельного согласования.
+

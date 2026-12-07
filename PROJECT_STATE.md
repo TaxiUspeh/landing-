@@ -786,3 +786,14 @@
 - PR #122 остаётся draft, не merged.
 - main, Firebase Hosting и LIVE Firestore Rules не менялись.
 - Следующее действие, которое изменит LIVE (merge/deploy), требует отдельного явного согласия пользователя.
+
+
+### Повторная проверка последнего branch head — CI run #886
+- Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47843821868
+- Commit: 6127ed70d21f586da6faf842a906f45627bf9e42.
+- Оба job SUCCESS: check и customer-price-rules.
+- Повторно пройдены 11 CREATE checks, 3 UPDATE denial checks, шесть service types, auction/completion/vehicle/driver-finance/carpool regression suites.
+- Coverage assertion PASS; сохранены все 7 coverage snapshots.
+- Все три лога повторно проверены: явных 1000-expression diagnostics нет.
+- В coverage snapshot подтверждены 1,552 строки rules-файла и ровно один match /orders/{orderId}.
+- Этот run повторяет проверки после обновления state log; код rules и тестов не менялся относительно run #884.

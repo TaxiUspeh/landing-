@@ -498,6 +498,32 @@ for (const expected of [
 ]) {
   if (!taxiApi.includes(expected)) failures.push('taxi-api.js: missing ' + expected);
 }
+const bookingScreenSource = await readFile('booking-screen.js', 'utf8');
+const bookingScreenCss = await readFile('styles/booking-screen.css', 'utf8');
+const busScheduleCss = await readFile('styles/bus-schedule.css', 'utf8');
+const customerPhoneSync = await readFile('customer-phone-sync.js', 'utf8');
+for (const expected of [
+  'syncCustomerPhoneAcrossServices',
+  "'taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance'"
+]) {
+  if (!customerPhoneSync.includes(expected)) failures.push('customer-phone-sync.js: missing ' + expected);
+}
+if (!clientOrders.includes("from './customer-phone-sync.js?v=1'") || !clientOrders.includes('syncCustomerPhoneAcrossServices(')) {
+  failures.push('client-orders.js: customer phone synchronization helper is not wired');
+}
+if (!bookingScreenSource.includes('Подбор водителя начнётся после оформления заказа')) {
+  failures.push('booking-screen.js: visible pre-order driver matching status is missing');
+}
+if (!bookingScreenCss.includes('display:block; top:10px; left:12px; right:64px; width:auto;')) {
+  failures.push('booking-screen.css: map status must be visible');
+}
+if (!index.includes('В Усть-Каменогорск') || index.includes('В У-Ка')) {
+  failures.push('index.html: full Ust-Kamenogorsk bus tab label is missing');
+}
+if (!busScheduleCss.includes('white-space:normal; overflow-wrap:anywhere;')) {
+  failures.push('bus-schedule.css: full destination label must wrap on mobile');
+}
+
 for (const expected of [
   'ensureFirebaseUser', "collection(db, 'orders')", "doc(db, 'orderContacts'", "status: 'searching'",
   'window.getDeliveryFareForOrder?.()', 'Подбираем другого водителя', 'CANCELLATION_REQUEST_STATUSES',

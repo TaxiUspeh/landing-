@@ -13,14 +13,14 @@ function replaceExactly(source, pattern, replacement, label) {
 
 const updateOffRules = replaceExactly(
   originalRules,
-  /      allow update: if[\\s\\S]*?;\\n      allow delete:/g,
-  '      allow update: if false;\\n      allow delete:',
+  /      allow update: if[\s\S]*?;\n      allow delete:/g,
+  '      allow update: if false;\n      allow delete:',
   'disable /orders update'
 );
 const createOffRules = replaceExactly(
   originalRules,
-  /      allow create: if[\\s\\S]*?;\\n      allow read:/g,
-  '      allow create: if false;\\n      allow read:',
+  /      allow create: if[\s\S]*?;\n      allow read:/g,
+  '      allow create: if false;\n      allow read:',
   'disable /orders create'
 );
 
@@ -68,7 +68,7 @@ await runProbe('CREATE_WITH_UPDATE_DISABLED', updateOffRules, async env => {
     return 'UNEXPECTED_SUCCESS';
   } catch (error) {
     const message = String(error?.message || error);
-    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
       ? `EVALUATION_ERROR: ${message}`
       : `DENIED_NORMALLY: ${error.code}`;
   }
@@ -90,7 +90,7 @@ await runProbe('UPDATE_WITH_CREATE_DISABLED', createOffRules, async env => {
     return 'UNEXPECTED_SUCCESS';
   } catch (error) {
     const message = String(error?.message || error);
-    return /evaluation\\s+error|maximum of 1000|Unable to evaluate/i.test(message)
+    return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
       ? `EVALUATION_ERROR: ${message}`
       : `DENIED_NORMALLY: ${error.code}`;
   }

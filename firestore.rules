@@ -856,7 +856,7 @@ service cloud.firestore {
         && data.get('soberFare', null) != null
         && get(/databases/$(database)/documents/settings/soberDriverBooking).data.schemaVersion == 1
         && validSoberCustomerPrice(data)
-        && data.priceRevision == 0 && data.priceUpdatedAt == request.time
+        && data.priceRevision is int && data.priceRevision == 0 && data.priceUpdatedAt == request.time
         && data.status == 'searching'
         && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 32
         && data.fromAddress is string && data.fromAddress.size() > 0 && data.fromAddress.size() <= 240

@@ -13,14 +13,14 @@ function replaceExactly(source, pattern, replacement, label) {
 
 const updateOffRules = replaceExactly(
   originalRules,
-  /      allow update: if[\s\S]*?;\n      allow delete:/g,
-  '      allow update: if false;\n      allow delete:',
+  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow update: if[\s\S]*?;\n      allow delete:/g,
+  '$1allow update: if false;\n      allow delete:',
   'disable /orders update'
 );
 const createOffRules = replaceExactly(
   originalRules,
-  /      allow create: if[\s\S]*?;\n      allow read:/g,
-  '      allow create: if false;\n      allow read:',
+  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow create: if[\s\S]*?;\n      allow read:/g,
+  '$1allow create: if false;\n      allow read:',
   'disable /orders create'
 );
 

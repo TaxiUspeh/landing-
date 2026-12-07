@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v106-route-guard-ui';
+const CACHE_NAME = 'taxi-uspeh-v107-mobile-status-phone-sync';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -28,7 +28,7 @@ const APP_SHELL = [
   './index.html',
   './bus-schedule.js?v=76',
   './local-bus-schedule.js?v=76',
-  './styles/bus-schedule.css?v=77',
+  './styles/bus-schedule.css?v=78',
   './customer-pricing.js?v=78',
   './customer-price-control.js?v=78',
   './customer-pricing-settings.js?v=78',
@@ -41,8 +41,8 @@ const APP_SHELL = [
   './auction-core.js?v=79',
   './styles/auction.css?v=51',
   './styles/tailwind.css',
-  './styles/booking-screen.css?v=73',
-  './booking-screen.js?v=95',
+  './styles/booking-screen.css?v=74',
+  './booking-screen.js?v=96',
   './taxi-api.js?v=1',
   './booking-route.js?v=79',
   './booking-sheet.js?v=54',
@@ -51,7 +51,8 @@ const APP_SHELL = [
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=78',
-  './client-orders.js?v=87',
+  './customer-phone-sync.js?v=1',
+  './client-orders.js?v=88',
   './holiday-calendar.js',
   './drivers.html',
   './drivers.webmanifest',

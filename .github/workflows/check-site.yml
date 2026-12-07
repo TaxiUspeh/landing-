@@ -72,7 +72,7 @@ jobs:
             --config firebase.test.json \
             --only firestore \
             --project demo-taxi-rules-check \
-            "cd tests/firestore && node order-expression-isolation-v1.22-diagnostic.test.mjs && node order-create-service-types-v1.22-diagnostic.test.mjs && node order-update-denial-budget-v1.22-diagnostic.test.mjs && node customer-pricing.test.mjs && node auction.test.mjs && node completion.test.mjs && node vehicle-categories.test.mjs && node driver-finance.test.mjs && node driver-push.test.mjs && node carpool.test.mjs" \
+            "cd tests/firestore && node order-expression-isolation-v1.22-diagnostic.test.mjs && node order-create-service-types-v1.22-diagnostic.test.mjs && node order-update-denial-budget-v1.22-diagnostic.test.mjs && node customer-pricing.test.mjs && node auction.test.mjs && node completion.test.mjs && node vehicle-categories.test.mjs && node driver-finance.test.mjs && node driver-push.test.mjs && node carpool.test.mjs && curl -fsS 'http://127.0.0.1:8088/emulator/v1/projects/demo-taxi-rules-check:ruleCoverage' -o \"$RUNNER_TEMP/firestore-rule-coverage.json\" && node -e \"JSON.parse(require('node:fs').readFileSync(process.env.RUNNER_TEMP + '/firestore-rule-coverage.json', 'utf8')); console.log('FIRESTORE_RULE_COVERAGE_CAPTURED')\"" \
             2>&1 | tee "$LOG"
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
@@ -88,6 +88,7 @@ jobs:
           name: firestore-rule-evaluation-diagnostics
           path: |
             ${{ runner.temp }}/firestore-rules-regression.log
+            ${{ runner.temp }}/firestore-rule-coverage.json
             firestore-debug.log
             firebase-debug.log
           if-no-files-found: ignore

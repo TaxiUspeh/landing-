@@ -74,7 +74,7 @@ const minimalUpdateRules = replaceExactly(
 );
 
 
-const standaloneRules = \`rules_version = '2';
+const standaloneRules = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /orders/{orderId} {
@@ -86,7 +86,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
   }
-}\`;
+}`;
 
 await runProbe('STANDALONE_MINIMAL_CREATE', standaloneRules, async env => {
   const client = env.authenticatedContext('isolation-client').firestore();
@@ -98,8 +98,8 @@ await runProbe('STANDALONE_MINIMAL_CREATE', standaloneRules, async env => {
   } catch (error) {
     const message = String(error?.message || error);
     return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
-      ? \`EVALUATION_ERROR: \${message}\`
-      : \`DENIED_NORMALLY: \${error.code}\`;
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
   }
 });
 
@@ -119,8 +119,8 @@ async env => {
   } catch (error) {
     const message = String(error?.message || error);
     return /evaluation\s+error|maximum of 1000|Unable to evaluate/i.test(message)
-      ? \`EVALUATION_ERROR: \${message}\`
-      : \`DENIED_NORMALLY: \${error.code}\`;
+      ? `EVALUATION_ERROR: ${message}`
+      : `DENIED_NORMALLY: ${error.code}`;
   }
 });
 

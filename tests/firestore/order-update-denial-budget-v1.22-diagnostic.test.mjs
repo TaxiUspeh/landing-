@@ -30,7 +30,7 @@ async function expectPermissionDenied(name, operation) {
   if (error.code !== 'permission-denied') {
     throw new Error(`${name}: expected permission-denied, received ${error.code}: ${message}`);
   }
-  if (/evaluation\\s+error/i.test(message)) {
+  if (/evaluation\s+error/i.test(message)) {
     console.log(`PASS ${name} (permission-denied; emulator emitted its known ambiguous evaluation diagnostic)`);
   } else {
     console.log(`PASS ${name}`);

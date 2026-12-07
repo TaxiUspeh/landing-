@@ -51,9 +51,25 @@ async function runProbe(name, rules, action) {
   try {
     await env.clearFirestore();
     const outcome = await action(env);
+    if (outcome === 'UNEXPECTED_SUCCESS') {
+      throw new Error(`${name}: invalid request was unexpectedly accepted`);
+    }
+    if (outcome.startsWith('HARNESS_ERROR')) {
+      throw new Error(`${name}: diagnostic harness failed: ${outcome}`);
+    }
+    if (outcome.startsWith('DENIED_NORMALLY:') && !outcome.endsWith('permission-denied')) {
+      throw new Error(`${name}: expected permission-denied, received ${outcome}`);
+    }
+    if (outcome.startsWith('EVALUATION_ERROR:') && !/PERMISSION_DENIED/i.test(outcome)) {
+      throw new Error(`${name}: expected permission-denied, received ${outcome}`);
+    }
+    if (!outcome.startsWith('DENIED_NORMALLY:') && !outcome.startsWith('EVALUATION_ERROR:')) {
+      throw new Error(`${name}: unrecognized diagnostic outcome: ${outcome}`);
+    }
     console.log(`ISOLATION_${name}: ${outcome}`);
   } catch (error) {
     console.log(`ISOLATION_${name}: HARNESS_ERROR ${String(error?.message || error)}`);
+    throw error;
   } finally {
     await env.cleanup();
   }

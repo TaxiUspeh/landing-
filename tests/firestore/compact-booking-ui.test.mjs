@@ -109,9 +109,9 @@ assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingPrice
 console.log('PASS: pending/unknown prices block submit, retry is available, ready price restores submit');
 get('taxi-online-order-panel').classList.remove('hidden');
 get('taxi-online-order-status').textContent='Водитель подъехал'; await flush();
-assert.equal(get('mapOverlayText').textContent,'Водитель подъехал · Онлайн-машины · движение смоделировано');
+assert.equal(get('mapOverlayText').textContent,'Водитель подъехал');
 get('taxi-online-order-status').textContent='Поездка завершена'; await flush();
-assert.equal(get('mapOverlayText').textContent,'Поездка завершена · Онлайн-машины · движение смоделировано');
+assert.equal(get('mapOverlayText').textContent,'Поездка завершена');
 get('taxi-online-order-panel').classList.add('hidden');
 let deliveryState='pending', deliveryQuote=null;
 window.getDeliveryPriceState=()=>deliveryState;window.getDeliveryFareForOrder=()=>deliveryQuote;

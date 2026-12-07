@@ -814,11 +814,11 @@ service cloud.firestore {
     }
 
     function validSoberCustomerPrice(data) {
-      let calculated = data.get('calculatedPrice', null);
-      let offer = data.get('customerOfferPrice', null);
+      // Direct access intentionally rejects an omitted required key while allowing an explicit null value.
+      let calculated = data.calculatedPrice;
+      let offer = data.customerOfferPrice;
       let amount = data.priceAmount;
-      return data.keys().hasAll(['calculatedPrice', 'customerOfferPrice'])
-        && data.finalDisplayedPrice == amount
+      return data.finalDisplayedPrice == amount
         && data.priceText == string(amount) + ' ₸'
         && (data.get('routeDistanceMeters', null) == null
           || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))

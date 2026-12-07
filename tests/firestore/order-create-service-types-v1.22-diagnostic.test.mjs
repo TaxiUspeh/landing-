@@ -142,6 +142,21 @@ async function expectPermissionDenied(name, operation) {
   }
 }
 
+async function expectMissingRequiredFieldDenied(name, field, operation) {
+  let error;
+  try {
+    await operation();
+  } catch (caught) {
+    error = caught;
+  }
+  if (!error) throw new Error(`${name}: missing required field was accepted`);
+  const message = String(error.message || error);
+  if (error.code !== 'permission-denied' || !message.includes(`Property ${field} is undefined on object`)) {
+    throw new Error(`${name}: expected denial caused by missing ${field}, received ${error.code}: ${message}`);
+  }
+  console.log(`PASS ${name} (missing required field denied)`);
+}
+
 try {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
@@ -171,13 +186,13 @@ try {
 
   const missingOfferField = makeOrder('soberDriver', 'MISSING_OFFER');
   delete missingOfferField.customerOfferPrice;
-  await expectPermissionDenied('REJECT_MISSING_SOBER_CUSTOMER_OFFER_FIELD', () =>
+  await expectMissingRequiredFieldDenied('REJECT_MISSING_SOBER_CUSTOMER_OFFER_FIELD', 'customerOfferPrice', () =>
     setDoc(doc(client, 'orders', 'create-sober-missing-offer'), missingOfferField)
   );
 
   const missingCalculatedField = makeOrder('soberDriver', 'MISSING_CALCULATED');
   delete missingCalculatedField.calculatedPrice;
-  await expectPermissionDenied('REJECT_MISSING_SOBER_CALCULATED_PRICE_FIELD', () =>
+  await expectMissingRequiredFieldDenied('REJECT_MISSING_SOBER_CALCULATED_PRICE_FIELD', 'calculatedPrice', () =>
     setDoc(doc(client, 'orders', 'create-sober-missing-calculated'), missingCalculatedField)
   );
 

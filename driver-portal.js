@@ -218,6 +218,7 @@ let initialOpenOrdersLoaded = false;
 let seenOpenOrderIds = new Set();
 let pendingRecoveredOpenOrders = new Map();
 let signaledRecoveredOpenOrderIds = new Set();
+let lastOrderWatchRefreshAt = 0;
 let currentAlertOrderId = '';
 let currentAlertRequestId = '';
 let newOrderAlertTimer = null;
@@ -2295,6 +2296,27 @@ function startOpenOrdersWatch() {
     );
 }
 
+function refreshDriverOrderWatchesAfterReconnect() {
+    if (!navigator.onLine || !currentUser || !currentDriver || !canViewOpenOrders()) return;
+    const now = Date.now();
+    if (now - lastOrderWatchRefreshAt < 5000) return;
+    lastOrderWatchRefreshAt = now;
+
+    if (unsubscribeOpenOrders) unsubscribeOpenOrders();
+    if (unsubscribeAuctionOrders) unsubscribeAuctionOrders();
+    unsubscribeOpenOrders = null;
+    unsubscribeAuctionOrders = null;
+    openOrders = [];
+    auctionOrders = [];
+    openOrdersLoaded = false;
+    initialOpenOrdersLoaded = false;
+    seenOpenOrderIds = new Set();
+
+    startOpenOrdersWatch();
+    startAuctionOrdersWatch();
+    renderOnlineOrders();
+}
+
 function stopOpenOrdersWatch() {
     unsubscribeAuctionOrders?.(); unsubscribeAuctionOrders = null; auctionOrders = [];
     if (unsubscribeOpenOrders) unsubscribeOpenOrders();
@@ -2760,14 +2782,15 @@ elements.newOrderAlertView?.addEventListener('click', () => {
     else scrollToOrder(orderId);
 });
 
-window.addEventListener('focus', () => { updateOrderAlertsControls(); updateVisibleOrderTimes(); void requestAlerts.setContext(currentUser, orderAlertsEnabled && canReceivePassengerRequests()); });
-window.addEventListener('online', () => { void requestAlerts.setContext(currentUser, orderAlertsEnabled && canReceivePassengerRequests()); });
+window.addEventListener('focus', () => { updateOrderAlertsControls(); updateVisibleOrderTimes(); refreshDriverOrderWatchesAfterReconnect(); void requestAlerts.setContext(currentUser, orderAlertsEnabled && canReceivePassengerRequests()); });
+window.addEventListener('online', () => { refreshDriverOrderWatchesAfterReconnect(); void requestAlerts.setContext(currentUser, orderAlertsEnabled && canReceivePassengerRequests()); });
 // Refresh text only: no database reads, list rebuilds or changes to order timestamps.
 setInterval(() => updateVisibleOrderTimes(), 60000);
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         updateVisibleOrderTimes();
         updateOrderAlertsControls();
+        refreshDriverOrderWatchesAfterReconnect();
         void touchDriverHeartbeat();
     }
 });

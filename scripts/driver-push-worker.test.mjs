@@ -20,8 +20,9 @@ function fixture() {
 }
 test('background order data produces one visible notification linked to its order', async () => {
     const f = fixture();
-    await f.receive({ data: { orderId:'order-7', title:'Новый онлайн-заказ', body:'Откройте кабинет', url:'./drivers.html?order=order-7#driver-online-orders' } });
-    assert.equal(f.notifications.length, 1);
+    await f.receive({ data: { type:'new_order', orderId:'order-7', title:'Новый онлайн-заказ', body:'Откройте кабинет', url:'./drivers.html?order=order-7#driver-online-orders' } });
+    await f.receive({ data: { type:'new_order', orderId:'order-7', title:'Новый онлайн-заказ', body:'Откройте кабинет', url:'./drivers.html?order=order-7#driver-online-orders' } });
+    assert.equal(f.notifications.length, 1, 'duplicate background order pushes are suppressed');
     assert.equal(f.notifications[0][1].tag, 'taxi-uspeh-order-order-7');
     let completion; let closed = false; let stopped = false;
     f.handlers.notificationclick({ notification: { data:f.notifications[0][1].data, close:()=>{closed=true;} },

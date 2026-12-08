@@ -84,3 +84,25 @@ test('does not send if the order is no longer open', async () => {
   await f.handler(f.event);
   assert.deepEqual(f.calls, []);
 });
+
+
+test('retries tokens when FCM returns fewer per-token results than requested', async () => {
+  const f = fixture((tokens, attempt) => attempt === 1
+    ? { successCount: 1, failureCount: 0, responses: [{ success: true }] }
+    : { successCount: 1, failureCount: 0, responses: [{ success: true }] });
+  await assert.rejects(f.handler(f.event), /need retry/);
+  await f.handler(f.event);
+  assert.deepEqual(f.calls, [['token-a', 'token-b'], ['token-b']]);
+});
+
+test('removes invalid registration tokens without retrying them', async () => {
+  const f = fixture(() => ({ successCount: 1, failureCount: 1, responses: [
+    { success: false, error: { code: 'messaging/registration-token-not-registered' } },
+    { success: true }
+  ] }));
+  await f.handler(f.event);
+  assert.equal(f.records.has('driverPushTokens/device-0'), false);
+  assert.equal(f.records.has('driverPushTokens/device-1'), false);
+  const delivery = [...f.records.entries()].find(([path]) => path.startsWith('driverPushDeliveries/'))?.[1];
+  assert.equal(delivery?.complete, true);
+});

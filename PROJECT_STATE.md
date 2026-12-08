@@ -1038,10 +1038,10 @@
 - `scripts/check-site.mjs`: PASS.
 - Node.js test suite: PASS после исправления тестового fixture; первоначальная ошибка была вызвана отсутствующим `status: 'searching'` в тестовых данных.
 - GitHub Actions run `48037041238` на commit `c3ab9782ad1ed61ed65e27ea85622ca94a4450ea`: завершён SUCCESS; оба job `check` и `customer-price-rules` успешны.
-- PR #126: https://github.com/TaxiUspeh/landing-/pull/126; открыт, base `preview/mobile-ui`, head `preview/driver-recovery-clock-safety`; не объединён.
+- PR #126: https://github.com/TaxiUspeh/landing-/pull/126; объединён в `preview/mobile-ui`, merge commit `f887b51449085640348c7be3447e547a737aa010`.
 
 ### Ограничения и следующий шаг
-- PR #126 пока не объединять в `main`; публикация Firebase Preview с этим исправлением ещё не выполнялась.
+- PR #126 объединён только в `preview/mobile-ui`, не в `main`; публикация Firebase Preview с этим исправлением ещё не выполнялась.
 - После завершения PR CI обновить существующий Preview channel и попросить пользователя повторно проверить кабинет водителя после reconnect/resume.
 - Не создавать реальные заказы через Preview: он пока использует конфигурацию production Firebase.
 - Не менять LIVE Hosting, GitHub Pages, Firestore Rules или production Functions без отдельного согласования.
@@ -1053,7 +1053,25 @@
 - Merge commit: `f887b51449085640348c7be3447e547a737aa010`.
 - Head включает вычисление checkpoint по Firestore `createdAt/updatedAt` (seconds/nanoseconds), обновлённые cache asset versions и регрессионные тесты.
 - PR head CI прошёл: run `48037420529` (pull_request) и `48037408861` (push) — SUCCESS.
-- Post-merge CI run `48038075839` ещё выполняется на момент записи; не считать post-merge validation завершённой до итогового статуса.
+- Post-merge CI run `48038075839` и последующие runs `48038170217`/`48038179090` завершились SUCCESS (оба job: `check`, `customer-price-rules`).
 - Следующий шаг: после зелёного post-merge CI обновить Hosting Preview channel `mobile-ui-preview`; затем повторить пользовательскую проверку reconnect/resume. Новый Preview по-прежнему использует production Firebase config — не создавать реальные заказы.
 - Server-side retry-safe FCM handler из PR #125 пока не развёрнут ни в production, ни в изолированную staging Firebase. Для полноценного end-to-end теста retry нужна отдельная staging Firebase project с тестовыми FCM credentials. Production Functions не трогать без отдельного согласования.
 - LIVE Hosting, GitHub Pages, `main`, Firestore Rules и production Functions не изменялись.
+
+
+## 2026-12-08 — дополнительное усиление retry-safe FCM
+- При аудите обнаружен крайний случай: если FCM вернёт меньше per-token результатов, чем было отправлено токенов, прежняя обработка могла не пометить отсутствующие результаты как retryable.
+- PR #127 `Retry incomplete FCM multicast responses safely` объединён в `preview/mobile-ui`: https://github.com/TaxiUspeh/landing-/pull/127.
+- Merge commit: `e95807ffb2cdc38f592a2b127eed81b3bd05d59a`.
+- Handler теперь считает неполный/отсутствующий результат retryable, проходит по исходному списку токенов, не обращается за пределы группы; подтверждённые success/invalid tokens не повторяются, invalid tokens удаляются при совпадении текущего токена.
+- Добавлены тесты: неполный ответ, очистка invalid token при сохранении валидного, повторный event не отправляет дубликат, исключение FCM освобождает lease и допускает retry.
+- CI head PR #127: push run `48039381579` SUCCESS; pull_request run `48039390165` SUCCESS (оба job: `check`, `customer-price-rules`).
+- Требуется дождаться post-merge CI на commit `e95807ff` и обновлении PROJECT_STATE.
+
+### Непроверенные инфраструктурные условия перед production deployment
+- Firebase Preview channel последний раз обновлялся до PR #126/#127; требуется повторный deploy Preview из актуального `preview/mobile-ui` и проверка после reconnect.
+- Preview использует production Firebase config: не создавать реальные заказы и не провоцировать реальные driver pushes.
+- `driverPushDeliveries` документы содержат `expiresAt`, но наличие Firestore TTL policy не подтверждено. До production deployment проверить/настроить TTL для `driverPushDeliveries.expiresAt`, иначе записи могут накапливаться.
+- Server-side `retry: true` handler всё ещё не развёрнут в production или staging. Для end-to-end проверки реальных FCM transient failures нужна отдельная staging Firebase project и тестовые FCM credentials.
+- FCM `success: true` подтверждает принятие сообщения FCM, но не гарантирует отображение на физическом устройстве.
+- Не изменялись `main`, GitHub Pages, LIVE Hosting, Firestore Rules, production Functions и реальные заказы.

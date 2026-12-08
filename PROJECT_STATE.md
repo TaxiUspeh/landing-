@@ -1079,3 +1079,7 @@
 - Post-merge CI после PR #127: run `48039769092` (push, merge commit `e95807ff`) и `48039780181` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
 - CI после последнего обновления этого журнала: run `48039859751` (push, commit `7b898198`) и `48039869988` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
 - Ветка `main` на момент проверки остаётся на `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`; все новые изменения только в `preview/mobile-ui`.
+
+- Финальная post-merge CI-проверка актуального `preview/mobile-ui` commit `a62ee1d99e077bffbe5d0005db03e3097f867e49`: push run `48040210105` и pull_request run `48040224076` завершились SUCCESS; в обоих `check` и `customer-price-rules` — SUCCESS.
+- На текущем этапе код восстановления пропущенных уведомлений и retry-safe FCM готов и CI-проверен только в `preview/mobile-ui`. `main` остаётся на `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`; публикации в LIVE не выполнялись.
+- Следующий обязательный шаг — обновить Hosting Preview из `/tmp/taxi-driver-push-preview-20261208`, затем проверить reconnect/resume на телефоне. После пользовательской проверки можно готовить единый релиз в Firebase Hosting LIVE и GitHub Pages.

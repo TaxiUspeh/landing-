@@ -107,3 +107,29 @@ test('removes invalid registration tokens without retrying them', async () => {
   const delivery = [...f.records.entries()].find(([path]) => path.startsWith('driverPushDeliveries/'))?.[1];
   assert.equal(delivery?.complete, true);
 });
+
+
+test('does not send the same completed creation event twice', async () => {
+  const f = fixture(tokens => ({
+    successCount: tokens.length,
+    failureCount: 0,
+    responses: tokens.map(() => ({ success: true }))
+  }));
+  await f.handler(f.event);
+  await f.handler(f.event);
+  assert.deepEqual(f.calls, [['token-a', 'token-b']]);
+});
+
+test('releases the processing lease after a thrown FCM request so Eventarc can retry', async () => {
+  let attempt = 0;
+  const f = fixture(() => {
+    attempt += 1;
+    if (attempt === 1) throw new Error('temporary FCM outage');
+    return { successCount: 2, failureCount: 0, responses: [{ success: true }, { success: true }] };
+  });
+  await assert.rejects(f.handler(f.event), /temporary FCM outage/);
+  await f.handler(f.event);
+  assert.equal(attempt, 2);
+  const delivery = [...f.records.entries()].find(([path]) => path.startsWith('driverPushDeliveries/'))?.[1];
+  assert.equal(delivery?.complete, true);
+});

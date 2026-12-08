@@ -6,7 +6,7 @@ import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=87';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=88';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -798,7 +798,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await within(geocoder.reverse(coordinates.lat, coordinates.lon), 8500, []);
+      const results = await within(geocoder.reverse(coordinates.lat, coordinates.lon), 15000, []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -821,7 +821,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await within(geocoder.reverse(lat, lon), 8500, []);
+      const results = await within(geocoder.reverse(lat, lon), 15000, []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];

@@ -1046,3 +1046,14 @@
 - Не создавать реальные заказы через Preview: он пока использует конфигурацию production Firebase.
 - Не менять LIVE Hosting, GitHub Pages, Firestore Rules или production Functions без отдельного согласования.
 - Отдельная изолированная Firebase staging-среда для реального тестирования повторных FCM-отправок пока не создана.
+
+
+## 2026-12-08 — завершение clock-skew исправления восстановления заказов водителя
+- PR #126 `Harden driver order recovery against device clock skew` объединён в `preview/mobile-ui`.
+- Merge commit: `f887b51449085640348c7be3447e547a737aa010`.
+- Head включает вычисление checkpoint по Firestore `createdAt/updatedAt` (seconds/nanoseconds), обновлённые cache asset versions и регрессионные тесты.
+- PR head CI прошёл: run `48037420529` (pull_request) и `48037408861` (push) — SUCCESS.
+- Post-merge CI run `48038075839` ещё выполняется на момент записи; не считать post-merge validation завершённой до итогового статуса.
+- Следующий шаг: после зелёного post-merge CI обновить Hosting Preview channel `mobile-ui-preview`; затем повторить пользовательскую проверку reconnect/resume. Новый Preview по-прежнему использует production Firebase config — не создавать реальные заказы.
+- Server-side retry-safe FCM handler из PR #125 пока не развёрнут ни в production, ни в изолированную staging Firebase. Для полноценного end-to-end теста retry нужна отдельная staging Firebase project с тестовыми FCM credentials. Production Functions не трогать без отдельного согласования.
+- LIVE Hosting, GitHub Pages, `main`, Firestore Rules и production Functions не изменялись.

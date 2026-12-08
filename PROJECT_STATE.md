@@ -1017,3 +1017,32 @@
 - Для обновления Preview channel требуется Firebase CLI из Cloud Shell; доступного в этой сессии Cloud Shell/Firebase deploy connector нет. Не заявлять, что Preview обновлён, пока пользователь/подключённый терминал не выполнит deploy.
 - LIVE/main/GitHub Pages/Firestore Rules/production Functions не изменялись. PR #125 merge target был только `preview/mobile-ui`.
 - Следующий шаг: дождаться CI на merge commit; затем выполнить `firebase hosting:channel:deploy mobile-ui-preview --project taxiuspeh-76d55` из чистой рабочей копии ветки `preview/mobile-ui`. После публикации проверить Preview на Android; отдельно согласовать deploy Functions, если тесты Preview подтвердят корректность.
+
+
+## Сессия 2026-12-08 — защита восстановления заказов от рассинхронизации часов
+
+### Контекст
+- Пользователь подтвердил, что водительский кабинет открылся и работает на Firebase Hosting Preview.
+- Активный Preview channel: `mobile-ui-preview`, URL: https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app, версия `bc1633a952e7187b`, срок действия до 2026-12-15 10:04:11 (время Firebase CLI).
+- Ветка реализации: `preview/driver-recovery-clock-safety`, PR #126 в `preview/mobile-ui`.
+
+### Найденный риск и исправление
+- Ранее отметка последней синхронизации открытых заказов записывалась через локальный `Date.now()`. Если часы устройства опережают Firestore, новые заказы после reconnect могли оказаться старше локальной отметки и не попасть в восстановление.
+- Добавлена `latestOrderChangeMillis(orders)`; checkpoint теперь рассчитывается по максимальным `createdAt/updatedAt` из серверного снимка, а не по часам телефона.
+- Для Firestore Timestamp учитываются `seconds` и `nanoseconds`; сохранён точный порядок изменений внутри одной миллисекунды.
+- При первом успешном серверном снимке сохраняется минимальная положительная отметка, чтобы последующие новые заказы обнаруживались даже если первый снимок был пустым.
+- Обновлены `driver-portal.js?v=87`, `driver-order-recovery.js?v=2`, Service Worker cache `taxi-uspeh-v109-driver-recovery-clock-safety`; APP_SHELL синхронизирован.
+- Добавлены тесты на Firestore timestamp precision и независимость checkpoint от часов устройства.
+
+### Проверки
+- `scripts/check-site.mjs`: PASS.
+- Node.js test suite: PASS после исправления тестового fixture; первоначальная ошибка была вызвана отсутствующим `status: 'searching'` в тестовых данных.
+- GitHub Actions run `48037041238` на commit `c3ab9782ad1ed61ed65e27ea85622ca94a4450ea`: завершён SUCCESS; оба job `check` и `customer-price-rules` успешны.
+- PR #126: https://github.com/TaxiUspeh/landing-/pull/126; открыт, base `preview/mobile-ui`, head `preview/driver-recovery-clock-safety`; не объединён.
+
+### Ограничения и следующий шаг
+- PR #126 пока не объединять в `main`; публикация Firebase Preview с этим исправлением ещё не выполнялась.
+- После завершения PR CI обновить существующий Preview channel и попросить пользователя повторно проверить кабинет водителя после reconnect/resume.
+- Не создавать реальные заказы через Preview: он пока использует конфигурацию production Firebase.
+- Не менять LIVE Hosting, GitHub Pages, Firestore Rules или production Functions без отдельного согласования.
+- Отдельная изолированная Firebase staging-среда для реального тестирования повторных FCM-отправок пока не создана.

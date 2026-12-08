@@ -1,5 +1,5 @@
 import { createPassengerRequestAlerts } from './passenger-request-alerts.js?v=85';
-import { findRecoverableOpenOrders } from './driver-order-recovery.js?v=1';
+import { findRecoverableOpenOrders, latestOrderChangeMillis } from './driver-order-recovery.js?v=2';
 import { initCarpoolWork } from './carpool-work.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { isMeteredCargo, cargoCanComplete, cargoFareDescription } from './cargo-fare.js?v=77';
@@ -883,8 +883,12 @@ function readDriverOpenOrdersLastSync(kind) {
     }
 }
 
-function saveDriverOpenOrdersLastSync(kind, timestamp = Date.now()) {
-    try { localStorage.setItem(driverOpenOrdersSyncKey(kind), String(timestamp)); }
+function saveDriverOpenOrdersLastSync(kind, orders = []) {
+    // Use Firestore order timestamps, not the device clock, which may be ahead
+    // and otherwise hide orders created while this device was disconnected.
+    const latestOrderChange = latestOrderChangeMillis(orders);
+    const marker = Math.max(readDriverOpenOrdersLastSync(kind), latestOrderChange, 1);
+    try { localStorage.setItem(driverOpenOrdersSyncKey(kind), String(marker)); }
     catch (error) { console.warn('Не удалось сохранить отметку синхронизации заказов:', error.message); }
 }
 
@@ -2237,7 +2241,7 @@ function startAuctionOrdersWatch() {
                 const recovered = findRecoverableOpenOrders(auctionOrders, lastSyncAt, 'bidding');
                 const newIds = new Set(newlyAdded.map(order => order.id));
                 queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
-                saveDriverOpenOrdersLastSync('bidding');
+                saveDriverOpenOrdersLastSync('bidding', auctionOrders);
                 hasServerSnapshot = true;
             }
             renderOnlineOrders();
@@ -2285,7 +2289,7 @@ function startOpenOrdersWatch() {
                 const recovered = findRecoverableOpenOrders(openOrders, lastSyncAt, 'searching');
                 const newIds = new Set(newlyAddedOrders.map(order => order.id));
                 queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
-                saveDriverOpenOrdersLastSync('searching');
+                saveDriverOpenOrdersLastSync('searching', openOrders);
                 hasServerSnapshot = true;
             }
             renderOnlineOrders();

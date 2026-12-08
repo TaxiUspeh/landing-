@@ -1087,3 +1087,32 @@
 - 2026-12-08: пользователь обновил Firebase Hosting Preview из актуальной `preview/mobile-ui` (commit `71d1d37024eee598e3da4d9644bc5577123f88b4`). Deploy завершился успешно: 182 файла; channel `mobile-ui-preview`; version `4983bc1a9d858f9b`; URL `https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app`; срок действия до `2026-12-15 10:34:43` (время Firebase).
 - CI после последнего обновления журнала: run `48040879638` на commit `71d1d37024eee598e3da4d9644bc5577123f88b4` завершён SUCCESS; jobs `check` и `customer-price-rules` SUCCESS.
 - Preview Hosting опубликован, но он использует production Firebase backend/config. До подтверждения отдельной staging Firebase среды запрещено создавать тестовые/реальные заказы или искусственно запускать push-триггеры через Preview. Проверка интерфейса/входа в кабинет безопасна; end-to-end reconnect recovery и Eventarc/FCM retry требуют изолированного staging backend.
+
+## Сессия 2026-12-08 — TTL для журнала повторной отправки push
+
+### Подтверждённая инфраструктурная настройка
+- Пользователь выполнил команду:
+  `gcloud firestore fields ttls update expiresAt --collection-group=driverPushDeliveries --enable-ttl --project=taxiuspeh-76d55`.
+- Firestore вернул `Updated field [expiresAt]` и `ttlConfig.state: ACTIVE`.
+- TTL действует только для документов collection group `driverPushDeliveries`, поле `expiresAt`.
+- Код `functions/new-order-push.js` устанавливает `expiresAt` на 7 дней от текущего времени; дополнительный expiration offset не задавался.
+- TTL удаляет только просроченные технические документы журнала push-доставок. Коллекция `orders`, история поездок, аккаунты и контакты этой настройкой не затрагиваются.
+- Фактическое удаление Firestore выполняет асинхронно; момент удаления не гарантирован ровно в секунду истечения срока.
+
+### Состояние безопасности
+- Это изменение метаданных TTL в production Firestore; Firestore Rules, индексы, Hosting, Functions и документы заказов не изменялись.
+- Production Cloud Function `notifyDriversOfNewOnlineOrder` по-прежнему не обновлялась: retry-safe код находится только в `preview/mobile-ui`.
+- Наличие TTL теперь подтверждено; прежний пункт о непроверенной TTL policy закрыт.
+
+### Следующий этап — staging
+1. Найти или подготовить отдельный Firebase/GCP staging project; не использовать `taxiuspeh-76d55` как тестовую среду.
+2. Проверить доступность billing/Firestore/FCM и определить отдельные web config, VAPID key и Admin credentials.
+3. Настроить отдельную staging-конфигурацию клиента и Functions, исключив отправку уведомлений реальным водителям.
+4. Выполнить интеграционные тесты retry/idempotency/TTL в staging и проверить восстановление заказов водителем на Android.
+5. Только после успешной проверки подготовить отдельный release review; не развёртывать production Functions и не переносить Preview в `main` автоматически.
+
+### Подтверждённые границы
+- TTL: ACTIVE в production для `driverPushDeliveries.expiresAt`.
+- `main`, GitHub Pages, Firebase Hosting LIVE, Firestore Rules и production Functions не изменялись этой сессией.
+- Preview branch содержит уже CI-проверенные PR #125–#127; текущая опубликованная Preview версия — `4983bc1a9d858f9b`.
+- Необходимо получить список доступных GCP/Firebase проектов, чтобы определить, есть ли уже подходящий staging project; пока его наличие не подтверждено.

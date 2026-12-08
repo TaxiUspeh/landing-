@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v107-mobile-status-phone-sync';
+const CACHE_NAME = 'taxi-uspeh-v108-driver-order-recovery';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -57,7 +57,8 @@ const APP_SHELL = [
   './drivers.html',
   './drivers.webmanifest',
   './driver-install.js?v=61',
-  './driver-portal.js?v=85',
+  './driver-portal.js?v=86',
+  './driver-order-recovery.js?v=1',
   './order-time.js?v=71',
   './driver-cabinet.js?v=79',
   './styles/driver-cabinet.css?v=72',

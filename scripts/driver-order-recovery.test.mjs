@@ -46,8 +46,8 @@ test('supports numeric timestamps and strict boundary comparison', () => {
 
 test('uses precise Firestore seconds and nanoseconds when tracking order changes', () => {
   const orders = [
-    { createdAt: { seconds: 10, nanoseconds: 100000000 } },
-    { createdAt: { seconds: 10, nanoseconds: 900000000 } }
+    { status: 'searching', createdAt: { seconds: 10, nanoseconds: 100000000 } },
+    { status: 'searching', createdAt: { seconds: 10, nanoseconds: 900000000 } }
   ];
   assert.equal(latestOrderChangeMillis(orders), 10900);
   assert.deepEqual(

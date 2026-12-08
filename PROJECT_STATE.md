@@ -1075,3 +1075,7 @@
 - Server-side `retry: true` handler всё ещё не развёрнут в production или staging. Для end-to-end проверки реальных FCM transient failures нужна отдельная staging Firebase project и тестовые FCM credentials.
 - FCM `success: true` подтверждает принятие сообщения FCM, но не гарантирует отображение на физическом устройстве.
 - Не изменялись `main`, GitHub Pages, LIVE Hosting, Firestore Rules, production Functions и реальные заказы.
+
+- Post-merge CI после PR #127: run `48039769092` (push, merge commit `e95807ff`) и `48039780181` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
+- CI после последнего обновления этого журнала: run `48039859751` (push, commit `7b898198`) и `48039869988` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
+- Ветка `main` на момент проверки остаётся на `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`; все новые изменения только в `preview/mobile-ui`.

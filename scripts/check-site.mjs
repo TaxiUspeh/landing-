@@ -242,7 +242,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=85"',
+  'src="./driver-portal.js?v=87"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -373,7 +373,8 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=85'",
+  "'./driver-portal.js?v=87'",
+  "'./driver-order-recovery.js?v=2'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
@@ -438,9 +439,9 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
@@ -514,6 +515,12 @@ for (const expected of [
   'window.AudioContext || window.webkitAudioContext',
   'snapshot.docChanges()',
   'initialOpenOrdersLoaded',
+  'findRecoverableOpenOrders',
+  'includeMetadataChanges: true',
+  'taxi-uspeh-driver-open-orders-sync-v1',
+  'queueRecoveredOpenOrders',
+  'refreshDriverOrderWatchesAfterReconnect',
+  'navigator.onLine',
   'signalNewOrder(order)',
   'updateOrdersPageTitle()',
   "doc(db, 'driverStates', currentUser.uid)",
@@ -642,9 +649,20 @@ for (const expected of [
   "where('enabled', '==', true)",
   'sendEachForMulticast',
   'registration-token-not-registered',
+  'createNewOrderPushHandler',
   'Откройте кабинет, чтобы посмотреть маршрут и цену.'
 ]) {
   if (!driverPushFunctions.includes(expected)) failures.push('functions/index.js: missing ' + expected);
+}
+const newOrderPushFunctions = await readFile('functions/new-order-push.js', 'utf8');
+for (const expected of [
+  'sendEachForMulticast',
+  'driverPushDeliveries',
+  'Some new-order pushes need retry',
+  'Откройте кабинет, чтобы посмотреть маршрут и цену.',
+  "TTL: '300'"
+]) {
+  if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
 }
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');

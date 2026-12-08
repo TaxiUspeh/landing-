@@ -857,3 +857,42 @@
 2. Перед заменой LIVE Firestore Rules отдельно подготовить план публикации и smoke tests для всех шести сервисов, истории заказов и основных клиентских/диспетчерских сценариев.
 3. Firebase Hosting и LIVE Firestore Rules не обновлять без отдельного согласования.
 
+
+
+## Сессия 2026-12-08 — изолированный релиз восстановления push водителя
+
+### Область изменений
+- Отдельная ветка: `release/driver-push-recovery-only`, создана от `main` commit `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`.
+- PR #128: https://github.com/TaxiUspeh/landing-/pull/128 — `Recover driver order alerts after internet reconnect`.
+- Перенесена только push/recovery-логика; обновление мобильного интерфейса из `preview/mobile-ui` не включалось.
+- В PR 11 файлов: `driver-portal.js`, `drivers.html` (только версия скрипта), `service-worker.js`, `driver-order-recovery.js`, `functions/index.js`, `functions/new-order-push.js`, два тестовых файла, `package.json`, `scripts/check-site.mjs`, `.github/workflows/check-site.yml`.
+- Тарифы, UI-разметка, форма заказа, модель заказов, Firestore Rules, индексы и клиентские бизнес-процессы не менялись.
+
+### Клиентское восстановление
+- Кабинет водителя после `online`, возврата фокуса или видимости страницы переподключает подписки открытых заказов и аукционных предложений.
+- Recovery выполняется только после подтверждённого серверного снимка Firestore (`metadata.fromCache === false`).
+- Отдельные контрольные отметки хранятся по UID водителя и классам статуса `searching` / `bidding`; отметка берётся из `createdAt/updatedAt` Firestore, включая наносекунды, а не из часов телефона.
+- Контрольная отметка обновляется после каждого подтверждённого серверного снимка, чтобы уже показанные заказы не повторялись после следующего reconnect.
+- Перед уведомлением повторно проверяются актуальный открытый заказ и совместимость с водителем. Foreground и Service Worker подавляют повторное уведомление с тем же tag.
+- Ограничение: если ОС полностью завершила браузер/PWA, страница не может обнаружить восстановление сети до возобновления/повторного открытия приложения.
+
+### Серверная FCM-часть (исходный код, пока не развёрнута)
+- Новый обработчик `functions/new-order-push.js` подключён в `functions/index.js` с Eventarc retry и timeout 60 секунд.
+- Идемпотентность по ID события; lease на обработку; запись hash подтверждённых FCM-токенов в `driverPushDeliveries`; при повторе отправка только неподтверждённым токенам.
+- Перед отправкой проверяется, что заказ всё ещё открыт и назначение не изменилось; события старше 5 минут не отправляются.
+- Временные/неполные ответы FCM приводят к retry; невалидный токен удаляется транзакционно только если в документе всё ещё находится тот же token.
+- Web Push TTL сохранён 300 секунд. Firestore TTL для `driverPushDeliveries.expiresAt` ранее включён и подтверждён в production как `ACTIVE`.
+- Production Firebase Functions не развёртывались; изменение пока только в GitHub branch/PR.
+
+### Проверки
+- GitHub Actions run `48049397467` на commit `d0929b56cfe59c1bf9aa651febaf293f38de9405`: SUCCESS.
+- Job `check`: PASS — статические проверки сайта, все Node.js тесты, новые тесты восстановления заказов и FCM retry, DOM/navigation checks.
+- Job `customer-price-rules`: PASS — полный Firestore security regression suite. Сами Firestore Rules не менялись.
+- Первоначальный CI выявил устаревшие assertions в `scripts/check-site.mjs`; проверки обновлены под вынесенный обработчик. Следующий полный прогон прошёл успешно.
+- Diff PR относительно `main`: 11 файлов, только push recovery и CI/test wiring.
+
+### Граница публикации и следующий шаг
+- На момент записи PR #128 открыт; `main`, GitHub Pages, Firebase Hosting LIVE и production Functions не менялись.
+- После обновления журнала повторно проверить CI на последнем commit, затем объединить PR #128 и проверить автоматическую публикацию GitHub Pages.
+- Firebase Hosting LIVE требует отдельного запуска Firebase CLI из Cloud Shell; доступного Cloud Shell connector в этой сессии нет.
+- Production Functions не развёртывать без отдельного явного согласования: обработчик принимает реальные события создания заказов.

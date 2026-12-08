@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v104-manual-address-hint';
+const CACHE_NAME = 'taxi-uspeh-v109-driver-recovery-clock-safety';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -56,7 +56,8 @@ const APP_SHELL = [
   './drivers.html',
   './drivers.webmanifest',
   './driver-install.js?v=61',
-  './driver-portal.js?v=85',
+  './driver-portal.js?v=87',
+  './driver-order-recovery.js?v=2',
   './order-time.js?v=71',
   './driver-cabinet.js?v=79',
   './styles/driver-cabinet.css?v=72',
@@ -163,7 +164,9 @@ try {
     if (data.type === 'passenger_request') {
       const age = Date.now() - Number(data.createdAt);
       if (!Number.isFinite(age) || age < -60000 || age > 300000) return;
-      // The open cabinet may already have announced this request before it was hidden.
+    }
+    if (data.type === 'new_order' || data.type === 'passenger_request') {
+      // The open cabinet or another delivery path may already have shown this alert.
       try {
         if ((await self.registration.getNotifications({ tag })).length) return;
       } catch { /* Notification replacement still uses the same tag. */ }

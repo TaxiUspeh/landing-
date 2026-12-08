@@ -445,7 +445,7 @@ for (const [name, appManifest, expectedStart] of [
 }
 for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
@@ -674,14 +674,24 @@ for (const expected of [
   if (!firestoreRules.includes(expected)) failures.push('firestore.rules: missing ' + expected);
 }
 for (const expected of [
-  "onDocumentCreated('orders/{orderId}'",
+  "onDocumentCreated(",
+  "{ document: 'orders/{orderId}', retry: true",
   "collection('driverPushTokens')",
   "where('enabled', '==', true)",
-  'sendEachForMulticast',
   'registration-token-not-registered',
-  'Откройте кабинет, чтобы посмотреть маршрут и цену.'
+  'createNewOrderPushHandler'
 ]) {
   if (!driverPushFunctions.includes(expected)) failures.push('functions/index.js: missing ' + expected);
+}
+const newOrderPushFunctions = await readFile('functions/new-order-push.js', 'utf8');
+for (const expected of [
+  'sendEachForMulticast',
+  'driverPushDeliveries',
+  'Some new-order pushes need retry',
+  'Откройте кабинет, чтобы посмотреть маршрут и цену.',
+  'TTL: \'300\''
+]) {
+  if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
 }
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');

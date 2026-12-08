@@ -1001,3 +1001,25 @@
 - PR #129 остаётся OPEN и UNMERGED. Firebase Preview ещё не обновлён после добавления этих исправлений; требуется новый Preview и реальный браузерный тест координат Taxi + Delivery.
 - main, GitHub Pages, Firebase Hosting LIVE, Cloud Run, Firestore Rules, индексы, push functions и реальные заказы не изменялись.
 - Следующий шаг: опубликовать ветку PR #129 в отдельный Firebase Hosting Preview channel; проверить маршрут/расстояние/цену Taxi и Delivery по двум GPS/карточным точкам и по адресам. Не отправлять реальные заказы. Только после Preview-результата обсуждать merge; LIVE deployment требует отдельного подтверждения.
+
+
+## Дополнение 2026-12-08 — CORS и маршрутизация Taxi API для Preview
+
+### Подтверждённая диагностика
+- Пользователь разрешил добавить новый Preview origin только в CORS сервиса Cloud Run `taxi-api-predeploy`; production `taxi-api-prod` не изменялся.
+- Обновление `taxi-api-predeploy` завершилось успешно: создана ревизия `taxi-api-predeploy-00003-ptd`, обслуживает 100% трафика.
+- Проверка preflight `OPTIONS /api/taxi/route` с origin `https://taxiuspeh-76d55--route-pricing-preview-7vydfnpn.web.app` вернула HTTP 204 и `Access-Control-Allow-Origin` с точным Preview origin; разрешены POST/OPTIONS и Authorization/Content-Type.
+- Установлено, что `taxi-api.js` на ветке PR #129 был жёстко привязан к production API. Поэтому даже после CORS-правки Preview продолжал обращаться к production endpoint.
+
+### Исправление в изолированной ветке PR #129
+- `taxi-api.js`: добавлен `resolveTaxiApiBaseUrl(hostname)`. Точный LIVE Firebase hostname `taxiuspeh-76d55.web.app` и GitHub Pages `taxiuspeh.github.io` используют production API; все остальные hostnames (включая Firebase Preview и localhost) используют `taxi-api-predeploy`.
+- Добавлен `scripts/taxi-api.test.mjs` с четырьмя проверками: LIVE Firebase → production; GitHub Pages → production; Firebase Preview → predeploy; localhost → predeploy.
+- `package.json`: новый regression test включён в `npm run check`.
+- Изменения выполняются только в ветке `fix/reverse-geocode-street-recovery`; PR #129 остаётся открытым. LIVE код/Hosting и production Cloud Run не изменялись.
+
+### Следующий шаг
+- Проверить head PR и дождаться CI после добавления выбора API по hostname.
+- После успешного CI обновить отдельный Firebase Hosting Preview channel `route-pricing-preview` из ветки PR #129.
+- В браузере проверить расчёт маршрута и цены Taxi и Delivery; реальные заказы не отправлять.
+- Отдельно продолжить диагностику reverse geocoding: публичный Photon ранее не отвечал, Nominatim для контрольной координаты вернул улицу, но production geocoder не переключать без отдельного решения.
+- PR merge и LIVE deployment требуют отдельного согласования.

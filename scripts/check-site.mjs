@@ -549,6 +549,8 @@ for (const expected of [
   'includeMetadataChanges: true',
   'taxi-uspeh-driver-open-orders-sync-v1',
   'queueRecoveredOpenOrders',
+  'refreshDriverOrderWatchesAfterReconnect',
+  'navigator.onLine',
   'signalNewOrder(order)',
   'updateOrdersPageTitle()',
   "doc(db, 'driverStates', currentUser.uid)",

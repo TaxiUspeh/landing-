@@ -47,6 +47,38 @@ test('concurrent identical lookups are deduplicated and cities are included in c
   assert.equal(new URL(urls[3]).searchParams.get('lat'), '50.132');
 });
 
+test('reverse geocoding prefers a street candidate over a nearer settlement result', async () => {
+  let requested;
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async url => {
+      requested = new URL(url);
+      return {
+        ok: true,
+        json: async () => ({
+          features: [
+            {
+              geometry: { coordinates: [82.533, 50.132] },
+              properties: { city: 'Белоусовка', countrycode: 'KZ' }
+            },
+            {
+              geometry: { coordinates: [82.534, 50.133] },
+              properties: { city: 'Белоусовка', street: 'Юбилейная улица', housenumber: '8', countrycode: 'KZ' }
+            }
+          ]
+        })
+      };
+    }
+  });
+
+  const results = await geocoder.reverse(50.132, 82.533);
+  assert.equal(requested.searchParams.get('limit'), '5');
+  assert.equal(requested.searchParams.get('lang'), 'ru');
+  assert.equal(results[0].street, 'Юбилейная улица');
+  assert.equal(results[0].house, '8');
+  assert.equal(results[1].isSettlement, true);
+});
+
 test('Russian and Kazakh street aliases resolve to canonical Photon street names', async () => {
   const urls = [];
 

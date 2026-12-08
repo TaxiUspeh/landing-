@@ -1,3 +1,4 @@
+import { syncCustomerPhoneAcrossServices } from './customer-phone-sync.js?v=1';
 import { carpoolAvailability } from './carpool-availability.js?v=85';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
@@ -997,6 +998,22 @@ function restoreSavedContact() {
             view.customerPhone.value = readStoredValue(CUSTOMER_PHONE_STORAGE_KEY);
         }
     }
+}
+
+function rememberCustomerPhoneAcrossServices(sourceView) {
+    syncCustomerPhoneAcrossServices(
+        sourceView,
+        orderView,
+        normalizePhone,
+        validPhone,
+        phone => storeValue(CUSTOMER_PHONE_STORAGE_KEY, phone)
+    );
+}
+
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+    const view = orderView(service);
+    view.customerPhone?.addEventListener('input', () => rememberCustomerPhoneAcrossServices(view));
+    view.customerPhone?.addEventListener('change', () => rememberCustomerPhoneAcrossServices(view));
 }
 
 async function restoreActiveOrder() {

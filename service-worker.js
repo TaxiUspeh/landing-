@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v104-manual-address-hint';
+const CACHE_NAME = 'taxi-uspeh-v109-driver-recovery-clock-safety';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -28,35 +28,37 @@ const APP_SHELL = [
   './index.html',
   './bus-schedule.js?v=76',
   './local-bus-schedule.js?v=76',
-  './styles/bus-schedule.css?v=76',
+  './styles/bus-schedule.css?v=78',
   './customer-pricing.js?v=78',
   './customer-price-control.js?v=78',
   './customer-pricing-settings.js?v=78',
   './styles/customer-pricing.css?v=67',
   './client-home.js?v=85',
-  './styles/client-home.css?v=85',
+  './styles/client-home.css?v=86',
   './vehicle-categories.js?v=78',
   './vehicle-category-controls.js?v=79',
   './styles/vehicle-categories.css?v=69',
   './auction-core.js?v=79',
   './styles/auction.css?v=51',
   './styles/tailwind.css',
-  './styles/booking-screen.css?v=71',
-  './booking-screen.js?v=93',
+  './styles/booking-screen.css?v=74',
+  './booking-screen.js?v=96',
   './taxi-api.js?v=1',
-  './booking-route.js?v=78',
+  './booking-route.js?v=79',
   './booking-sheet.js?v=54',
   './booking-core.js?v=87',
   './data/street-aliases-kz.js?v=1',
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=78',
-  './client-orders.js?v=85',
+  './customer-phone-sync.js?v=1',
+  './client-orders.js?v=88',
   './holiday-calendar.js',
   './drivers.html',
   './drivers.webmanifest',
   './driver-install.js?v=61',
-  './driver-portal.js?v=85',
+  './driver-portal.js?v=87',
+  './driver-order-recovery.js?v=2',
   './order-time.js?v=71',
   './driver-cabinet.js?v=79',
   './styles/driver-cabinet.css?v=72',
@@ -163,7 +165,9 @@ try {
     if (data.type === 'passenger_request') {
       const age = Date.now() - Number(data.createdAt);
       if (!Number.isFinite(age) || age < -60000 || age > 300000) return;
-      // The open cabinet may already have announced this request before it was hidden.
+    }
+    if (data.type === 'new_order' || data.type === 'passenger_request') {
+      // The open cabinet or another delivery path may already have shown this alert.
       try {
         if ((await self.registration.getNotifications({ tag })).length) return;
       } catch { /* Notification replacement still uses the same tag. */ }

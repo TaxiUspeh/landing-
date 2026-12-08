@@ -1,6 +1,6 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
-import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates, within } from './booking-route.js?v=78';
+import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates, within, hasDistinctRouteLegs } from './booking-route.js?v=79';
 import { createPriceControl } from './customer-price-control.js?v=78';
 import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
@@ -374,7 +374,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   function renderMapStatus() {
     // Public driver availability is not exposed by Firestore. Animation is not availability.
     const status = $(`${state.service.form}-online-order-status`)?.textContent.trim();
-    const message = `${activeCard() ? status || 'Ваш заказ' : 'Подбор водителя после заказа'} · Онлайн-машины · движение смоделировано`;
+    const message = activeCard() ? status || 'Ваш заказ' : 'Подбор водителя начнётся после оформления заказа';
     if (mapMessage.textContent !== message) mapMessage.textContent = message;
   }
   function activeCard() {
@@ -409,6 +409,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const calculated = service.form === 'taxi' ? window.getTaxiFareForOrder?.()?.priceMax ?? null : service.form === 'delivery' ? window.getDeliveryFareForOrder?.()?.priceAmount ?? null : service.form === 'soberDriver' ? window.getSoberFareForOrder?.()?.priceAmount ?? null : null;
     const offerAvailable = window.customerPricingReady && window.customerPriceSettings?.enabled && ['taxi', 'delivery', 'soberDriver', 'assistance'].includes(service.form) && !missingRoute();
     customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
+    $('bookingCustomerPrice').classList.toggle('is-unknown-fare', unknownFare);
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;
     const selectedPrice = hasOffer ? customerPrice.value() : calculated;
@@ -870,6 +871,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const value = { lat: point.lat, lon: point.lon }; pointCache.set(key, value); return value;
   }
   async function getRoute(points) {
+    if (!hasDistinctRouteLegs(points)) return null;
     const key = points.map(p => `${p.lon},${p.lat}`).join(';');
     if (routeCache.has(key)) return routeCache.get(key);
     const promise = (async () => {
@@ -909,6 +911,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const coords = await Promise.all(points.map(point => hasCoordinates(point)
       ? { lat: point.lat, lon: point.lon } : coordinates(point.address, point.city)));
     if (revision !== routeRevision || !opened || coords.some(point => !point)) return;
+    if (!hasDistinctRouteLegs(coords)) {
+      const message = 'Точки отправления и назначения совпадают или находятся слишком близко. Укажите другое место назначения.';
+      routeSummary.textContent = message;
+      routeSummary.hidden = false;
+      $('bookingLocationStatus').textContent = message;
+      return;
+    }
     const route = await getRoute(coords);
     if (revision !== routeRevision || !opened) return;
     if (route && Number.isFinite(route.distance) && Number.isFinite(route.duration)) {
@@ -986,7 +995,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     } : null,
     modeledCarCity: async point => (await geocoder.reverse(point.lat,point.lon))[0]?.city || null,
     renderDeliveryRoute: () => { if (opened && state.service.form === 'delivery') void drawRoute(); },
-    getRouteDistance: async points => (await getRoute(points))?.distance ?? null,
+    getRouteDistance: async points => hasDistinctRouteLegs(points) ? (await getRoute(points))?.distance ?? null : null,
     isCarpool: () => opened && state.mode === 'intercity' && state.intercityKind === 'seats', isOpen: () => opened, isPreview: () => preview,
     vehicleRequest: () => ({ vehicleCategory: categoryForService(state.service.form === 'taxi' ? state.category : 'taxi'), passengerCount: state.service.form === 'taxi' && state.category === 'minivan' ? state.passengerCount : 1 }),
     auctionData: () => ({ stops: state.stops.map(p => addressWithCity(p)), wishes: state.note }),

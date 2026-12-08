@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="./styles/tailwind.css">
     <link rel="stylesheet" href="./styles/vehicle-categories.css?v=69">
     <link rel="stylesheet" href="./styles/auction.css?v=51">
-    <link rel="stylesheet" href="./styles/booking-screen.css?v=71">
+    <link rel="stylesheet" href="./styles/booking-screen.css?v=74">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
     <!-- Leaflet Map (Для карты с машинками) -->
@@ -515,8 +515,8 @@
         }
 
     </style>
-    <link rel="stylesheet" href="./styles/client-home.css?v=85">
-    <link rel="stylesheet" href="./styles/bus-schedule.css?v=76">
+    <link rel="stylesheet" href="./styles/client-home.css?v=86">
+    <link rel="stylesheet" href="./styles/bus-schedule.css?v=78">
 <link rel="stylesheet" href="./styles/customer-pricing.css?v=67">
 <link rel="stylesheet" href="./styles/carpool.css?v=82">
 </head>
@@ -584,7 +584,7 @@
 <button type="button" class="home-tile" data-home-service="auction" >
 <i class="fas fa-gavel" aria-hidden="true">
 </i>
-<span>Аукцион</span>
+<span>Аукцион<small>Своя цена от 500 ₸ · выбор водителя</small></span>
 </button>
 <button type="button" class="home-tile" data-home-modal="towTruckModal">
 <i class="fas fa-truck-pickup" aria-hidden="true">
@@ -909,7 +909,7 @@
                     <h3 class="text-xl font-black text-gray-800 dark:text-white flex items-center gap-2 uppercase tracking-tight">
                         <i class="fas fa-bus text-indigo-600"></i> Расписание
                     </h3>
-                    <button class="close-btn text-2xl text-gray-500 hover:text-gray-700 btn-active p-1" data-modal="busScheduleModal">×</button>
+                    <button class="close-btn text-2xl text-gray-500 hover:text-gray-700 btn-active p-1" data-modal="busScheduleModal" aria-label="Закрыть расписание">×</button>
                 </div>
 
                 <div class="bus-route-tabs" role="tablist" aria-label="Маршрут автобуса">
@@ -2419,9 +2419,10 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=93";
+        import { initBookingScreen } from "./booking-screen.js?v=96";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=87";
+        import { hasDistinctRouteLegs } from "./booking-route.js?v=79";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=79';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=78";
@@ -2926,14 +2927,9 @@
             pricingAdjustment = selectPriceAdjustment({ hour, modeledCars: cars, weather, holiday }, CONFIG.TAXI.MULTIPLIERS);
             priceMultiplier = pricingAdjustment.multiplier;
             if (statusEl) {
-                const model = document.createElement('strong');
-                model.textContent = `Онлайн-машины: ${cars}`;
-                const reason = document.createElement('div');
-                reason.textContent = adjustmentText(pricingAdjustment);
-                const hint = document.createElement('div');
-                hint.className = 'text-xs font-normal mt-1';
-                hint.textContent = 'Движение смоделировано. Модель влияет на тариф. Нажмите, чтобы открыть карту.';
-                statusEl.replaceChildren(model, reason, hint);
+                const message = document.createElement('strong');
+                message.textContent = `Текущий тариф: ${adjustmentText(pricingAdjustment)}. Нажмите, чтобы открыть карту.`;
+                statusEl.replaceChildren(message);
                 statusEl.className = 'mb-3 p-3 rounded-xl border shadow-lg text-center text-sm cursor-pointer bg-blue-100/50 border-blue-400 text-blue-900 dark:bg-blue-900/40 dark:text-blue-100';
                 statusEl.setAttribute('onclick', 'window.openMapModal()');
                 statusEl.classList.remove('hidden');
@@ -3010,7 +3006,7 @@
         }
 
         async function getRouteDistance(coordinates) {
-            if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+            if (!hasDistinctRouteLegs(coordinates)) return null;
             if (window.bookingScreen) return window.bookingScreen.getRouteDistance(coordinates);
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 8000);
@@ -3076,6 +3072,11 @@
                 const coordinates = await Promise.all(routePoints.map(point => getCoordinates(point.address, point.city)));
                 if (requestId !== taxiRouteCalculationId) return;
                 if (coordinates.every(Boolean)) {
+                    if (!hasDistinctRouteLegs(coordinates)) {
+                        setTaxiPriceState('unavailable', 'Точки маршрута совпадают');
+                        setTaxiRouteHint('Точки отправления и назначения совпадают или находятся слишком близко. Укажите другое место назначения.', 'fallback');
+                        return;
+                    }
                     const distMeters = await getRouteDistance(coordinates);
                     if (requestId !== taxiRouteCalculationId) return;
                     let price = distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity);
@@ -4031,8 +4032,8 @@
                     const container = L.DomUtil.create('div', 'leaflet-bar');
                     container.style.background = 'white';
                     container.innerHTML =
-                        '<a href="#" data-map-view="village" title="Показать Белоусовку" aria-label="Показать Белоусовку" style="width:34px;height:34px;line-height:34px;text-align:center;"><i class="fas fa-home"></i></a>' +
-                        '<a href="#" data-map-view="district" title="Показать весь район" aria-label="Показать весь район" style="width:34px;height:34px;line-height:34px;text-align:center;"><i class="fas fa-route"></i></a>';
+                        '<a href="#" data-map-view="village" title="Показать Белоусовку" aria-label="Показать Белоусовку" style="width:44px;height:44px;line-height:44px;text-align:center;touch-action:manipulation;"><i class="fas fa-home"></i></a>' +
+                        '<a href="#" data-map-view="district" title="Показать весь район" aria-label="Показать весь район" style="width:44px;height:44px;line-height:44px;text-align:center;touch-action:manipulation;"><i class="fas fa-route"></i></a>';
 
                     L.DomEvent.disableClickPropagation(container);
                     L.DomEvent.disableScrollPropagation(container);
@@ -5321,6 +5322,6 @@
         initClientHome({ historyStore: { loadMine: loadMyClientOrders } });
 
     </script>
-    <script type="module" src="./client-orders.js?v=86"></script>
+    <script type="module" src="./client-orders.js?v=88"></script>
 </body>
 </html>

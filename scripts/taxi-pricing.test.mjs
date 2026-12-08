@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { normalizeCity } from '../booking-core.js';
 import { publishedRouteFare, distanceFare, formatTaxiFare } from '../taxi-pricing.js';
 import { calculateCategoryFare } from '../vehicle-categories.js';
+import { hasDistinctRouteLegs } from '../booking-route.js';
 import { reserveCommission, orderCommission } from '../driver-finance.js';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -21,11 +22,11 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   const state = { points: [{address:'Кутузова',city:from},{address:'Панфилова, 8',city:to}], distance:1000, category:'sedan', textContent:'', writes:[], messages:[], routes:0 };
   const nodes = { taxiPriceEstimate:state, taxiHouse:{value:'12'}, taxiTo:{value:'Панфилова, 8'}, taxiFromCitySelect:{value:normalizeCity(from)}, taxiCitySelect:{value:normalizeCity(to)}, taxiDateTime:{value:''}, taxiWishes:{value:''} };
   const window = { bookingScreen:{vehicleRequest:()=>({vehicleCategory:state.category,passengerCount:1}),isPreview:()=>false} };
-  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,calculateCategoryFare,
+  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,calculateCategoryFare,hasDistinctRouteLegs,
     document:{getElementById:id=>nodes[id]}, getTaxiRatePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     getTaxiRoutePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     setTaxiRouteHint:()=>{},debouncedOSRM:()=>{},countFilledAddresses:()=>state.points.length,
-    getCoordinates:async()=>({lat:50,lon:82}),getRouteDistance:async()=>{state.routes++;return state.distance;},
+    getCoordinates:async address=>address==='Кутузова'?({lat:50,lon:82}):({lat:50.01,lon:82.01}),getRouteDistance:async()=>{state.routes++;return state.distance;},
     ONLINE_ORDERS_ENABLED:true,actionInProgress:false,activeOrderView:'',resumeExistingOrder:()=>false,
     setStatus:message=>state.messages.push(message),combineAddress:()=>state.points[0].address,
     elements:{customerName:{value:''},customerPhone:{value:'+77000000000'}}, normalizePhone:x=>x||'',validPhone:()=>true,

@@ -20,6 +20,23 @@ export function routeCoordinates(points) {
   return points.map(point => hasCoordinates(point) ? { lat: point.lat, lon: point.lon } : null);
 }
 
+export function distanceBetweenCoordinates(pointA, pointB) {
+  if (!hasCoordinates(pointA) || !hasCoordinates(pointB)) return Infinity;
+  const radians = degrees => degrees * Math.PI / 180;
+  const latitudeDelta = radians(pointB.lat - pointA.lat);
+  const longitudeDelta = radians(pointB.lon - pointA.lon);
+  const latitudeA = radians(pointA.lat);
+  const latitudeB = radians(pointB.lat);
+  const value = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(latitudeA) * Math.cos(latitudeB) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(Math.max(0, 1 - value)));
+}
+
+// OSRM cannot produce a useful route when consecutive waypoints are effectively identical.
+export function hasDistinctRouteLegs(points, minimumDistanceMeters = 10) {
+  if (!Array.isArray(points) || points.length < 2 || !points.every(hasCoordinates)) return false;
+  return points.slice(1).every((point, index) => distanceBetweenCoordinates(points[index], point) >= minimumDistanceMeters);
+}
+
 export function navigationRoute(order, addresses) {
   const coordinates = Array.isArray(order.routeCoordinates) && order.routeCoordinates.length === addresses.length
     ? order.routeCoordinates : [];

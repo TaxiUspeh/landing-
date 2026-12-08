@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { calculateCategoryFare, driverCanServeOrder, validVehicleProfile, formatCategoryFare } from '../vehicle-categories.js';
 import { distanceFare, formatTaxiFare } from '../taxi-pricing.js';
 import { normalizeCity } from '../booking-core.js';
+import { hasDistinctRouteLegs } from '../booking-route.js';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const from = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 const routeTypeSource = from('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
@@ -13,11 +14,11 @@ const pricingSource = from('        let taxiFareSnapshot = null;', '        cons
 function harness(category = 'wagon') {
   const state = { category, fallback: { min: 800, max: 1000, routeLabel: 'Test' }, points: [{ address: 'Street A', city: 'Белоусовка' }, { address: 'Street B', city: 'Белоусовка' }], distance: 1000, textContent: '' };
   const window = { bookingScreen: { vehicleRequest: () => ({ vehicleCategory: state.category }) } };
-  const context = vm.createContext({ window, console, calculateCategoryFare, formatCategoryFare, distanceFare, formatTaxiFare, normalizeCity,
+  const context = vm.createContext({ window, console, calculateCategoryFare, formatCategoryFare, distanceFare, formatTaxiFare, normalizeCity, hasDistinctRouteLegs,
     document: { getElementById: id => id === 'taxiPriceEstimate' ? state : null },
     calculateTaxiDatabaseFallback: () => state.fallback, getTaxiRoutePoints: () => state.points, getTaxiRatePoints: () => state.points,
     setTaxiRouteHint: () => {}, debouncedOSRM: () => {}, countFilledAddresses: () => state.points.length,
-    getCoordinates: async () => state.waitCoordinates ? state.waitCoordinates : ({ lat: 50, lon: 82 }), getRouteDistance: async () => { state.routeStarted?.(); return state.waitDistance || state.distance; },
+    getCoordinates: async address => { if (state.waitCoordinates) await state.waitCoordinates; return address === 'Street A' ? ({ lat: 50, lon: 82 }) : address === 'Street B' ? ({ lat: 50.01, lon: 82.01 }) : ({ lat: 50.02, lon: 82.02 }); }, getRouteDistance: async () => { state.routeStarted?.(); return state.waitDistance || state.distance; },
     CONFIG: { TAXI: { BASE_PRICE: 800, BASE_DISTANCE_KM: 2, PRICE_PER_KM: 120, INTERCITY_PRICE_PER_KM: 230, MANY_STOPS_MIN: 1200, MANY_STOPS_MAX: 1500, MIN_PRICE_RANGE_OFFSET: 200 } }
   });
   vm.runInContext(routeTypeSource + '\nlet taxiRouteCalculationId = 0; let priceMultiplier = 1; let isLuckyDiscount = false;\n' + pricingSource, context);

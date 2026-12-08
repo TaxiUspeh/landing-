@@ -63,7 +63,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=86"'
+  'src="./client-orders.js?v=88"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -79,8 +79,10 @@ for (const expected of [
   'getTaxiRatePoints()',
   'getTaxiRoutePoints()',
   'getRouteDistance(coordinates)',
+  'hasDistinctRouteLegs(coordinates)',
   'data-taxi-stop-city',
-  'Повторите расчёт или предложите свою цену.'
+  'Повторите расчёт или предложите свою цену.',
+  'Точки отправления и назначения совпадают или находятся слишком близко.'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: city-based taxi pricing is missing ' + expected);
 }
@@ -96,7 +98,7 @@ if (index.includes('findIntercityRate(destination)') || index.includes('findInte
   failures.push('index.html: taxi pricing still infers a city from street text');
 }
 
-for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=85', './styles/client-home.css?v=85', 'initClientHome(']) {
+for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=85', './styles/client-home.css?v=86', 'initClientHome(']) {
   if (!index.includes(expected)) failures.push('index.html: client home missing ' + expected);
 }
 if (index.includes('servicesActionsCarousel')) failures.push('index.html: retired home carousel remains');
@@ -132,12 +134,13 @@ if (lineStatusStart === -1 || lineStatusEnd === -1) {
   const lineStatusScript = index.slice(lineStatusStart, lineStatusEnd);
   for (const expected of [
     "statusEl.setAttribute('onclick', 'window.openMapModal()')",
-    'Онлайн-машины:',
-    'Модель влияет на тариф.',
+    'Текущий тариф:',
+    'Нажмите, чтобы открыть карту.',
     'updateHolidayBanner()'
   ]) {
     if (!lineStatusScript.includes(expected)) failures.push('index.html: line status behavior changed: ' + expected);
   }
+  if (lineStatusScript.includes('На линии ${cars}')) failures.push('index.html: modeled vehicle count is presented as real availability');
   if (lineStatusScript.includes('ПРАЗДНИЧНЫЙ ДЕНЬ')) failures.push('index.html: holiday text still replaces the car status card');
 }
 
@@ -164,6 +167,7 @@ if (mapStart === -1 || mapEnd === -1) {
     'requestAnimationFrame(animateCars)',
     'initToken !== window.simInitToken',
     'data-map-view="district"',
+    'width:44px;height:44px;line-height:44px;',
     'navigator.geolocation.watchPosition',
     'navigator.geolocation.clearWatch',
     'enableHighAccuracy: true',
@@ -242,7 +246,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=85"',
+  'src="./driver-portal.js?v=87"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -373,14 +377,15 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=85'",
+  "'./driver-portal.js?v=87'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=85'",
+  "'./client-orders.js?v=88'",
+  "'./customer-phone-sync.js?v=1'",
   "'./client-home.js?v=85'",
-  "'./styles/client-home.css?v=85'",
+  "'./styles/client-home.css?v=86'",
   'const cachedPage = await caches.match(event.request)'
 ]) {
   if (!serviceWorker.includes(expected)) failures.push('service-worker.js: missing ' + expected);
@@ -438,9 +443,9 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
@@ -494,6 +499,32 @@ for (const expected of [
 ]) {
   if (!taxiApi.includes(expected)) failures.push('taxi-api.js: missing ' + expected);
 }
+const bookingScreenSource = await readFile('booking-screen.js', 'utf8');
+const bookingScreenCss = await readFile('styles/booking-screen.css', 'utf8');
+const busScheduleCss = await readFile('styles/bus-schedule.css', 'utf8');
+const customerPhoneSync = await readFile('customer-phone-sync.js', 'utf8');
+for (const expected of [
+  'syncCustomerPhoneAcrossServices',
+  "'taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance'"
+]) {
+  if (!customerPhoneSync.includes(expected)) failures.push('customer-phone-sync.js: missing ' + expected);
+}
+if (!clientOrders.includes("from './customer-phone-sync.js?v=1'") || !clientOrders.includes('syncCustomerPhoneAcrossServices(')) {
+  failures.push('client-orders.js: customer phone synchronization helper is not wired');
+}
+if (!bookingScreenSource.includes('Подбор водителя начнётся после оформления заказа')) {
+  failures.push('booking-screen.js: visible pre-order driver matching status is missing');
+}
+if (!bookingScreenCss.includes('display:block; top:10px; left:12px; right:64px; width:auto;')) {
+  failures.push('booking-screen.css: map status must be visible');
+}
+if (!index.includes('В Усть-Каменогорск') || index.includes('В У-Ка')) {
+  failures.push('index.html: full Ust-Kamenogorsk bus tab label is missing');
+}
+if (!busScheduleCss.includes('white-space:normal; overflow-wrap:anywhere;')) {
+  failures.push('bus-schedule.css: full destination label must wrap on mobile');
+}
+
 for (const expected of [
   'ensureFirebaseUser', "collection(db, 'orders')", "doc(db, 'orderContacts'", "status: 'searching'",
   'window.getDeliveryFareForOrder?.()', 'Подбираем другого водителя', 'CANCELLATION_REQUEST_STATUSES',
@@ -514,6 +545,12 @@ for (const expected of [
   'window.AudioContext || window.webkitAudioContext',
   'snapshot.docChanges()',
   'initialOpenOrdersLoaded',
+  'findRecoverableOpenOrders',
+  'includeMetadataChanges: true',
+  'taxi-uspeh-driver-open-orders-sync-v1',
+  'queueRecoveredOpenOrders',
+  'refreshDriverOrderWatchesAfterReconnect',
+  'navigator.onLine',
   'signalNewOrder(order)',
   'updateOrdersPageTitle()',
   "doc(db, 'driverStates', currentUser.uid)",
@@ -637,14 +674,24 @@ for (const expected of [
   if (!firestoreRules.includes(expected)) failures.push('firestore.rules: missing ' + expected);
 }
 for (const expected of [
-  "onDocumentCreated('orders/{orderId}'",
+  "onDocumentCreated(",
+  "{ document: 'orders/{orderId}', retry: true",
   "collection('driverPushTokens')",
   "where('enabled', '==', true)",
-  'sendEachForMulticast',
   'registration-token-not-registered',
-  'Откройте кабинет, чтобы посмотреть маршрут и цену.'
+  'createNewOrderPushHandler'
 ]) {
   if (!driverPushFunctions.includes(expected)) failures.push('functions/index.js: missing ' + expected);
+}
+const newOrderPushFunctions = await readFile('functions/new-order-push.js', 'utf8');
+for (const expected of [
+  'sendEachForMulticast',
+  'driverPushDeliveries',
+  'Some new-order pushes need retry',
+  'Откройте кабинет, чтобы посмотреть маршрут и цену.',
+  'TTL: \'300\''
+]) {
+  if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
 }
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');

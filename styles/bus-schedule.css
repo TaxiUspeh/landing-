@@ -31,3 +31,13 @@
 .bus-timetable td { width: 60px; vertical-align: top; font-weight: 750; font-variant-numeric: tabular-nums; }
 .bus-timetable .bus-selected-stop { background: var(--bus-soft); color: var(--bus-accent); }
 .bus-timetable caption { text-align: left; color: var(--bus-muted); font-size: 12px; padding-bottom: 6px; }
+
+
+/* Mobile preview refinements for the bus schedule dialog */
+#busScheduleModal[aria-hidden="true"] { display:none !important; }
+#busScheduleModal { z-index:1200; background:rgba(15,23,42,.72); }
+#busScheduleModal .modal { background:#fff; opacity:1; position:relative; z-index:1201; }
+#busScheduleModal .close-btn { width:44px; min-width:44px; height:44px; min-height:44px; display:grid; place-items:center; }
+.bus-route-tab { white-space:normal; overflow-wrap:anywhere; font-size:12px; line-height:1.25; padding-left:5px; padding-right:5px; }
+#busScheduleModal a[href^="tel:"] { min-height:44px; padding:0 14px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+#busScheduleModal .bg-gradient-to-r.from-emerald-500 { min-height:48px; }

@@ -857,3 +857,262 @@
 2. Перед заменой LIVE Firestore Rules отдельно подготовить план публикации и smoke tests для всех шести сервисов, истории заказов и основных клиентских/диспетчерских сценариев.
 3. Firebase Hosting и LIVE Firestore Rules не обновлять без отдельного согласования.
 
+
+
+## Сессия 2026-12-07 — изолированный мобильный UI Preview
+
+### Выполнено в отдельной ветке
+- Создана ветка `preview/mobile-ui` от опубликованного коммита `e0d64da`; основная ветка `main` не изменялась.
+- Подготовлены изменения booking screen: статус подбора водителя без технического текста; компактная кнопка своей цены остаётся в футере, раскрытый редактор показывается отдельной плавающей нижней панелью; неизвестная стоимость выделяет предложение своей цены.
+- Увеличены мобильные touch targets карты, города, поля деталей, информации о стоимости и кнопки оформления.
+- Последний корректный номер телефона сохраняется и синхронизируется между формами шести услуг.
+- Главная: увеличен нижний safe-area отступ, карточки партнёров переведены в горизонтальную ленту, ссылка новостного канала имеет удобную высоту.
+- Расписание: обновлены размеры вкладок и кнопки закрытия, добавлены правила оформления телефонных ссылок и непрозрачного диалога.
+- Текст о машинах переведён на пассажирскую формулировку с сохранением динамического количества и текущего тарифа.
+- Обновлены версии CSS/JS и Service Worker cache; скорректированы проверки изменённого текста.
+- Создан Draft PR #123: https://github.com/TaxiUspeh/landing-/pull/123
+
+### Ограничения и проверки
+- Изменения существуют только в ветке `preview/mobile-ui`; PR не объединён.
+- Firebase Hosting LIVE и GitHub Pages не обновлялись.
+- Автоматические тесты пока не выполнены в Cloud Shell; CI для draft PR не вернул workflow runs.
+- Firebase Preview Channel `mobile-ui-preview` пока содержит предыдущую версию до этих изменений.
+
+### Следующий шаг
+1. В отдельном каталоге Cloud Shell переключиться на `preview/mobile-ui`.
+2. Выполнить `npm run check`; при успешном результате развернуть только `firebase hosting:channel:deploy mobile-ui-preview --project taxiuspeh-76d55`.
+3. Проверить обновлённую ссылку на телефоне; не объединять PR и не публиковать LIVE до отдельного согласования.
+
+
+## Сессия 2026-12-07 — исправления мобильного Preview (в работе)
+
+### Изменения в ветке preview/mobile-ui
+- Добавлена общая проверка `hasDistinctRouteLegs()` в `booking-route.js`: координаты каждой соседней пары маршрута должны различаться не менее чем на 10 метров.
+- Проверка включена в основной расчёт стоимости такси, получение расстояния для карты заказа и отрисовку маршрута в booking screen. При совпадающих/почти совпадающих точках показывается понятная подсказка вместо бессмысленного запроса маршрутизатору.
+- Две обзорные кнопки карты увеличены с 34×34 до 44×44 px.
+- Карточка главной страницы больше не выдаёт модельное количество машин за фактическое наличие. Отображается текущий тариф и его корректировка.
+- Добавлены unit-тесты для совпадающих, близких и корректно удалённых координат.
+- Обновлены версии клиентских модулей и Service Worker cache до v106.
+
+### Проверки и публикация
+- Изменения подготовлены в отдельной ветке `preview/mobile-ui`.
+- Автоматические тесты и CI после этих изменений ещё не запускались; результат не заявляется.
+- Firebase Preview channel `mobile-ui-preview` ещё не обновлён после этих изменений.
+- LIVE Firebase Hosting, GitHub Pages, `main`, Firestore Rules и модель заказов не изменялись.
+
+### Следующие шаги
+1. Проверить diff и запустить полный `npm run check` через CI.
+2. Исправить обнаруженные тестовые регрессии, если они появятся.
+3. Повторно опубликовать только Firebase Preview channel `mobile-ui-preview`.
+4. Проверить ссылку на телефоне; отдельно проверить ввод своей цены и расписание.
+5. Не переносить изменения в LIVE или `main` без отдельного согласия.
+
+
+### Промежуточная диагностика CI
+- Статическая проверка `scripts/check-site.mjs` прошла.
+- Первая проверка Node.js regression выявила, что два VM-тестовых стенда извлекают inline-код `index.html` отдельно от ES-модульных импортов; новый helper не был передан в VM-контекст, а тестовые адреса искусственно получали одинаковые координаты.
+- Тестовые стенды `taxi-pricing.test.mjs` и `vehicle-categories.test.mjs` обновлены: helper передаётся явно, тестовые адреса получают различные координаты. Тесты не отключались и проверки не ослаблялись.
+- Требуется повторный CI; итог ещё не подтверждён.
+
+- Повторный CI: статическая проверка прошла, из 129 Node.js тестов прошли 128; один тест задержанного ответа всё ещё использовал одну и ту же координату для всех точек. Исправлен сам тестовый stub: ожидание задержки отделено от выдачи уникальных координат адресам. Следующий CI должен подтвердить полный результат.
+
+
+### Результат повторного CI — run #932 (2026-12-07)
+- `scripts/check-site.mjs`: PASS.
+- Node.js regression: 129 тестов PASS, 0 FAIL, 0 cancelled.
+- Проверка booking/client navigation в CI: PASS.
+- Шаг Firestore security regression suite: PASS; изменённые UI-файлы не затрагивают Firestore Rules.
+- На момент записи GitHub Actions ещё завершал финальный cleanup шага checkout; результаты самих проверок завершены успешно.
+- Сравнение `main` → `preview/mobile-ui`: ветка впереди на 27 коммитов, отставания нет; изменены только 14 UI/тестовых/журнальных файлов. Firestore Rules, Firebase Functions и production-конфигурация не входят в diff.
+- PR #123 закрыт без merge. Текущий открытый PR для изолированного review: #124.
+- Firebase Preview channel `mobile-ui-preview` после этих изменений пока не опубликован. LIVE Firebase Hosting и GitHub Pages не изменялись.
+
+
+## Сессия 2026-12-07 — финальные корректировки мобильного Preview
+
+### Изменения
+- В booking screen включено видимое сообщение на карте: «Подбор водителя начнётся после оформления заказа». После появления карточки активного заказа на карте отображается фактический статус заказа.
+- В расписании восстановлена полная подпись вкладки «В Усть-Каменогорск»; CSS разрешает перенос текста на узком экране вместо обрезания.
+- Синхронизация телефона вынесена в `customer-phone-sync.js`. Единая функция подключена к шести формам: taxi, delivery, auction, soberDriver, cargo, assistance.
+- Добавлены тесты: ввод корректного номера из каждой из шести услуг синхронизируется с остальными; некорректный/неполный номер не сохраняется и не копируется; отсутствие поля обрабатывается безопасно.
+- Дублирующие переопределения CSS панели своей цены сведены к одному блоку с сохранением поведения: свернутая кнопка остаётся в футере, раскрытый редактор отображается отдельной нижней панелью.
+- Обновлены версии ресурсов и Service Worker cache до `taxi-uspeh-v107-mobile-status-phone-sync`; новый модуль добавлен в APP_SHELL.
+- В GitHub Actions включён отдельный запуск `scripts/customer-phone-sync.test.mjs`.
+
+### Проверки
+- GitHub Actions run #959: https://github.com/TaxiUspeh/landing-/actions/runs/47882750513
+- `scripts/check-site.mjs`: PASS; все 5 HTML-страниц прошли статические проверки.
+- Node.js regression: 132 PASS, 0 FAIL.
+- Проверки booking/client navigation: PASS.
+- Firestore security regression job: PASS. Сами Firestore Rules в этой сессии не изменялись.
+- PR #124 остаётся открытым, не объединённым.
+- Ветка `preview/mobile-ui` на commit `749679d3b3cde25dc68e52b90fcca964a6a29bad`; она впереди `main` на 43 коммита, отставания нет.
+- Создана резервная ветка `backup/mobile-ui-before-final-tweaks-20261207` от исходного commit `5377b22106bd5e8f61bb0d5e45dae99f226929fe`. Для отмены именно этих новых корректировок можно вернуть `preview/mobile-ui` на резервную точку.
+
+### Границы публикации и следующий шаг
+- `main`, GitHub Pages, Firebase Hosting LIVE, Firestore Rules, Firebase Functions и реальные заказы не менялись.
+- Новая версия в Firebase Preview Channel `mobile-ui-preview` в этой сессии ещё не опубликована; ранее опубликованный Preview не содержит эти последние корректировки.
+- Следующий шаг: развернуть только ветку `preview/mobile-ui` в Preview Channel, проверить интерфейс на телефоне и получить оценку пользователя. Не объединять PR и не публиковать LIVE без отдельного согласия.
+
+
+## Сессия 2026-12-08 — восстановление пропущенных заказов водителя (Preview, в проверке)
+
+### Аудит существующей реализации
+- Ветка-источник: `preview/mobile-ui`, commit `402355cd4f693d555e7d0dc6a964f0ffd1dcfff1`; открыт PR #124, не объединён.
+- В `driver-portal.js` уже используется Firestore `onSnapshot` для открытых заказов и отдельный список назначенных заказов.
+- В `functions/index.js` уже есть FCM-отправка новых заказов; заголовок Web Push имеет TTL 300 секунд. Для создания заказа обработчик `notifyDriversOfNewOnlineOrder` не объявляет `retry: true`.
+- Для назначений диспетчером в `functions/push-actions.js` есть более развитая дедупликация и повторная обработка ошибок.
+- Клиентская логика намеренно игнорировала первоначальный снимок заказов, чтобы не сигналить все старые заказы. Не было отдельного сохранённого маркера последней серверной синхронизации и процедуры восстановления.
+- Текущий статус реально развёрнутых Firebase Functions не подтверждён: доступного инструмента чтения Firebase/GCP deployment state в этой сессии нет. Код репозитория не считается доказательством того, что такая же версия опубликована в Firebase.
+
+### Изменения только в отдельной ветке
+- Создана ветка `preview/driver-push-recovery` от `402355cd`; основная ветка, PR #124, LIVE и опубликованный Preview не менялись.
+- Добавлен чистый helper `driver-order-recovery.js`: выбирает только ещё открытые заказы, созданные или обновлённые после последней успешной серверной синхронизации. Поддерживает обычные заказы (`searching`) и аукцион (`bidding)).
+- В `driver-portal.js` добавлено сохранение времени последнего подтверждённого серверного снимка отдельно для обычных и аукционных заказов, чтение метаданных Firestore snapshots и восстановление пропущенных уведомлений.
+- При событии `online`, возвращении фокуса или видимости страницы подписки заказов пересоздаются, чтобы получить свежий серверный снимок и выполнить recovery.
+- Добавлена очередь уведомлений, если водитель в момент синхронизации ещё не перешёл в доступный статус. Перед показом повторно проверяется, что заказ всё ещё открыт и подходит водителю.
+- При повторном восстановлении подписок выполняется новая серверная синхронизация; foreground-показ проверяет уже отображённые уведомления, а Service Worker подавляет повторный фоновый `new_order` с тем же orderId.
+- Добавлены unit-тесты для новых/старых/обновлённых/закрытых заказов, аукциона, отсутствующих временных меток и границ синхронизации.
+- Обновлены версия `driver-portal.js`, APP_SHELL и Service Worker cache до `taxi-uspeh-v108-driver-order-recovery`; тест добавлен в `npm run check`.
+
+### Проверки и границы
+- Код создан через GitHub API в ветке `preview/driver-push-recovery`; локальный `npm run check` в этой сессии не запускался. Ожидается CI после открытия PR.
+- Firebase Functions, Firestore Rules, индексы, Firebase Hosting, GitHub Pages, `main` и реальные заказы не изменялись.
+- Изменение использует существующие Firestore read permissions и FCM/Notification-инфраструктуру; новые серверные функции и новые Firestore Rules не добавлялись.
+- Системное уведомление о пропущенном заказе появится, когда страница/PWA водителя возобновит работу и подтвердит серверную синхронизацию. Если браузер/ОС полностью остановили приложение, веб-страница не может самостоятельно обнаружить восстановление сети в фоне до её возобновления. Это ограничение нужно отдельно проверить на телефоне.
+- Не увеличивали FCM TTL: текущий пятиминутный срок не будет продлён, чтобы не доставлять устаревшие уведомления. После возобновления приложения остаётся проверка актуальных заказов.
+
+### Следующие шаги
+1. Создать PR из `preview/driver-push-recovery` в `preview/mobile-ui` и дождаться CI.
+2. Исправить все ошибки CI, не ослабляя тесты.
+3. Отдельно проверить реальную конфигурацию и развёрнутые версии Firebase Functions в Cloud Shell; это чтение состояния, без deploy.
+4. После CI подготовить отдельный Firebase Hosting Preview channel и проверить восстановление интернета на Android: страница открыта, PWA в фоне, приложение выгружено/повторно открыто.
+5. Не публиковать LIVE и не развёртывать Functions без отдельного согласования.
+
+
+### Дополнительный серверный аудит 2026-12-08 — Cloud Functions
+- Пользователь предоставил фактический вывод `firebase functions:list --project taxiuspeh-76d55`: функция `notifyDriversOfNewOnlineOrder` развёрнута как Gen2, Node.js 22, регион `us-central1`, Firestore created trigger.
+- `gcloud functions describe` подтвердил `retryPolicy: RETRY_POLICY_DO_NOT_RETRY`, trigger в `eur3`, последнее обновление функции `2026-12-01T19:29:46Z`.
+- Исходный код в `main` и feature branch не включал retry для этой функции; кроме того, частичные ошибки `sendEachForMulticast` логировались, но не приводили к исключению, поэтому Eventarc не мог повторить такую доставку.
+- В отдельной feature branch `preview/driver-push-recovery` подготовлено серверное исправление:
+  - новый `functions/new-order-push.js` включает повторную обработку, сохраняет подтверждённые токены доставки в серверной коллекции `driverPushDeliveries`, захватывает lease, и при повторном событии повторно отправляет только токенам без подтверждённой доставки;
+  - временные/неизвестные ошибки FCM приводят к исключению для Eventarc retry; заведомо недействительные токены удаляются только если токен в документе не был заменён;
+  - перед повторной отправкой проверяется, что заказ всё ещё открыт/назначен; события старше 5 минут отбрасываются; Web Push TTL оставлен 300 секунд;
+  - `functions/index.js` переключён на новый обработчик с `retry: true`, timeout 60 секунд;
+  - добавлен `functions/new-order-push.test.cjs` с тестами частичной ошибки/повторной отправки только не подтверждённых токенов, устаревшего события и закрытого заказа; тест включён в CI.
+- Последние коммиты в этой ветке: helper `5e57ad7`, тест `316c53b`, подключение функции `0e78bd6`, CI `93ad5a4`. CI для этих последних коммитов ещё должен завершиться; исправление не считать проверенным до зелёного результата.
+- Это изменение пока только код в GitHub feature branch. Firebase Functions не развёртывались; LIVE, main, Firestore Rules, Hosting, GitHub Pages и реальные заказы не менялись.
+- Следующий шаг: дождаться CI; проверить тесты на повторные доставки и функцию; после этого подготовить отдельный план публикации Functions и Preview UI. Развёртывание Functions требует отдельного согласования и не должно выполняться автоматически.
+
+- CI run `48034742773` на промежуточном коммите выявил только устаревшие статические assertions в `scripts/check-site.mjs` (проверяли старую inline-реализацию обработчика). Assertions обновлены под новый helper.
+- На актуальном коммите `aea47626` в CI run `48034915771`: `scripts/check-site.mjs` прошёл; полный Node test command, включая `functions/new-order-push.test.cjs`, прошёл; DOM/navigation и Firestore Rules jobs ещё выполняются на момент записи.
+
+### 2026-12-08 — серверное восстановление push объединено в Preview
+- PR #125 (`preview/driver-push-recovery` → `preview/mobile-ui`) объединён успешно merge commit `52a47a5841e4d038de09c80f24e322297fc2c075`.
+- До объединения оба CI workflow для head `7cfe0e83` завершились SUCCESS: статическая проверка, все Node tests (включая retry-safe push tests), DOM/navigation, Firestore Rules regression.
+- Ветка `preview/mobile-ui` теперь содержит клиентское восстановление пропущенных заказов и серверный retry-safe обработчик новых push.
+- На merge commit `52a47a58` запущен новый push CI workflow `48035511606`; статус на момент записи — queued. Следует дождаться финального результата.
+- В репозитории сейчас есть только workflow проверки `.github/workflows/check-site.yml`; автоматического Firebase Preview deploy workflow нет.
+- Preview Hosting channel от PR #124 ранее опубликован по адресу `https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app`, но этот канал ещё не обновлён содержимым merge commit #125.
+- Для обновления Preview channel требуется Firebase CLI из Cloud Shell; доступного в этой сессии Cloud Shell/Firebase deploy connector нет. Не заявлять, что Preview обновлён, пока пользователь/подключённый терминал не выполнит deploy.
+- LIVE/main/GitHub Pages/Firestore Rules/production Functions не изменялись. PR #125 merge target был только `preview/mobile-ui`.
+- Следующий шаг: дождаться CI на merge commit; затем выполнить `firebase hosting:channel:deploy mobile-ui-preview --project taxiuspeh-76d55` из чистой рабочей копии ветки `preview/mobile-ui`. После публикации проверить Preview на Android; отдельно согласовать deploy Functions, если тесты Preview подтвердят корректность.
+
+
+## Сессия 2026-12-08 — защита восстановления заказов от рассинхронизации часов
+
+### Контекст
+- Пользователь подтвердил, что водительский кабинет открылся и работает на Firebase Hosting Preview.
+- Активный Preview channel: `mobile-ui-preview`, URL: https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app, версия `bc1633a952e7187b`, срок действия до 2026-12-15 10:04:11 (время Firebase CLI).
+- Ветка реализации: `preview/driver-recovery-clock-safety`, PR #126 в `preview/mobile-ui`.
+
+### Найденный риск и исправление
+- Ранее отметка последней синхронизации открытых заказов записывалась через локальный `Date.now()`. Если часы устройства опережают Firestore, новые заказы после reconnect могли оказаться старше локальной отметки и не попасть в восстановление.
+- Добавлена `latestOrderChangeMillis(orders)`; checkpoint теперь рассчитывается по максимальным `createdAt/updatedAt` из серверного снимка, а не по часам телефона.
+- Для Firestore Timestamp учитываются `seconds` и `nanoseconds`; сохранён точный порядок изменений внутри одной миллисекунды.
+- При первом успешном серверном снимке сохраняется минимальная положительная отметка, чтобы последующие новые заказы обнаруживались даже если первый снимок был пустым.
+- Обновлены `driver-portal.js?v=87`, `driver-order-recovery.js?v=2`, Service Worker cache `taxi-uspeh-v109-driver-recovery-clock-safety`; APP_SHELL синхронизирован.
+- Добавлены тесты на Firestore timestamp precision и независимость checkpoint от часов устройства.
+
+### Проверки
+- `scripts/check-site.mjs`: PASS.
+- Node.js test suite: PASS после исправления тестового fixture; первоначальная ошибка была вызвана отсутствующим `status: 'searching'` в тестовых данных.
+- GitHub Actions run `48037041238` на commit `c3ab9782ad1ed61ed65e27ea85622ca94a4450ea`: завершён SUCCESS; оба job `check` и `customer-price-rules` успешны.
+- PR #126: https://github.com/TaxiUspeh/landing-/pull/126; объединён в `preview/mobile-ui`, merge commit `f887b51449085640348c7be3447e547a737aa010`.
+
+### Ограничения и следующий шаг
+- PR #126 объединён только в `preview/mobile-ui`, не в `main`; публикация Firebase Preview с этим исправлением ещё не выполнялась.
+- После завершения PR CI обновить существующий Preview channel и попросить пользователя повторно проверить кабинет водителя после reconnect/resume.
+- Не создавать реальные заказы через Preview: он пока использует конфигурацию production Firebase.
+- Не менять LIVE Hosting, GitHub Pages, Firestore Rules или production Functions без отдельного согласования.
+- Отдельная изолированная Firebase staging-среда для реального тестирования повторных FCM-отправок пока не создана.
+
+
+## 2026-12-08 — завершение clock-skew исправления восстановления заказов водителя
+- PR #126 `Harden driver order recovery against device clock skew` объединён в `preview/mobile-ui`.
+- Merge commit: `f887b51449085640348c7be3447e547a737aa010`.
+- Head включает вычисление checkpoint по Firestore `createdAt/updatedAt` (seconds/nanoseconds), обновлённые cache asset versions и регрессионные тесты.
+- PR head CI прошёл: run `48037420529` (pull_request) и `48037408861` (push) — SUCCESS.
+- Post-merge CI run `48038075839` и последующие runs `48038170217`/`48038179090` завершились SUCCESS (оба job: `check`, `customer-price-rules`).
+- Следующий шаг: после зелёного post-merge CI обновить Hosting Preview channel `mobile-ui-preview`; затем повторить пользовательскую проверку reconnect/resume. Новый Preview по-прежнему использует production Firebase config — не создавать реальные заказы.
+- Server-side retry-safe FCM handler из PR #125 пока не развёрнут ни в production, ни в изолированную staging Firebase. Для полноценного end-to-end теста retry нужна отдельная staging Firebase project с тестовыми FCM credentials. Production Functions не трогать без отдельного согласования.
+- LIVE Hosting, GitHub Pages, `main`, Firestore Rules и production Functions не изменялись.
+
+
+## 2026-12-08 — дополнительное усиление retry-safe FCM
+- При аудите обнаружен крайний случай: если FCM вернёт меньше per-token результатов, чем было отправлено токенов, прежняя обработка могла не пометить отсутствующие результаты как retryable.
+- PR #127 `Retry incomplete FCM multicast responses safely` объединён в `preview/mobile-ui`: https://github.com/TaxiUspeh/landing-/pull/127.
+- Merge commit: `e95807ffb2cdc38f592a2b127eed81b3bd05d59a`.
+- Handler теперь считает неполный/отсутствующий результат retryable, проходит по исходному списку токенов, не обращается за пределы группы; подтверждённые success/invalid tokens не повторяются, invalid tokens удаляются при совпадении текущего токена.
+- Добавлены тесты: неполный ответ, очистка invalid token при сохранении валидного, повторный event не отправляет дубликат, исключение FCM освобождает lease и допускает retry.
+- CI head PR #127: push run `48039381579` SUCCESS; pull_request run `48039390165` SUCCESS (оба job: `check`, `customer-price-rules`).
+- Требуется дождаться post-merge CI на commit `e95807ff` и обновлении PROJECT_STATE.
+
+### Непроверенные инфраструктурные условия перед production deployment
+- Firebase Preview channel последний раз обновлялся до PR #126/#127; требуется повторный deploy Preview из актуального `preview/mobile-ui` и проверка после reconnect.
+- Preview использует production Firebase config: не создавать реальные заказы и не провоцировать реальные driver pushes.
+- `driverPushDeliveries` документы содержат `expiresAt`, но наличие Firestore TTL policy не подтверждено. До production deployment проверить/настроить TTL для `driverPushDeliveries.expiresAt`, иначе записи могут накапливаться.
+- Server-side `retry: true` handler всё ещё не развёрнут в production или staging. Для end-to-end проверки реальных FCM transient failures нужна отдельная staging Firebase project и тестовые FCM credentials.
+- FCM `success: true` подтверждает принятие сообщения FCM, но не гарантирует отображение на физическом устройстве.
+- Не изменялись `main`, GitHub Pages, LIVE Hosting, Firestore Rules, production Functions и реальные заказы.
+
+- Post-merge CI после PR #127: run `48039769092` (push, merge commit `e95807ff`) и `48039780181` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
+- CI после последнего обновления этого журнала: run `48039859751` (push, commit `7b898198`) и `48039869988` (pull_request) — SUCCESS; оба job `check` и `customer-price-rules`.
+- Ветка `main` на момент проверки остаётся на `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`; все новые изменения только в `preview/mobile-ui`.
+
+- Финальная post-merge CI-проверка актуального `preview/mobile-ui` commit `a62ee1d99e077bffbe5d0005db03e3097f867e49`: push run `48040210105` и pull_request run `48040224076` завершились SUCCESS; в обоих `check` и `customer-price-rules` — SUCCESS.
+- На текущем этапе код восстановления пропущенных уведомлений и retry-safe FCM готов и CI-проверен только в `preview/mobile-ui`. `main` остаётся на `e0d64da88be0f9cc6e7aa9829294eb359d5564a2`; публикации в LIVE не выполнялись.
+- Следующий обязательный шаг — обновить Hosting Preview из `/tmp/taxi-driver-push-preview-20261208`, затем проверить reconnect/resume на телефоне. После пользовательской проверки можно готовить единый релиз в Firebase Hosting LIVE и GitHub Pages.
+
+- 2026-12-08: пользователь обновил Firebase Hosting Preview из актуальной `preview/mobile-ui` (commit `71d1d37024eee598e3da4d9644bc5577123f88b4`). Deploy завершился успешно: 182 файла; channel `mobile-ui-preview`; version `4983bc1a9d858f9b`; URL `https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app`; срок действия до `2026-12-15 10:34:43` (время Firebase).
+- CI после последнего обновления журнала: run `48040879638` на commit `71d1d37024eee598e3da4d9644bc5577123f88b4` завершён SUCCESS; jobs `check` и `customer-price-rules` SUCCESS.
+- Preview Hosting опубликован, но он использует production Firebase backend/config. До подтверждения отдельной staging Firebase среды запрещено создавать тестовые/реальные заказы или искусственно запускать push-триггеры через Preview. Проверка интерфейса/входа в кабинет безопасна; end-to-end reconnect recovery и Eventarc/FCM retry требуют изолированного staging backend.
+
+## Сессия 2026-12-08 — TTL для журнала повторной отправки push
+
+### Подтверждённая инфраструктурная настройка
+- Пользователь выполнил команду:
+  `gcloud firestore fields ttls update expiresAt --collection-group=driverPushDeliveries --enable-ttl --project=taxiuspeh-76d55`.
+- Firestore вернул `Updated field [expiresAt]` и `ttlConfig.state: ACTIVE`.
+- TTL действует только для документов collection group `driverPushDeliveries`, поле `expiresAt`.
+- Код `functions/new-order-push.js` устанавливает `expiresAt` на 7 дней от текущего времени; дополнительный expiration offset не задавался.
+- TTL удаляет только просроченные технические документы журнала push-доставок. Коллекция `orders`, история поездок, аккаунты и контакты этой настройкой не затрагиваются.
+- Фактическое удаление Firestore выполняет асинхронно; момент удаления не гарантирован ровно в секунду истечения срока.
+
+### Состояние безопасности
+- Это изменение метаданных TTL в production Firestore; Firestore Rules, индексы, Hosting, Functions и документы заказов не изменялись.
+- Production Cloud Function `notifyDriversOfNewOnlineOrder` по-прежнему не обновлялась: retry-safe код находится только в `preview/mobile-ui`.
+- Наличие TTL теперь подтверждено; прежний пункт о непроверенной TTL policy закрыт.
+
+### Следующий этап — staging
+1. Найти или подготовить отдельный Firebase/GCP staging project; не использовать `taxiuspeh-76d55` как тестовую среду.
+2. Проверить доступность billing/Firestore/FCM и определить отдельные web config, VAPID key и Admin credentials.
+3. Настроить отдельную staging-конфигурацию клиента и Functions, исключив отправку уведомлений реальным водителям.
+4. Выполнить интеграционные тесты retry/idempotency/TTL в staging и проверить восстановление заказов водителем на Android.
+5. Только после успешной проверки подготовить отдельный release review; не развёртывать production Functions и не переносить Preview в `main` автоматически.
+
+### Подтверждённые границы
+- TTL: ACTIVE в production для `driverPushDeliveries.expiresAt`.
+- `main`, GitHub Pages, Firebase Hosting LIVE, Firestore Rules и production Functions не изменялись этой сессией.
+- Preview branch содержит уже CI-проверенные PR #125–#127; текущая опубликованная Preview версия — `4983bc1a9d858f9b`.
+- Необходимо получить список доступных GCP/Firebase проектов, чтобы определить, есть ли уже подходящий staging project; пока его наличие не подтверждено.

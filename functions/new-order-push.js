@@ -107,9 +107,10 @@ function createNewOrderPushHandler({ db, messaging, Timestamp, logger, eligibleS
           ...message,
           tokens: group.map(snapshot => snapshot.data().token)
         });
-        let hasRetryableFailure = false;
+        let hasRetryableFailure = !Array.isArray(response?.responses)
+          || response.responses.length !== group.length;
         const invalid = [];
-        response.responses.forEach((result, index) => {
+        (Array.isArray(response?.responses) ? response.responses : []).forEach((result, index) => {
           const subscription = group[index];
           const token = subscription.data().token;
           if (result.success || INVALID_TOKEN_CODES.has(result.error?.code)) {

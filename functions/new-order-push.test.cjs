@@ -33,10 +33,11 @@ function fixture(send) {
       });
     }
   };
-  const subscriptions = ['token-a', 'token-b'].map((token, index) => ({
-    data: () => ({ token }),
-    ref: ref(`driverPushTokens/device-${index}`)
-  }));
+  const subscriptions = ['token-a', 'token-b'].map((token, index) => {
+    const subscriptionRef = ref(`driverPushTokens/device-${index}`);
+    records.set(subscriptionRef.path, { token });
+    return { data: () => ({ token }), ref: subscriptionRef };
+  });
   const handler = createNewOrderPushHandler({
     db,
     messaging: { sendEachForMulticast: async message => {

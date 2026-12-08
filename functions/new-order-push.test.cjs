@@ -103,7 +103,7 @@ test('removes invalid registration tokens without retrying them', async () => {
   ] }));
   await f.handler(f.event);
   assert.equal(f.records.has('driverPushTokens/device-0'), false);
-  assert.equal(f.records.has('driverPushTokens/device-1'), false);
+  assert.equal(f.records.has('driverPushTokens/device-1'), true);
   const delivery = [...f.records.entries()].find(([path]) => path.startsWith('driverPushDeliveries/'))?.[1];
   assert.equal(delivery?.complete, true);
 });

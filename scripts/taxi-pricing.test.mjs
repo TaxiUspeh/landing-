@@ -84,7 +84,7 @@ test('base taxi and delivery pricing start before the optional weather request r
 test('weather lookup has a five-second abort deadline and degrades to no weather factor', async()=> {
   let timeoutMs=null;
   const ctx=vm.createContext({
-    window,console,AbortController,
+    window:{},console,AbortController,
     setTimeout:(callback,ms)=>{timeoutMs=ms;callback();return 1;},
     clearTimeout:()=>{},
     fetch:async(_url,{signal})=>{

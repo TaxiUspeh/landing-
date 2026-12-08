@@ -974,3 +974,30 @@
 - Документация Photon подтверждает, что `layer=street` — допустимый фильтр для reverse/common parameters; parser `photonPoint` уже трактует `name` как улицу при `osm_key=highway`. Источники: официальная документация Photon API https://github.com/komoot/photon/blob/master/docs/api-v1.md и справка по reverse/layer.
 - Прямой запрос к публичному Photon API из доступного web runtime не открылся; фактический JSON-ответ для координаты 50.13558, 82.53429 пока не получен. Нельзя утверждать, что улица там точно присутствует или отсутствует.
 - В репозитории не обнаружен GitHub Actions workflow для Firebase Hosting Preview / workflow_dispatch. Firebase Preview можно обновить через Cloud Shell командой; доступ к пользовательскому Cloud Shell в этом сеансе отсутствует. Live deployment не выполнялся.
+
+
+## Дополнение 2026-12-08 — восстановление расчёта маршрута по координатам
+
+### Диагностика существующего кода
+- Подтверждено, что Taxi, Delivery и Sober Driver используют общий закрытый Taxi API → OSRM для дорожного расстояния; геокодирование Photon — отдельная функция.
+- В booking-screen.js выбранные GPS/карточные точки сохраняют точные lat/lon; drawRoute() и delivery-pricing.js умеют использовать эти координаты напрямую.
+- Найдена ошибка в калькуляторе Taxi в index.html: calculateTaxiPriceOSRM() всегда передавал point.address в getCoordinates() и игнорировал валидные координаты точки. При недоступности Photon расчёт такси мог срываться даже при наличии точных координат.
+- Найдена блокировка в checkLineStatus(): расчёт коэффициентов и вызовы обновления Taxi/Delivery/Sober выполнялись только после await fetchRealWeather(). Погодный запрос не имел timeout; при зависании внешнего Open-Meteo расчёты Delivery и Sober могли оставаться в состоянии ожидания.
+- Существующие тесты delivery-pricing.test.mjs и sober-pricing.js подтверждают, что Delivery/Sober сохраняют координаты; их route-distance callback использует тот же bookingScreen.getRouteDistance() → Taxi API/OSRM.
+
+### Исправления в изолированной ветке
+- index.html: добавлен resolveTaxiRoutePoint(point). При валидных lat/lon используется точная сохранённая координата; адресный геокодер вызывается только для текстовых адресов без координат.
+- index.html: checkLineStatus() сначала рассчитывает действующие не погодные факторы (время, модель машин, праздник) и запускает обновление Taxi, Delivery и Sober; затем ожидает погоду и повторно уточняет коэффициент/расчёт, если погодный фактор доступен.
+- index.html: запрос Open-Meteo получил AbortController с timeout 5 секунд и безопасным fallback без погодного фактора. Базовые тарифы, коэффициенты и формулы не менялись.
+- scripts/taxi-pricing.test.mjs: добавлены regression tests: координатные точки Taxi не вызывают геокодер; Taxi/Delivery начинают расчёт до ответа погоды; зависший погодный запрос отменяется через 5 секунд.
+- Существующие Delivery tests продолжают покрывать сохранение координат карты и передачу всех остановок в road router.
+- PR #129 переименован в Restore coordinate-based route pricing and improve address lookup; описание дополнено обеими подтверждёнными причинами и изменениями.
+
+### Проверки
+- Финальный candidate commit: 034e5369e640c8d3c15b808e6e33fb2b02d1c17c.
+- GitHub Actions run #1097: https://github.com/TaxiUspeh/landing-/actions/runs/48097308451 — SUCCESS.
+- Job check: SUCCESS — site checks, полный Node.js suite (включая новые regression tests), booking/client navigation DOM tests.
+- Job customer-price-rules: SUCCESS — Firestore security regression suite. Firestore Rules исходники не менялись.
+- PR #129 остаётся OPEN и UNMERGED. Firebase Preview ещё не обновлён после добавления этих исправлений; требуется новый Preview и реальный браузерный тест координат Taxi + Delivery.
+- main, GitHub Pages, Firebase Hosting LIVE, Cloud Run, Firestore Rules, индексы, push functions и реальные заказы не изменялись.
+- Следующий шаг: опубликовать ветку PR #129 в отдельный Firebase Hosting Preview channel; проверить маршрут/расстояние/цену Taxi и Delivery по двум GPS/карточным точкам и по адресам. Не отправлять реальные заказы. Только после Preview-результата обсуждать merge; LIVE deployment требует отдельного подтверждения.

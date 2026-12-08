@@ -203,27 +203,31 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     const controller = new AbortController();
     let timer;
 
-    const expiration = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(new Error('Address lookup timed out'));
-      }, timeout);
-    });
-
     const work = tail.catch(() => {}).then(async () => {
       const delay = interval - (Date.now() - lastRequest);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       if (controller.signal.aborted) throw new Error('Address lookup expired in queue');
 
       lastRequest = Date.now();
-      const response = await fetcher(url, { signal: controller.signal });
+      // Start the network deadline only after the request reaches the front
+      // of the rate-limited queue. Queue waiting is not server response time.
+      const expiration = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Address lookup timed out'));
+        }, timeout);
+      });
+      const response = await Promise.race([
+        fetcher(url, { signal: controller.signal }),
+        expiration
+      ]);
       if (!response.ok) throw new Error('Address service unavailable');
 
       const body = await response.json();
       return (body.features || []).map(photonPoint).filter(Boolean);
     });
 
-    const promise = Promise.race([work, expiration]).finally(() => clearTimeout(timer));
+    const promise = work.finally(() => clearTimeout(timer));
     cache.set(url, promise);
     tail = promise;
     promise.catch(() => cache.delete(url));
@@ -293,10 +297,20 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       return merged.slice(0, 16);
     },
 
-    reverse: (lat, lon) => request('/reverse', {
-      lat: String(lat),
-      lon: String(lon),
-      limit: '1'
-    })
+    reverse: async (lat, lon) => {
+      const points = await request('/reverse', {
+        lat: String(lat),
+        lon: String(lon),
+        // Photon may rank a nearby POI or settlement before the road.
+        // Request several candidates so a usable street result is not lost.
+        limit: '5',
+        lang: 'ru'
+      });
+      const score = point => (point.street ? 100 : 0)
+        + (point.house ? 20 : 0)
+        + (point.city ? 10 : 0)
+        - (point.isSettlement ? 30 : 0);
+      return [...points].sort((a, b) => score(b) - score(a));
+    }
   };
 }

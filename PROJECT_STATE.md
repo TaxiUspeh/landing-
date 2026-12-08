@@ -1023,3 +1023,6 @@
 - В браузере проверить расчёт маршрута и цены Taxi и Delivery; реальные заказы не отправлять.
 - Отдельно продолжить диагностику reverse geocoding: публичный Photon ранее не отвечал, Nominatim для контрольной координаты вернул улицу, но production geocoder не переключать без отдельного решения.
 - PR merge и LIVE deployment требуют отдельного согласования.
+
+- Дополнительная проверка CI 48101755934 завершилась SUCCESS для jobs `check` и `customer-price-rules`, но просмотр лога выявил, что workflow `.github/workflows/check-site.yml` использует явный список тестов и не запускал новый `scripts/taxi-api.test.mjs`, хотя тест уже был включён в `package.json`.
+- Исправлено: `.github/workflows/check-site.yml` дополнен явным запуском `scripts/taxi-api.test.mjs` в Node test suite. Commit workflow update: `1d7aabcd34a3210dcf89cf700c2014cf68d56636`. Требуется дождаться нового CI, который уже обязан исполнить четыре проверки выбора API.

@@ -101,6 +101,35 @@ test('reverse geocoding prefers a street candidate over a nearer settlement resu
   assert.equal(results[1].isSettlement, true);
 });
 
+test('reverse geocoding makes a street-layer fallback when general Photon results have no street', async () => {
+  const urls = [];
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async url => {
+      const parsed = new URL(url);
+      urls.push(parsed);
+      const features = parsed.searchParams.get('layer') === 'street'
+        ? [{
+            geometry: { coordinates: [82.534, 50.133] },
+            properties: { name: 'Юбилейная улица', osm_key: 'highway', osm_value: 'residential', city: 'Усть-Каменогорск', countrycode: 'KZ' }
+          }]
+        : [{
+            geometry: { coordinates: [82.533, 50.132] },
+            properties: { city: 'Усть-Каменогорск', countrycode: 'KZ' }
+          }];
+      return { ok: true, json: async () => ({ features }) };
+    }
+  });
+
+  const results = await geocoder.reverse(50.13558, 82.53429);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0].searchParams.has('layer'), false);
+  assert.equal(urls[1].searchParams.get('layer'), 'street');
+  assert.equal(urls[1].searchParams.get('limit'), '5');
+  assert.equal(results[0].street, 'Юбилейная улица');
+  assert.equal(results[0].city, 'Усть-Каменогорск');
+});
+
 test('Russian and Kazakh street aliases resolve to canonical Photon street names', async () => {
   const urls = [];
 

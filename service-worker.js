@@ -165,7 +165,9 @@ try {
     if (data.type === 'passenger_request') {
       const age = Date.now() - Number(data.createdAt);
       if (!Number.isFinite(age) || age < -60000 || age > 300000) return;
-      // The open cabinet may already have announced this request before it was hidden.
+    }
+    if (data.type === 'new_order' || data.type === 'passenger_request') {
+      // The open cabinet or another delivery path may already have shown this alert.
       try {
         if ((await self.registration.getNotifications({ tag })).length) return;
       } catch { /* Notification replacement still uses the same tag. */ }

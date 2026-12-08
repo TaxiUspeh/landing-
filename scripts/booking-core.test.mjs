@@ -214,3 +214,54 @@ test('house details do not carry over to another street', () => {
   assert.equal(mergeHouseDetails('8, подъезд 2', '', false), '');
   assert.equal(mergeHouseDetails('8, подъезд 2', '10', false), '10');
 });
+
+
+test('server reverse-geocode fallback is used when Photon times out', async () => {
+  let fallbackCalls = 0;
+  const serverPoint = {
+    address: 'Рабочая көшесі, 18',
+    city: 'Белоусовка',
+    street: 'Рабочая көшесі',
+    house: '18',
+    lat: 50.13558,
+    lon: 82.53429,
+    country: 'kz',
+    isSettlement: false
+  };
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async () => { throw new Error('Photon timeout'); },
+    reverseFallback: async () => { fallbackCalls++; return serverPoint; }
+  });
+
+  const results = await geocoder.reverse(50.13558, 82.53429);
+  assert.equal(fallbackCalls, 1);
+  assert.equal(results[0].street, 'Рабочая көшесі');
+  assert.equal(results[0].house, '18');
+});
+
+test('server reverse-geocode fallback is not called when Photon already returns a street', async () => {
+  let fallbackCalls = 0;
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async () => ({
+      ok: true,
+      json: async () => ({
+        features: [{
+          geometry: { coordinates: [82.53429, 50.13558] },
+          properties: {
+            city: 'Белоусовка',
+            street: 'Рабочая көшесі',
+            housenumber: '18',
+            countrycode: 'KZ'
+          }
+        }]
+      })
+    }),
+    reverseFallback: async () => { fallbackCalls++; return null; }
+  });
+
+  const results = await geocoder.reverse(50.13558, 82.53429);
+  assert.equal(results[0].street, 'Рабочая көшесі');
+  assert.equal(fallbackCalls, 0);
+});

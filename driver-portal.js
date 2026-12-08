@@ -1,4 +1,5 @@
 import { createPassengerRequestAlerts } from './passenger-request-alerts.js?v=85';
+import { findRecoverableOpenOrders } from './driver-order-recovery.js?v=1';
 import { initCarpoolWork } from './carpool-work.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { isMeteredCargo, cargoCanComplete, cargoFareDescription } from './cargo-fare.js?v=77';
@@ -215,6 +216,8 @@ let orderAlertsEnabled = readOrderAlertsPreference();
 let orderAudioContext = null;
 let initialOpenOrdersLoaded = false;
 let seenOpenOrderIds = new Set();
+let pendingRecoveredOpenOrders = new Map();
+let signaledRecoveredOpenOrderIds = new Set();
 let currentAlertOrderId = '';
 let currentAlertRequestId = '';
 let newOrderAlertTimer = null;
@@ -862,6 +865,47 @@ function signalPassengerRequest({ requestId, title, body }) {
     showNewOrderAlert({ title, route: body, price: '', requestId });
     if (!document.hidden) { void playOrderSound(); vibrateForOrder(); }
     void showSystemNotification({ title, body, tag: `taxi-uspeh-order-passenger_request_${requestId}`, url: `./drivers.html?carpool=1&request=${encodeURIComponent(requestId)}`, silent: !document.hidden });
+}
+
+function driverOpenOrdersSyncKey(kind) {
+    return `taxi-uspeh-driver-open-orders-sync-v1:${currentUser?.uid || 'unknown'}:${kind}`;
+}
+
+function readDriverOpenOrdersLastSync(kind) {
+    try {
+        const value = Number(localStorage.getItem(driverOpenOrdersSyncKey(kind)));
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch {
+        return 0;
+    }
+}
+
+function saveDriverOpenOrdersLastSync(kind, timestamp = Date.now()) {
+    try { localStorage.setItem(driverOpenOrdersSyncKey(kind), String(timestamp)); }
+    catch (error) { console.warn('Не удалось сохранить отметку синхронизации заказов:', error.message); }
+}
+
+function queueRecoveredOpenOrders(orders) {
+    if (!orderAlertsEnabled) return;
+    for (const order of orders) {
+        if (!order?.id || signaledRecoveredOpenOrderIds.has(order.id) || !driverCanServeOrder(currentDriver, order)) continue;
+        pendingRecoveredOpenOrders.set(order.id, order);
+    }
+    flushPendingRecoveredOpenOrders();
+}
+
+function flushPendingRecoveredOpenOrders() {
+    if (!orderAlertsEnabled || !currentCanTakeOrders || !pendingRecoveredOpenOrders.size) return;
+    const currentlyOpen = new Map([...openOrders, ...auctionOrders].map(order => [order.id, order]));
+    for (const [orderId, queuedOrder] of pendingRecoveredOpenOrders) {
+        pendingRecoveredOpenOrders.delete(orderId);
+        const current = currentlyOpen.get(orderId);
+        if (!current || !['searching', 'bidding'].includes(current.status)
+            || !driverCanServeOrder(currentDriver, current)
+            || signaledRecoveredOpenOrderIds.has(orderId)) continue;
+        signaledRecoveredOpenOrderIds.add(orderId);
+        signalNewOrder(current || queuedOrder);
+    }
 }
 
 function signalNewOrder(order) {
@@ -1727,6 +1771,8 @@ function stopOrderWatches() {
     assignedOrdersLoaded = false;
     initialOpenOrdersLoaded = false;
     seenOpenOrderIds = new Set();
+    pendingRecoveredOpenOrders.clear();
+    signaledRecoveredOpenOrderIds.clear();
     hideNewOrderAlert();
     setHidden(elements.ordersSection, true);
     setHidden(elements.ordersList, true);
@@ -2172,12 +2218,31 @@ function handleOrdersError(error) {
 function startAuctionOrdersWatch() {
     if (unsubscribeAuctionOrders || !canViewOpenOrders() || !serviceEnabled(currentDriver)) return;
     let loaded = false;
-    unsubscribeAuctionOrders = onSnapshot(query(collection(db, 'orders'), where('status', '==', 'bidding'), where('serviceType', '==', 'auction')), snapshot => {
-        auctionOrders = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
-        renderOnlineOrders();
-        if (loaded) for (const change of snapshot.docChanges()) if (change.type === 'added') signalNewOrder({ id: change.doc.id, ...change.doc.data() });
-        loaded = true;
-    }, () => { auctionOrders = []; renderOnlineOrders(); });
+    let hasServerSnapshot = false;
+    unsubscribeAuctionOrders = onSnapshot(
+        query(collection(db, 'orders'), where('status', '==', 'bidding'), where('serviceType', '==', 'auction')),
+        { includeMetadataChanges: true },
+        snapshot => {
+            auctionOrders = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+            const fromServer = snapshot.metadata?.fromCache === false;
+            const newlyAdded = loaded && fromServer
+                ? snapshot.docChanges().filter(change => change.type === 'added')
+                    .map(change => ({ id: change.doc.id, ...change.doc.data() }))
+                : [];
+            if (fromServer && !hasServerSnapshot) {
+                const lastSyncAt = readDriverOpenOrdersLastSync('bidding');
+                const recovered = findRecoverableOpenOrders(auctionOrders, lastSyncAt, 'bidding');
+                const newIds = new Set(newlyAdded.map(order => order.id));
+                queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
+                saveDriverOpenOrdersLastSync('bidding');
+                hasServerSnapshot = true;
+            }
+            renderOnlineOrders();
+            for (const order of newlyAdded) if (driverCanServeOrder(currentDriver, order)) signalNewOrder(order);
+            loaded = true;
+        },
+        () => { auctionOrders = []; renderOnlineOrders(); }
+    );
 }
 
 let customerPriceRulesReady = false;
@@ -2192,23 +2257,34 @@ function startOpenOrdersWatch() {
     openOrdersLoaded = false;
     initialOpenOrdersLoaded = false;
     seenOpenOrderIds = new Set();
+    let hasServerSnapshot = false;
     unsubscribeOpenOrders = onSnapshot(
         query(collection(db, 'orders'), where('status', '==', 'searching'), where('serviceType', 'in', services)),
+        { includeMetadataChanges: true },
         (snapshot) => {
             showOrdersMessage('');
+            const fromServer = snapshot.metadata?.fromCache === false;
             const nextOpenOrders = snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() }));
-            const newlyAddedOrders = initialOpenOrdersLoaded
+            const newlyAddedOrders = initialOpenOrdersLoaded && fromServer
                 ? snapshot.docChanges()
                     .filter((change) => change.type === 'added' && !seenOpenOrderIds.has(change.doc.id))
                     .map((change) => ({ id: change.doc.id, ...change.doc.data() }))
                 : [];
 
             const previousPrices = new Map(openOrders.map(order => [order.id, order.priceAmount]));
-            const raisedOrders = initialOpenOrdersLoaded ? nextOpenOrders.filter(order => previousPrices.has(order.id) && order.priceAmount > previousPrices.get(order.id)) : [];
+            const raisedOrders = initialOpenOrdersLoaded && fromServer ? nextOpenOrders.filter(order => previousPrices.has(order.id) && order.priceAmount > previousPrices.get(order.id)) : [];
             for (const order of nextOpenOrders) seenOpenOrderIds.add(order.id);
             initialOpenOrdersLoaded = true;
             openOrders = nextOpenOrders;
             openOrdersLoaded = true;
+            if (fromServer && !hasServerSnapshot) {
+                const lastSyncAt = readDriverOpenOrdersLastSync('searching');
+                const recovered = findRecoverableOpenOrders(openOrders, lastSyncAt, 'searching');
+                const newIds = new Set(newlyAddedOrders.map(order => order.id));
+                queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
+                saveDriverOpenOrdersLastSync('searching');
+                hasServerSnapshot = true;
+            }
             renderOnlineOrders();
             for (const order of [...newlyAddedOrders, ...raisedOrders]) if (driverCanServeOrder(currentDriver, order)) signalNewOrder(order);
         },
@@ -2241,6 +2317,7 @@ function syncOrderWatches(user, driverId, driver, canTakeOrders) {
     currentDriverId = String(driverId);
     currentDriver = driver;
     currentCanTakeOrders = canTakeOrders;
+    if (currentCanTakeOrders) flushPendingRecoveredOpenOrders();
     setHidden(elements.ordersSection, false);
 
     if (!unsubscribeAssignedOrders) {

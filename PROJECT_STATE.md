@@ -896,3 +896,28 @@
 - После обновления журнала повторно проверить CI на последнем commit, затем объединить PR #128 и проверить автоматическую публикацию GitHub Pages.
 - Firebase Hosting LIVE требует отдельного запуска Firebase CLI из Cloud Shell; доступного Cloud Shell connector в этой сессии нет.
 - Production Functions не развёртывать без отдельного явного согласования: обработчик принимает реальные события создания заказов.
+
+
+## Завершение сессии 2026-12-08 — публикация восстановления push водителя
+
+### Production-публикация
+- PR #128 `Recover driver order alerts after internet reconnect` объединён в `main` (squash merge commit `8e3632f9`; CI и post-merge проверки зафиксированы в истории выше).
+- GitHub Pages успешно опубликован автоматическим workflow: run `48050155546`.
+- Firebase Hosting LIVE успешно развёрнут из `/tmp/taxi-push-hosting.hxPx6a`: 114 файлов, проект `taxiuspeh-76d55`, URL https://taxiuspeh-76d55.web.app/.
+- Production Firebase Function `driver_push:notifyDriversOfNewOnlineOrder` успешно обновлена командой `firebase deploy --only functions:driver_push:notifyDriversOfNewOnlineOrder --project taxiuspeh-76d55`.
+- Firebase CLI подтвердил: `functions[driver_push:notifyDriversOfNewOnlineOrder(us-central1)] Successful update operation` и `Deploy complete!`.
+- Функция: Node.js 22, 2nd Gen, регион `us-central1`; Firestore/Eventarc trigger region warning `eur3` остаётся предупреждением о cross-region размещении.
+- При публикации только целевой функции другие Functions не обновлялись.
+
+### Диагностика публикации
+- Для Cloud Shell project `gen-lang-client-0878881302` пользователь разрешил и успешно включил только `cloudbilling.googleapis.com`; это не подключало платёжный аккаунт и не меняло billing linkage.
+- Активный gcloud/Firebase project оставался `taxiuspeh-76d55`; после включения API deployment прошёл.
+- `npm ci` в каталоге `functions` установил зависимости по lock-файлу. npm сообщил о 13 audit vulnerabilities; `npm audit fix` не запускался, lock-файл и исходники не изменялись этой операцией.
+- Во время deploy Firebase CLI показал предупреждение `GOOGLE_CLOUD_QUOTA_PROJECT is not usable when uploading source for Cloud Functions`, но upload и update функции завершились успешно.
+
+### Границы и оставшаяся проверка
+- Изменения ограничены восстановлением push/recovery водителя; тарифы, UI-разметка, форма заказа, Firestore Rules, индексы и другие функции не изменялись этой публикацией.
+- Успешный deploy подтверждает развёртывание серверного обработчика, но не гарантирует, что FCM уведомление уже показано на конкретном телефоне.
+- Следующий обязательный шаг — контролируемый реальный тест: новый онлайн-заказ, временная потеря сети у водителя, возврат сети/возобновление PWA и проверка уведомления/восстановления заказа. Не создавать тестовые production-заказы без согласования.
+- Ограничение: если ОС полностью завершила браузер/PWA, обнаружение reconnect произойдёт только после возобновления или повторного открытия приложения.
+- Предыдущая запись в этой сессии о том, что production Functions ещё не развёрнуты, superseded настоящей записью: целевая функция теперь успешно опубликована.

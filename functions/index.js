@@ -54,61 +54,19 @@ async function eligibleDriverPushSubscriptions(targetDriverUid = '', order = nul
   });
 }
 
-exports.notifyDriversOfNewOnlineOrder = onDocumentCreated('orders/{orderId}', async event => {
-  const order = event.data?.data();
-  if (!order || (order.serviceType === 'soberDriver' && order.soberFare && !soberExpensesReady(order))) return;
-
-  const sendToAllDrivers = order.status === 'searching'
-    && ['online', 'dispatcher'].includes(order.source);
-  const assignedDriverUid = String(order.assignedDriverUid || '');
-  const sendToAssignedDriver = order.source === 'dispatcher'
-    && order.status === 'accepted'
-    && order.assignmentSource === 'dispatcher'
-    && assignedDriverUid;
-  if (!sendToAllDrivers && !sendToAssignedDriver) return;
-
-  const subscriptions = await eligibleDriverPushSubscriptions(sendToAssignedDriver ? assignedDriverUid : '', order);
-  if (!subscriptions.length) {
-    logger.info('Нет активных устройств для пуша заказа.', { orderId: event.params.orderId });
-    return;
-  }
-
-  const orderId = String(event.params.orderId);
-  const url = `${DRIVER_PORTAL_URL}?order=${encodeURIComponent(orderId)}#driver-online-orders`;
-  const message = {
-    data: {
-      type: 'new_order',
-      orderId,
-      title: sendToAssignedDriver
-        ? 'Диспетчер назначил заказ'
-        : order.source === 'dispatcher' ? 'Новый заказ от диспетчера' : 'Новый онлайн-заказ',
-      body: order.serviceType === 'cargo' ? 'Грузоперевозка: откройте кабинет, чтобы посмотреть маршрут и цену.' : 'Откройте кабинет, чтобы посмотреть маршрут и цену.',
-      url
-    },
-    webpush: {
-      headers: { TTL: '300', Urgency: 'high' },
-      fcmOptions: { link: url }
-    }
-  };
-
-  const invalidSubscriptions = [];
-  for (const group of chunks(subscriptions, 500)) {
-    const response = await getMessaging().sendEachForMulticast({
-      ...message,
-      tokens: group.map(snapshot => snapshot.data().token)
-    });
-    response.responses.forEach((result, index) => {
-      if (!result.success && INVALID_TOKEN_CODES.has(result.error?.code)) invalidSubscriptions.push(group[index].ref);
-    });
-    logger.info('Пуш заказа обработан.', {
-      orderId,
-      delivery: sendToAssignedDriver ? 'assigned_driver' : 'all_drivers',
-      sent: response.successCount,
-      failed: response.failureCount
-    });
-  }
-  if (invalidSubscriptions.length) await Promise.all(invalidSubscriptions.map(ref => ref.delete()));
-});
+const { createNewOrderPushHandler } = require('./new-order-push');
+exports.notifyDriversOfNewOnlineOrder = onDocumentCreated(
+  { document: 'orders/{orderId}', retry: true, timeoutSeconds: 60 },
+  createNewOrderPushHandler({
+    db,
+    messaging: getMessaging(),
+    Timestamp,
+    logger,
+    eligibleSubscriptions: eligibleDriverPushSubscriptions,
+    soberExpensesReady,
+    portalUrl: DRIVER_PORTAL_URL
+  })
+);
 
 const pushActions = createPushActions({ db, messaging: getMessaging(), Timestamp, HttpsError, logger,
   eligibleSubscriptions: eligibleDriverPushSubscriptions });

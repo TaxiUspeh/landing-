@@ -794,7 +794,8 @@ async function showSystemNotification({ title, body, tag, url, silent = false })
             const registration = await navigator.serviceWorker.getRegistration()
                 || await navigator.serviceWorker.ready;
             if (registration) {
-                if ((await registration.getNotifications({ tag })).length) return true;
+                try { if ((await registration.getNotifications({ tag })).length) return true; }
+                catch { /* Notification lookup is optional; still attempt delivery. */ }
                 await registration.showNotification(title, options);
                 return true;
             }

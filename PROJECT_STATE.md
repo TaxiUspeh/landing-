@@ -1006,3 +1006,14 @@
 
 - CI run `48034742773` на промежуточном коммите выявил только устаревшие статические assertions в `scripts/check-site.mjs` (проверяли старую inline-реализацию обработчика). Assertions обновлены под новый helper.
 - На актуальном коммите `aea47626` в CI run `48034915771`: `scripts/check-site.mjs` прошёл; полный Node test command, включая `functions/new-order-push.test.cjs`, прошёл; DOM/navigation и Firestore Rules jobs ещё выполняются на момент записи.
+
+### 2026-12-08 — серверное восстановление push объединено в Preview
+- PR #125 (`preview/driver-push-recovery` → `preview/mobile-ui`) объединён успешно merge commit `52a47a5841e4d038de09c80f24e322297fc2c075`.
+- До объединения оба CI workflow для head `7cfe0e83` завершились SUCCESS: статическая проверка, все Node tests (включая retry-safe push tests), DOM/navigation, Firestore Rules regression.
+- Ветка `preview/mobile-ui` теперь содержит клиентское восстановление пропущенных заказов и серверный retry-safe обработчик новых push.
+- На merge commit `52a47a58` запущен новый push CI workflow `48035511606`; статус на момент записи — queued. Следует дождаться финального результата.
+- В репозитории сейчас есть только workflow проверки `.github/workflows/check-site.yml`; автоматического Firebase Preview deploy workflow нет.
+- Preview Hosting channel от PR #124 ранее опубликован по адресу `https://taxiuspeh-76d55--mobile-ui-preview-zt8pgwz8.web.app`, но этот канал ещё не обновлён содержимым merge commit #125.
+- Для обновления Preview channel требуется Firebase CLI из Cloud Shell; доступного в этой сессии Cloud Shell/Firebase deploy connector нет. Не заявлять, что Preview обновлён, пока пользователь/подключённый терминал не выполнит deploy.
+- LIVE/main/GitHub Pages/Firestore Rules/production Functions не изменялись. PR #125 merge target был только `preview/mobile-ui`.
+- Следующий шаг: дождаться CI на merge commit; затем выполнить `firebase hosting:channel:deploy mobile-ui-preview --project taxiuspeh-76d55` из чистой рабочей копии ветки `preview/mobile-ui`. После публикации проверить Preview на Android; отдельно согласовать deploy Functions, если тесты Preview подтвердят корректность.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findRecoverableOpenOrders } from '../driver-order-recovery.js';
+import { findRecoverableOpenOrders, latestOrderChangeMillis } from '../driver-order-recovery.js';
 
 const stamp = value => ({ toMillis: () => value });
 
@@ -41,4 +41,27 @@ test('supports numeric timestamps and strict boundary comparison', () => {
     { id: 'later', status: 'searching', updatedAt: 1001 }
   ];
   assert.deepEqual(findRecoverableOpenOrders(orders, 1000).map(order => order.id), ['later']);
+});
+
+
+test('uses precise Firestore seconds and nanoseconds when tracking order changes', () => {
+  const orders = [
+    { createdAt: { seconds: 10, nanoseconds: 100000000 } },
+    { createdAt: { seconds: 10, nanoseconds: 900000000 } }
+  ];
+  assert.equal(latestOrderChangeMillis(orders), 10900);
+  assert.deepEqual(
+    findRecoverableOpenOrders(orders, 10100).length,
+    1
+  );
+});
+
+test('latest order change marker is independent of the device clock', () => {
+  const orders = [
+    { createdAt: stamp(1200), updatedAt: stamp(1200) },
+    { createdAt: stamp(900), updatedAt: stamp(1400) }
+  ];
+  assert.equal(latestOrderChangeMillis(orders), 1400);
+  assert.equal(latestOrderChangeMillis([]), 0);
+  assert.equal(latestOrderChangeMillis(null), 0);
 });

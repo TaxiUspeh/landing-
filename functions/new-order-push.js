@@ -107,9 +107,15 @@ function createNewOrderPushHandler({ db, messaging, Timestamp, logger, eligibleS
           ...message,
           tokens: group.map(snapshot => snapshot.data().token)
         });
-        let hasRetryableFailure = false;
+        let hasRetryableFailure = !Array.isArray(response?.responses)
+          || response.responses.length !== group.length;
         const invalid = [];
-        response.responses.forEach((result, index) => {
+        for (let index = 0; index < group.length; index += 1) {
+          const result = response?.responses?.[index];
+          if (!result) {
+            hasRetryableFailure = true;
+            continue;
+          }
           const subscription = group[index];
           const token = subscription.data().token;
           if (result.success || INVALID_TOKEN_CODES.has(result.error?.code)) {
@@ -118,7 +124,7 @@ function createNewOrderPushHandler({ db, messaging, Timestamp, logger, eligibleS
           } else {
             hasRetryableFailure = true;
           }
-        });
+        }
         await eventRef.set({ delivered: [...done] }, { merge: true });
         await Promise.all(invalid.map(item => removeInvalidSubscription(item.ref, item.token)));
         logger.info('Пуш заказа обработан.', {

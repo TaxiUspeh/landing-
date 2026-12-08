@@ -1,3 +1,4 @@
+import { taxiReverseGeocode } from './taxi-api.js?v=2';
 import { STREET_ALIASES_KZ } from './data/street-aliases-kz.js';
 
 export const BOOKING_SERVICES = [
@@ -191,7 +192,7 @@ function resolveStreetAlias(query, selectedCity) {
   return null;
 }
 
-export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://photon.komoot.io', interval = 1100, timeout = 8000 } = {}) {
+export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://photon.komoot.io', interval = 1100, timeout = 8000, reverseFallback = taxiReverseGeocode } = {}) {
   const cache = new Map();
   let tail = Promise.resolve();
   let lastRequest = 0;
@@ -305,17 +306,27 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         limit: '5',
         lang: 'ru'
       };
-      const points = await request('/reverse', params);
-      const hasStreet = points.some(point => point.street);
+      let points = [];
+      try {
+        points = await request('/reverse', params);
+        const hasStreet = points.some(point => point.street);
 
-      // A general reverse result can contain only a settlement or POI.
-      // Ask Photon specifically for the nearest mapped street before falling back.
-      const streetPoints = hasStreet ? [] : await request('/reverse', {
-        ...params,
-        layer: 'street'
-      });
+        // A general reverse result can contain only a settlement or POI.
+        // Ask Photon specifically for the nearest mapped street before server fallback.
+        if (!hasStreet) {
+          try {
+            const streetPoints = await request('/reverse', { ...params, layer: 'street' });
+            points = [...points, ...streetPoints];
+          } catch {
+            // Continue to the shared server-side fallback.
+          }
+        }
+      } catch {
+        // Public Photon can time out with an empty response. Continue to Preview API.
+      }
+
       const unique = new Map();
-      for (const point of [...points, ...streetPoints]) {
+      for (const point of points) {
         const key = `${point.street || point.address}| ${point.house}| ${point.city}`;
         if (!unique.has(key)) unique.set(key, point);
       }
@@ -323,7 +334,19 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         + (point.house ? 20 : 0)
         + (point.city ? 10 : 0)
         - (point.isSettlement ? 30 : 0);
-      return [...unique.values()].sort((a, b) => score(b) - score(a));
+      const ranked = [...unique.values()].sort((a, b) => score(b) - score(a));
+
+      // The server fallback is available only on Preview until production API is upgraded.
+      if (!ranked.some(point => point.street) && typeof reverseFallback === 'function') {
+        try {
+          const serverPoint = await reverseFallback(lat, lon);
+          if (serverPoint?.address) return [serverPoint, ...ranked];
+        } catch {
+          // Keep Photon results (or coordinate-only fallback in the booking UI).
+        }
+      }
+
+      return ranked;
     }
   };
 }

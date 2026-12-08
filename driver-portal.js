@@ -2241,9 +2241,9 @@ function startAuctionOrdersWatch() {
                 const recovered = findRecoverableOpenOrders(auctionOrders, lastSyncAt, 'bidding');
                 const newIds = new Set(newlyAdded.map(order => order.id));
                 queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
-                saveDriverOpenOrdersLastSync('bidding', auctionOrders);
                 hasServerSnapshot = true;
             }
+            if (fromServer) saveDriverOpenOrdersLastSync('bidding', auctionOrders);
             renderOnlineOrders();
             for (const order of newlyAdded) if (driverCanServeOrder(currentDriver, order)) signalNewOrder(order);
             loaded = true;
@@ -2289,9 +2289,9 @@ function startOpenOrdersWatch() {
                 const recovered = findRecoverableOpenOrders(openOrders, lastSyncAt, 'searching');
                 const newIds = new Set(newlyAddedOrders.map(order => order.id));
                 queueRecoveredOpenOrders(recovered.filter(order => !newIds.has(order.id)));
-                saveDriverOpenOrdersLastSync('searching', openOrders);
                 hasServerSnapshot = true;
             }
+            if (fromServer) saveDriverOpenOrdersLastSync('searching', openOrders);
             renderOnlineOrders();
             for (const order of [...newlyAddedOrders, ...raisedOrders]) if (driverCanServeOrder(currentDriver, order)) signalNewOrder(order);
         },

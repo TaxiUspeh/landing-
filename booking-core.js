@@ -298,19 +298,32 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     },
 
     reverse: async (lat, lon) => {
-      const points = await request('/reverse', {
+      const params = {
         lat: String(lat),
         lon: String(lon),
-        // Photon may rank a nearby POI or settlement before the road.
-        // Request several candidates so a usable street result is not lost.
+        // Keep several candidates: the closest object may be a POI or settlement.
         limit: '5',
         lang: 'ru'
+      };
+      const points = await request('/reverse', params);
+      const hasStreet = points.some(point => point.street);
+
+      // A general reverse result can contain only a settlement or POI.
+      // Ask Photon specifically for the nearest mapped street before falling back.
+      const streetPoints = hasStreet ? [] : await request('/reverse', {
+        ...params,
+        layer: 'street'
       });
+      const unique = new Map();
+      for (const point of [...points, ...streetPoints]) {
+        const key = `${point.street || point.address}| ${point.house}| ${point.city}`;
+        if (!unique.has(key)) unique.set(key, point);
+      }
       const score = point => (point.street ? 100 : 0)
         + (point.house ? 20 : 0)
         + (point.city ? 10 : 0)
         - (point.isSettlement ? 30 : 0);
-      return [...points].sort((a, b) => score(b) - score(a));
+      return [...unique.values()].sort((a, b) => score(b) - score(a));
     }
   };
 }

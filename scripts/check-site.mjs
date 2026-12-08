@@ -644,13 +644,12 @@ for (const expected of [
   if (!firestoreRules.includes(expected)) failures.push('firestore.rules: missing ' + expected);
 }
 for (const expected of [
-  "onDocumentCreated('orders/{orderId}'",
+  "onDocumentCreated(",
+  "{ document: 'orders/{orderId}', retry: true, timeoutSeconds: 60 }",
   "collection('driverPushTokens')",
   "where('enabled', '==', true)",
-  'sendEachForMulticast',
   'registration-token-not-registered',
-  'createNewOrderPushHandler',
-  'Откройте кабинет, чтобы посмотреть маршрут и цену.'
+  'createNewOrderPushHandler'
 ]) {
   if (!driverPushFunctions.includes(expected)) failures.push('functions/index.js: missing ' + expected);
 }

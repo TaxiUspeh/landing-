@@ -969,3 +969,8 @@
 - Предыдущий Preview канал reverse-geocode-preview содержит предыдущую реализацию v=88. Для проверки нового fallback потребуется повторная публикация ветки после успешного CI.
 - PR #129 остаётся открытым и не объединённым. LIVE Hosting, GitHub Pages, Cloud Run, Firestore и тарифы не изменялись.
 - Следующий шаг: дождаться CI run 48071579081, проверить результаты и diff, затем обновить тестовый Preview. После проверки GPS и ручной точки отдельно решить вопрос о merge/deploy LIVE; без отдельного согласия не выполнять.
+
+- Обновлённый CI run `48071579081` завершился полностью успешно: jobs `check` и `customer-price-rules` оба SUCCESS. В `check` прошли `scripts/check-site.mjs`, полный Node.js набор и booking/client navigation DOM tests; Firestore security regression suite также SUCCESS. Head ветки после обновления журнала: `fa1a161ba8970375f1a794f6505b9513e32de292`.
+- Документация Photon подтверждает, что `layer=street` — допустимый фильтр для reverse/common parameters; parser `photonPoint` уже трактует `name` как улицу при `osm_key=highway`. Источники: официальная документация Photon API https://github.com/komoot/photon/blob/master/docs/api-v1.md и справка по reverse/layer.
+- Прямой запрос к публичному Photon API из доступного web runtime не открылся; фактический JSON-ответ для координаты 50.13558, 82.53429 пока не получен. Нельзя утверждать, что улица там точно присутствует или отсутствует.
+- В репозитории не обнаружен GitHub Actions workflow для Firebase Hosting Preview / workflow_dispatch. Firebase Preview можно обновить через Cloud Shell командой; доступ к пользовательскому Cloud Shell в этом сеансе отсутствует. Live deployment не выполнялся.

@@ -14,18 +14,21 @@ const source = slice('        const CONFIG =', '        window.initLuckyMode')
 const routeTypeSource = slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
 const pricingSource = slice('        let taxiFareSnapshot = null;', '        const debouncedOSRM = debounce(')
   + slice('        window.updateTaxiPrice = function()', '        const deliveryPricing = createDeliveryPricing(');
+const statusSource = slice('        const SIM_KEY =', '        function debounce(func, timeout = 1000)');
+const timeoutSource = slice('        async function fetchWithTimeout(', '        async function getCoordinates(');
+const weatherSource = slice('        let currentWeather = null;', '        function updateWeatherWidgetUI(');
 const clientSource = await readFile(new URL('../client-orders.js', import.meta.url), 'utf8');
 const submitSource = clientSource.slice(clientSource.indexOf('async function createOnlineOrder()'), clientSource.indexOf('function customerOrderPricing'));
 
 function harness(from = 'Белоусовка', to = 'Белоусовка') {
-  const state = { points: [{address:'Кутузова',city:from},{address:'Панфилова, 8',city:to}], distance:1000, category:'sedan', textContent:'', writes:[], messages:[], routes:0 };
+  const state = { points: [{address:'Кутузова',city:from},{address:'Панфилова, 8',city:to}], distance:1000, category:'sedan', textContent:'', writes:[], messages:[], routes:0, geocodes:0 };
   const nodes = { taxiPriceEstimate:state, taxiHouse:{value:'12'}, taxiTo:{value:'Панфилова, 8'}, taxiFromCitySelect:{value:normalizeCity(from)}, taxiCitySelect:{value:normalizeCity(to)}, taxiDateTime:{value:''}, taxiWishes:{value:''} };
   const window = { bookingScreen:{vehicleRequest:()=>({vehicleCategory:state.category,passengerCount:1}),isPreview:()=>false} };
   const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,calculateCategoryFare,
     document:{getElementById:id=>nodes[id]}, getTaxiRatePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     getTaxiRoutePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     setTaxiRouteHint:()=>{},debouncedOSRM:()=>{},countFilledAddresses:()=>state.points.length,
-    getCoordinates:async()=>({lat:50,lon:82}),getRouteDistance:async()=>{state.routes++;return state.distance;},
+    getCoordinates:async()=>{state.geocodes++;return {lat:50,lon:82};},getRouteDistance:async()=>{state.routes++;return state.distance;},
     ONLINE_ORDERS_ENABLED:true,actionInProgress:false,activeOrderView:'',resumeExistingOrder:()=>false,
     setStatus:message=>state.messages.push(message),combineAddress:()=>state.points[0].address,
     elements:{customerName:{value:''},customerPhone:{value:'+77000000000'}}, normalizePhone:x=>x||'',validPhone:()=>true,
@@ -41,6 +44,59 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   return {state,nodes,update:()=>window.updateTaxiPrice(),route:()=>vm.runInContext('calculateTaxiPriceOSRM()',ctx),
     quote:()=>window.getTaxiFareForOrder(),status:()=>window.getTaxiPriceState(),submit:()=>vm.runInContext('createOnlineOrder()',ctx)};
 }
+
+test('map-selected taxi points use their stored coordinates without calling the address geocoder', async()=> {
+  const h=harness();
+  h.state.points=[
+    {address:'Точка на карте: 50.13558, 82.53429',city:'',lat:50.13558,lon:82.53429},
+    {address:'Точка на карте: 50.14000, 82.54000',city:'',lat:50.14,lon:82.54}
+  ];
+  h.update(); await h.route();
+  assert.equal(h.state.geocodes,0);
+  assert.equal(h.state.routes,1);
+  assert.ok(h.quote()?.priceMax>0);
+});
+
+test('base taxi and delivery pricing start before the optional weather request resolves', async()=> {
+  const state={taxi:0,delivery:0,weatherStarted:false};
+  const ctx=vm.createContext({
+    window:{
+      fetchRealWeather:()=>{state.weatherStarted=true;return new Promise(()=>{});},
+      updateTaxiPrice:()=>{state.taxi++;},
+      updateDeliveryPrice:()=>{state.delivery++;},
+      updateSoberPrice:()=>{}
+    },
+    console, document:{getElementById:()=>null},
+    localStorage:{getItem:()=>null,setItem:()=>{}},
+    updateHolidayBanner:()=>null, checkShopStatus:()=>{},
+    selectPriceAdjustment:()=>({code:'standard',label:'Без надбавки',multiplier:1}),
+    adjustmentText:()=> 'Без надбавки',
+    CONFIG:{TAXI:{MULTIPLIERS:{}}},
+    pricingAdjustment:null,priceMultiplier:1,pricingCheckRevision:0
+  });
+  vm.runInContext(statusSource,ctx);
+  void ctx.window.checkLineStatus();
+  assert.equal(state.taxi,1);
+  assert.equal(state.delivery,1);
+  assert.equal(state.weatherStarted,true);
+});
+
+test('weather lookup has a five-second abort deadline and degrades to no weather factor', async()=> {
+  let timeoutMs=null;
+  const ctx=vm.createContext({
+    window,console,AbortController,
+    setTimeout:(callback,ms)=>{timeoutMs=ms;callback();return 1;},
+    clearTimeout:()=>{},
+    fetch:async(_url,{signal})=>{
+      if(signal.aborted) throw new Error('aborted');
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted'))));
+    }
+  });
+  vm.runInContext(timeoutSource,ctx);
+  vm.runInContext(weatherSource,ctx);
+  assert.equal(await ctx.window.fetchRealWeather(),null);
+  assert.equal(timeoutMs,5000);
+});
 
 test('1040 route quote survives submit sync and is saved verbatim, never as 1040–1300', async()=>{
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.route();

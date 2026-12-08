@@ -47,6 +47,28 @@ test('concurrent identical lookups are deduplicated and cities are included in c
   assert.equal(new URL(urls[3]).searchParams.get('lat'), '50.132');
 });
 
+test('queued geocoder requests do not spend their network timeout while rate-limited', async () => {
+  const urls = [];
+  const geocoder = createGeocoder({
+    interval: 35,
+    timeout: 20,
+    fetcher: async url => {
+      urls.push(new URL(url));
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  const [search, reverse] = await Promise.all([
+    geocoder.search('Гоголя', undefined, 'Белоусовка'),
+    geocoder.reverse(50.132, 82.533)
+  ]);
+
+  assert.equal(search.length, 1);
+  assert.equal(reverse.length, 1);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1].pathname, '/reverse');
+});
+
 test('reverse geocoding prefers a street candidate over a nearer settlement result', async () => {
   let requested;
   const geocoder = createGeocoder({

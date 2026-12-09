@@ -160,3 +160,57 @@ test('house details do not carry over to another street', () => {
   assert.equal(mergeHouseDetails('8, подъезд 2', '', false), '');
   assert.equal(mergeHouseDetails('8, подъезд 2', '10', false), '10');
 });
+
+test('Photon reverse fixtures for the two reported Belousovka points preserve street names from POI/building features', async () => {
+  const fixtures = [
+    {
+      lat: 50.13558,
+      lon: 82.53429,
+      feature: {
+        type: 'Feature',
+        properties: {
+          osm_key: 'shop', osm_value: 'convenience', type: 'house',
+          name: 'Луч', street: 'Пролетарская көшесі', city: 'Belousovka',
+          country: 'Kazakhstan', countrycode: 'KZ'
+        },
+        geometry: { type: 'Point', coordinates: [82.5347364, 50.1356742] }
+      },
+      expectedStreet: 'Пролетарская көшесі'
+    },
+    {
+      lat: 50.13473,
+      lon: 82.53966,
+      feature: {
+        type: 'Feature',
+        properties: {
+          osm_key: 'building', osm_value: 'school', type: 'house',
+          housenumber: '20', name: 'Школа ГРП', street: 'Горький көшесі',
+          city: 'Belousovka', country: 'Kazakhstan', countrycode: 'KZ'
+        },
+        geometry: { type: 'Point', coordinates: [82.5395875, 50.134926] }
+      },
+      expectedStreet: 'Горький көшесі'
+    }
+  ];
+
+  for (const fixture of fixtures) {
+    let requestedUrl;
+    const geocoder = createGeocoder({
+      interval: 0,
+      fetcher: async url => {
+        requestedUrl = new URL(url);
+        return { ok: true, json: async () => ({ features: [fixture.feature] }) };
+      }
+    });
+
+    const [point] = await geocoder.reverse(fixture.lat, fixture.lon);
+    assert.equal(requestedUrl.pathname, '/reverse');
+    assert.equal(requestedUrl.searchParams.get('lat'), String(fixture.lat));
+    assert.equal(requestedUrl.searchParams.get('lon'), String(fixture.lon));
+    assert.equal(requestedUrl.searchParams.get('limit'), '1');
+    assert.equal(point.street, fixture.expectedStreet);
+    assert.equal(point.address, fixture.expectedStreet + (fixture.feature.properties.housenumber ? ', 20' : ''));
+    assert.equal(point.city, 'Белоусовка');
+  }
+});
+

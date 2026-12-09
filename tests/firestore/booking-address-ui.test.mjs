@@ -19,8 +19,8 @@ const calls=[];
 initBookingScreen({geocoder:{reverse:(...args)=>reverse(...args),search:(...args)=>{calls.push(args[0]);return search(...args);}}});
 window.openModal('taxiModal');
 try {
- // A useful response arriving after the former 2.5 second cutoff is still displayed.
- reverse=()=>new Promise(resolve=>setTimeout(()=>resolve([street]),2700));
+ // A queued reverse lookup can finish after the old 8.5 second UI deadline.
+ reverse=()=>new Promise(resolve=>setTimeout(()=>resolve([street]),8600));
  get('bookingLocate').click();
  await window.bookingScreen.onLocation({coords:{latitude:50.1301,longitude:82.5301,accuracy:20}});
  assert.equal(get('bookingFromValue').textContent,'Жукова');

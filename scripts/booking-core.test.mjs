@@ -108,16 +108,45 @@ test('settlement and city-only results retain a readable address without duplica
   assert.equal(addressWithCity({address:'Жукова',city:'Белоусовка'}),'Жукова, Белоусовка');
 });
 
-test('stalled and queued requests have a total deadline, are evicted and can be retried', async () => {
-  let fail=true, calls=0;
-  const geocoder=createGeocoder({interval:0,timeout:30,fetcher:async()=>{
-    calls++;if(fail)return new Promise(()=>{});return {ok:true,json:async()=>({features:[feature()]})};
-  }});
-  const results=await Promise.allSettled([geocoder.search('first'),geocoder.search('second')]);
-  assert.ok(results.every(result=>result.status==='rejected'));
-  fail=false;
-  assert.equal((await geocoder.search('first')).length,1,'expired cached promise is replaced');
-  assert.ok(calls<=3);
+test('queued requests do not consume their network timeout before they start', async () => {
+  const started = [];
+  const geocoder = createGeocoder({
+    interval: 45,
+    timeout: 30,
+    fetcher: async () => {
+      started.push(Date.now());
+      if (started.length === 1) await new Promise(resolve => setTimeout(resolve, 10));
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  const [first, second] = await Promise.all([
+    geocoder.search('first'),
+    geocoder.search('second')
+  ]);
+
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1, 'second request gets its full network timeout after queue wait');
+  assert.equal(started.length, 2);
+  assert.ok(started[1] - started[0] >= 40, 'second request waited for the shared rate-limit interval');
+});
+
+test('a stalled active request times out, is evicted and can be retried', async () => {
+  let fail = true, calls = 0;
+  const geocoder = createGeocoder({
+    interval: 0,
+    timeout: 30,
+    fetcher: async () => {
+      calls++;
+      if (fail) return new Promise(() => {});
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  await assert.rejects(geocoder.search('retry-me'), /timed out/);
+  fail = false;
+  assert.equal((await geocoder.search('retry-me')).length, 1, 'expired cached promise is replaced');
+  assert.equal(calls, 2);
 });
 
 

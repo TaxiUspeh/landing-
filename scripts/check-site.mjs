@@ -36,10 +36,17 @@ for (const file of htmlFiles) {
   }
 }
 const index = htmlByFile.get('index.html');
+const bookingScreen = await readFile('booking-screen.js', 'utf8');
 const drivers = htmlByFile.get('drivers.html');
 const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
+for (const expected of [
+  'Не удалось определить координаты одной из точек',
+  'Не удалось построить автомобильный маршрут.'
+]) {
+  if (!bookingScreen.includes(expected)) failures.push('booking-screen.js: missing route failure guidance ' + expected);
+}
 for (const expected of ['BASE_PRICE: 800', 'от <strong>800 тенге</strong>', "register('./service-worker.js', { updateViaCache: 'none' })", 'нажмите «Отправить»']) {
   if (!index.includes(expected)) failures.push('index.html: missing ' + expected);
 }

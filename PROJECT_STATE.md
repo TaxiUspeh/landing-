@@ -1066,3 +1066,12 @@
 2. Пользователю открыть GitHub Landing с жёстким обновлением страницы (Ctrl+Shift+R) и проверить выбор двух точек на карте.
 3. Если улицы снова заменяются координатами, снять фактический \`/reverse\` request status, duration и response из DevTools Network; теперь в приложении есть одна bounded retry попытка.
 4. Firebase LIVE не обновлять без отдельного разрешения.
+
+
+### Итоговая post-merge проверка 2026-12-09
+- Post-merge GitHub Actions run \`48349412984\`: оба job завершились SUCCESS:
+  - \`check\` — SUCCESS.
+  - \`customer-price-rules\` — SUCCESS.
+- GitHub Pages главная страница доступна по адресу \`https://taxiuspeh.github.io/landing-/\` после merge.
+- Исходники \`main\` подтверждают новые версии \`booking-screen.js?v=95\` и Service Worker \`taxi-uspeh-v111-photon-retry\`.
+- Commit-specific Actions API показал post-merge workflow \`Check site\`; отдельный Pages deployment run для merge commit этим способом не был получен. Пользовательская проверка после жёсткого обновления браузера остаётся финальным подтверждением загрузки новых клиентских скриптов.

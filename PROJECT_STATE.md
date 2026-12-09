@@ -1101,3 +1101,11 @@
 - Изменены только тест и журнал состояния в ветке `fix/reverse-geocode-street-recovery`. PR #129 остаётся OPEN/UNMERGED. Это подготовка к Preview-проверке, а не доказательство фактического браузерного поведения.
 - Firebase Preview, GitHub Pages и Firebase Hosting LIVE не публиковались; Cloud Run, Firestore, тарифные настройки и рабочие сайты не изменялись.
 - Следующий шаг: дождаться CI на новом commit; затем отдельно проверить тот же маршрут в Firebase Preview. После подтверждения можно согласовать синхронное обновление двух сайтов.
+
+
+## 2026-12-09 — финальная очистка клиента Taxi API
+
+- После удаления неразвёрнутого Preview endpoint `/api/taxi/reverse` из frontend flow повторно проверены вызовы: в `index.html` и тестах нет потребителей `taxiReverseGeocode`.
+- Удалён оставшийся неиспользуемый экспорт `taxiReverseGeocode()` из `taxi-api.js`, чтобы код не рекламировал и не вызывал отсутствующий endpoint. Действующие `/api/taxi/route` и `/api/taxi/table`, выбор production/predeploy API и существующие параметры запросов сохранены.
+- Commit: `ef7af269d7c1c4cad9fd1884580a161cbc7187ec`. Ожидается новый CI на этом HEAD.
+- Никакие сайты не публиковались; PR #129 не объединён; Cloud Run, Firestore, IAM, тарифы и LIVE не менялись.

@@ -13,6 +13,32 @@ test('origin keeps the settlement, street and house separate; settlements cannot
   assert.equal(photonPoint({ geometry: { coordinates: [82, 190] } }), null);
 });
 
+test('Photon limit=1 shop and building features retain street and house details', () => {
+  const shop = photonPoint({
+    geometry: { type: 'Point', coordinates: [82.5347364, 50.1356742] },
+    properties: {
+      osm_key: 'shop', osm_value: 'convenience', type: 'house',
+      name: 'Луч', street: 'Пролетарская көшесі', city: 'Belousovka',
+      countrycode: 'KZ'
+    }
+  });
+  const school = photonPoint({
+    geometry: { type: 'Point', coordinates: [82.5395875, 50.134926] },
+    properties: {
+      osm_key: 'building', osm_value: 'school', type: 'house',
+      housenumber: '20', name: 'Школа ГРП',
+      street: 'Горький көшесі', city: 'Belousovka',
+      countrycode: 'KZ'
+    }
+  });
+
+  assert.equal(shop.address, 'Пролетарская көшесі');
+  assert.equal(shop.city, 'Белоусовка');
+  assert.equal(school.address, 'Горький көшесі, 20');
+  assert.equal(school.house, '20');
+  assert.equal(school.city, 'Белоусовка');
+});
+
 test('same street in different cities remains distinguishable', () => {
   const first = photonPoint(feature('Белоусовка', 'Гоголя'));
   const second = photonPoint(feature('Усть-Каменогорск', 'Гоголя'));
@@ -92,11 +118,20 @@ test('Russian and Kazakh street aliases resolve to canonical Photon street names
   assert.equal(oskemen[0].street, 'Гоголь көшесі');
 });
 
-test('temporary geocoder failures can be retried and do not poison the request queue', async () => {
+test('transient Photon 502 is retried once and returns the address', async () => {
   let attempts = 0;
-  const geocoder = createGeocoder({ interval: 0, fetcher: async () => ({ ok: ++attempts > 1, json: async () => ({ features: [feature()] }) }) });
-  await assert.rejects(geocoder.search('Юбилейная, Белоусовка'));
-  assert.equal((await geocoder.search('Юбилейная, Белоусовка')).length, 1);
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async () => {
+      attempts++;
+      if (attempts === 1) return { ok: false, status: 502 };
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  const results = await geocoder.search('Юбилейная, Белоусовка');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].address, 'Юбилейная улица, 8');
   assert.equal(attempts, 2);
 });
 
@@ -146,7 +181,7 @@ test('a stalled active request times out, is evicted and can be retried', async 
   await assert.rejects(geocoder.search('retry-me'), /timed out/);
   fail = false;
   assert.equal((await geocoder.search('retry-me')).length, 1, 'expired cached promise is replaced');
-  assert.equal(calls, 2);
+  assert.equal(calls, 3, 'the first call makes one bounded retry before the next call succeeds');
 });
 
 
@@ -160,3 +195,57 @@ test('house details do not carry over to another street', () => {
   assert.equal(mergeHouseDetails('8, подъезд 2', '', false), '');
   assert.equal(mergeHouseDetails('8, подъезд 2', '10', false), '10');
 });
+
+test('Photon reverse fixtures for the two reported Belousovka points preserve street names from POI/building features', async () => {
+  const fixtures = [
+    {
+      lat: 50.13558,
+      lon: 82.53429,
+      feature: {
+        type: 'Feature',
+        properties: {
+          osm_key: 'shop', osm_value: 'convenience', type: 'house',
+          name: 'Луч', street: 'Пролетарская көшесі', city: 'Belousovka',
+          country: 'Kazakhstan', countrycode: 'KZ'
+        },
+        geometry: { type: 'Point', coordinates: [82.5347364, 50.1356742] }
+      },
+      expectedStreet: 'Пролетарская көшесі'
+    },
+    {
+      lat: 50.13473,
+      lon: 82.53966,
+      feature: {
+        type: 'Feature',
+        properties: {
+          osm_key: 'building', osm_value: 'school', type: 'house',
+          housenumber: '20', name: 'Школа ГРП', street: 'Горький көшесі',
+          city: 'Belousovka', country: 'Kazakhstan', countrycode: 'KZ'
+        },
+        geometry: { type: 'Point', coordinates: [82.5395875, 50.134926] }
+      },
+      expectedStreet: 'Горький көшесі'
+    }
+  ];
+
+  for (const fixture of fixtures) {
+    let requestedUrl;
+    const geocoder = createGeocoder({
+      interval: 0,
+      fetcher: async url => {
+        requestedUrl = new URL(url);
+        return { ok: true, json: async () => ({ features: [fixture.feature] }) };
+      }
+    });
+
+    const [point] = await geocoder.reverse(fixture.lat, fixture.lon);
+    assert.equal(requestedUrl.pathname, '/reverse');
+    assert.equal(requestedUrl.searchParams.get('lat'), String(fixture.lat));
+    assert.equal(requestedUrl.searchParams.get('lon'), String(fixture.lon));
+    assert.equal(requestedUrl.searchParams.get('limit'), '1');
+    assert.equal(point.street, fixture.expectedStreet);
+    assert.equal(point.address, fixture.expectedStreet + (fixture.feature.properties.housenumber ? ', 20' : ''));
+    assert.equal(point.city, 'Белоусовка');
+  }
+});
+

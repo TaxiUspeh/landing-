@@ -181,7 +181,7 @@ test('a stalled active request times out, is evicted and can be retried', async 
   await assert.rejects(geocoder.search('retry-me'), /timed out/);
   fail = false;
   assert.equal((await geocoder.search('retry-me')).length, 1, 'expired cached promise is replaced');
-  assert.equal(calls, 2);
+  assert.equal(calls, 3, 'the first call makes one bounded retry before the next call succeeds');
 });
 
 

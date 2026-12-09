@@ -1077,3 +1077,13 @@
 
 - Follow-up result: GitHub Actions run 48127648470 completed SUCCESS after the frontend fallback changes. The check job executed the updated booking-core suite: 153 passed / 0 failed, including both new server-fallback tests; booking/client navigation DOM checks passed. The Firestore customer-price-rules job also passed. This is automated CI only; Preview backend endpoint is not yet deployed or runtime-tested.
 - Transfer package created in the working session: `taxi-api-preview-reverse-geocoding.tgz` (25,082 bytes). It contains the current Cloud Run source snapshot plus the new geocoder module, endpoint wiring, tests and Preview-only deployment notes. The archive has not been uploaded to Cloud Shell or deployed.
+
+
+## 2026-12-09 — уточнение PR #129: убрать неподключённый Preview reverse endpoint
+
+- Повторный аудит подтверждённого Cloud Run Taxi API показал, что в текущем `taxi-api-predeploy` существуют только `/api/taxi/route` и `/api/taxi/table`; маршрут `/api/taxi/reverse` не развёрнут.
+- В PR #129 обнаружен клиентский вызов этого отсутствующего маршрута при сбое Photon или отсутствии улицы. Ошибка перехватывалась и не блокировала форму, но создавала лишний авторизованный запрос и не обеспечивала фактический fallback.
+- С учётом решения не создавать сейчас новые серверные функции/ресурсы и не увеличивать расходы, неподключённый reverse fallback удаляется из frontend Preview-ветки. Сохраняются Photon reverse, запрос `layer=street`, ранжирование кандидатов и координатный fallback UI.
+- Добавлен regression test: при ошибке Photon reverse возвращает пустой список, не выдумывает адрес и оставляет координаты доступными форме.
+- Изменение выполняется только в ветке `fix/reverse-geocode-street-recovery`; PR #129 остаётся OPEN/UNMERGED. LIVE Hosting, production Taxi API, Cloud Run, Firestore, IAM и тарифы не менялись.
+- Следующий шаг: проверить новый CI и фактический diff; затем подготовить отдельную публикацию Firebase Preview и ручные тесты GPS/карты, Taxi/Delivery и дополнительных точек. До успешной Preview-проверки PR не объединять.

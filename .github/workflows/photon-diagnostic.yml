@@ -1,0 +1,43 @@
+name: Photon connectivity diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostics/photon-connectivity
+    paths:
+      - .github/workflows/photon-diagnostic.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe public Photon endpoints
+        shell: bash
+        run: |
+          set +e
+          probe() {
+            local label="$1"
+            local url="$2"
+            local body="/tmp/photon-response.json"
+            echo "===== $label ====="
+            curl --silent --show-error --location \
+              --connect-timeout 5 --max-time 20 \
+              --output "$body" \
+              --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_SECONDS=%{time_total}\nREMOTE_IP=%{remote_ip}\n' \
+              "$url"
+            local code=$?
+            echo "CURL_EXIT=$code"
+            if [ -f "$body" ]; then
+              head -c 1200 "$body"
+              echo
+            fi
+          }
+          probe "STATUS" "https://photon.komoot.io/status"
+          probe "FORWARD_SEARCH" "https://photon.komoot.io/api/?q=Юбилейная%2C%20Белоусовка&limit=3&lat=50.132&lon=82.533"
+          probe "STRUCTURED_SEARCH" "https://photon.komoot.io/structured?city=%D0%91%D0%B5%D0%BB%D0%BE%D1%83%D1%81%D0%BE%D0%B2%D0%BA%D0%B0&street=%D0%93%D0%BE%D0%B3%D0%BE%D0%BB%D1%8F&countrycode=KZ&limit=3"
+          probe "REVERSE" "https://photon.komoot.io/reverse?lat=50.13558&lon=82.53429&limit=3"

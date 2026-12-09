@@ -41,6 +41,7 @@ const drivers = htmlByFile.get('drivers.html');
 const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
+if (!clientOrders.includes("booking-core.js?v=91")) failures.push('client-orders.js: address formatter cache version is stale');
 for (const expected of [
   'Не удалось определить координаты одной из точек',
   'Не удалось построить автомобильный маршрут.'
@@ -70,7 +71,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=86"'
+  'src="./client-orders.js?v=87"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }

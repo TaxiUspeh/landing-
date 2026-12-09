@@ -47,6 +47,37 @@ test('concurrent identical lookups are deduplicated and cities are included in c
   assert.equal(new URL(urls[3]).searchParams.get('lat'), '50.132');
 });
 
+test('partial street search uses the selected locality and preserves it on structured Photon results', async () => {
+  const urls = [];
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async url => {
+      const parsed = new URL(url);
+      urls.push(parsed);
+      assert.equal(parsed.pathname, '/structured');
+      assert.equal(parsed.searchParams.get('city'), 'Белоусовка');
+      assert.equal(parsed.searchParams.get('street'), 'Лен');
+      return {
+        ok: true,
+        json: async () => ({
+          features: [{
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [82.533, 50.132] },
+            properties: { street: 'Ленина', housenumber: '6', countrycode: 'KZ' }
+          }]
+        })
+      };
+    }
+  });
+
+  const results = await geocoder.search('Лен', undefined, 'Белоусовка');
+  assert.equal(urls.length, 1);
+  assert.equal(results[0].city, 'Белоусовка');
+  assert.equal(results[0].address, 'Ленина, 6');
+  assert.equal(results[0].street, 'Ленина');
+  assert.equal(results[0].house, '6');
+});
+
 test('queued geocoder requests do not spend their network timeout while rate-limited', async () => {
   const urls = [];
   const geocoder = createGeocoder({

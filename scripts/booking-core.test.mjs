@@ -13,6 +13,17 @@ test('origin keeps the settlement, street and house separate; settlements cannot
   assert.equal(photonPoint({ geometry: { coordinates: [82, 190] } }), null);
 });
 
+test('a street without a house number is displayed as the street only', () => {
+  const point = photonPoint({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [82.533, 50.132] },
+    properties: { city: 'Белоусовка', street: 'Ленина', countrycode: 'KZ' }
+  });
+  assert.equal(point.address, 'Ленина');
+  assert.equal(point.street, 'Ленина');
+  assert.equal(point.house, '');
+});
+
 test('same street in different cities remains distinguishable', () => {
   const first = photonPoint(feature('Белоусовка', 'Гоголя'));
   const second = photonPoint(feature('Усть-Каменогорск', 'Гоголя'));

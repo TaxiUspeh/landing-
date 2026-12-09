@@ -57,7 +57,7 @@ try {
  assert.match(get('bookingSearchStatus').textContent,/Выберите адрес/);
  get('bookingSearchResults').firstElementChild.click();assert.match(get('bookingToValue').textContent,/Жукова/);
  // Broader search can recover from a failed locality query; Kazakh input is preserved.
- search=query=>query.includes('Белоусовка')?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
+ search=(query,center,city)=>city?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Чапаева көшесі';get('bookingSearchButton').click();await flush();await flush();
  assert.equal(get('bookingSearchResults').children.length,1);assert.equal(calls.at(-1),'Чапаева көшесі, Казахстан');
  // Finishing an old search cannot change a manually confirmed address or repopulate its picker.

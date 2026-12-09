@@ -575,7 +575,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
     const center = Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? `${query}, ${city}` : `${query}, Казахстан`;
+    const localQuery = city ? query : `${query}, Казахстан`;
     const broadQuery = `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;
@@ -636,7 +636,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     // Search the selected locality first so a useful local match appears promptly.
-    const localPromise = geocoder.search(localQuery, center, '', { signal: controller.signal }).catch(() => null);
+    // When a locality is selected, use Photon structured search (city + street).
+    // This keeps prefix suggestions scoped to that locality instead of a country-wide text query.
+    const localPromise = geocoder.search(localQuery, center, city, { signal: controller.signal }).catch(() => null);
     // Keep a wider Kazakhstan search running as a fallback; it must not delay
     // or erase a successful local result.
     const broadPromise = city

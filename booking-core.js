@@ -196,18 +196,21 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
   let tail = Promise.resolve();
   let lastRequest = 0;
 
-  function request(path, params, { timeoutMs = timeout, cacheTtlMs = 5 * 60 * 1000 } = {}) {
+  function request(path, params, { timeoutMs = timeout, cacheTtlMs = 5 * 60 * 1000, signal } = {}) {
     const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
     const cached = cache.get(url);
-    if (cached && (cached.expiresAt === Infinity || cached.expiresAt > Date.now())) return cached.promise;
-    if (cached) cache.delete(url);
+    if (cached && cached.expiresAt === Infinity && cached.signal?.aborted) cache.delete(url);
+    else if (cached && (cached.expiresAt === Infinity || cached.expiresAt > Date.now())) return cached.promise;
+    else if (cached) cache.delete(url);
 
     const controller = new AbortController();
     let timer;
 
     const work = tail.catch(() => {}).then(async () => {
+      if (signal?.aborted) throw new Error('Address lookup cancelled before queue');
       const delay = interval - (Date.now() - lastRequest);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      if (signal?.aborted) throw new Error('Address lookup cancelled in queue');
       if (controller.signal.aborted) throw new Error('Address lookup expired in queue');
 
       lastRequest = Date.now();
@@ -243,14 +246,14 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       throw error;
     }).finally(() => clearTimeout(timer));
 
-    cache.set(url, { promise, expiresAt: Infinity });
+    cache.set(url, { promise, expiresAt: Infinity, signal });
     tail = promise;
     if (cache.size > 120) cache.delete(cache.keys().next().value);
     return promise;
   }
 
   return {
-    search: async (query, center = { lat: 50.132, lon: 82.533 }, selectedCity = '') => {
+    search: async (query, center = { lat: 50.132, lon: 82.533 }, selectedCity = '', { signal } = {}) => {
       let batches;
       let alias = null;
 
@@ -272,7 +275,7 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
             street: streetQuery,
             countrycode: 'KZ',
             limit: '8'
-          })
+          }, { signal })
         ));
       } else {
         const variants = geocoderQueryVariants(query);
@@ -281,7 +284,7 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
           limit: '8',
           lat: String(center.lat),
           lon: String(center.lon)
-        })));
+        }, { signal })));
       }
 
       const seen = new Set();

@@ -49,16 +49,15 @@ try {
    assert.equal(window.bookingScreen.orderRoute('taxi').to.city,'');
    assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,center.lat);
  }
- // Optional wider search neither delays nor destroys the successful local result.
- let rejectBroad;
- search=query=>query.includes('Белоусовка')?Promise.resolve([street]):new Promise((_,reject)=>{rejectBroad=reject;});
+ // A successful structured locality search must not start a duplicate broad request.
+ search=(query,center,city)=>city==='Белоусовка'?Promise.resolve([street]):Promise.reject(new Error('unexpected fallback'));
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingSearchButton').click();await flush();
- assert.equal(get('bookingSearchResults').children.length,1,'local result is visible before broader search finishes');
- rejectBroad(new Error('offline'));await flush();
- assert.equal(get('bookingSearchResults').children.length,1);assert.match(get('bookingSearchStatus').textContent,/Выберите адрес/);
+ assert.equal(get('bookingSearchResults').children.length,1,'structured local result is displayed');
+ assert.equal(calls.at(-1),'Жукова','selected locality is passed separately to the geocoder');
+ assert.match(get('bookingSearchStatus').textContent,/Выберите адрес/);
  get('bookingSearchResults').firstElementChild.click();assert.match(get('bookingToValue').textContent,/Жукова/);
  // Broader search can recover from a failed locality query; Kazakh input is preserved.
- search=query=>query.includes('Белоусовка')?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
+ search=(query,center,city)=>city?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Чапаева көшесі';get('bookingSearchButton').click();await flush();await flush();
  assert.equal(get('bookingSearchResults').children.length,1);assert.equal(calls.at(-1),'Чапаева көшесі, Казахстан');
  // Finishing an old search cannot change a manually confirmed address or repopulate its picker.

@@ -290,7 +290,13 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       const seen = new Set();
       const merged = [];
 
-      for (const point of batches.flat()) {
+      for (const rawPoint of batches.flat()) {
+        // Structured Photon results are already scoped to this locality.
+        // Preserve that locality when Photon omits the redundant city field.
+        const point = selectedCity && !rawPoint.city
+          ? { ...rawPoint, city: normalizeCity(selectedCity) }
+          : rawPoint;
+
         // Для известного альтернативного названия оставляем только
         // реальные совпадения по названию улицы, а не соседние улицы.
         if (alias) {

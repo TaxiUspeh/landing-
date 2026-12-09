@@ -1075,3 +1075,15 @@
 - GitHub Pages главная страница доступна по адресу \`https://taxiuspeh.github.io/landing-/\` после merge.
 - Исходники \`main\` подтверждают новые версии \`booking-screen.js?v=95\` и Service Worker \`taxi-uspeh-v111-photon-retry\`.
 - Commit-specific Actions API показал post-merge workflow \`Check site\`; отдельный Pages deployment run для merge commit этим способом не был получен. Пользовательская проверка после жёсткого обновления браузера остаётся финальным подтверждением загрузки новых клиентских скриптов.
+
+
+## Откат 2026-12-09 — возврат GitHub Landing к состоянию до PR #133
+
+- По просьбе пользователя отменено последнее обновление Photon из PR #133.
+- Восстановлены версии файлов из базового commit до PR #133 (\`0b2b5124b75c795316a8d150c529b3bd659a87d9\`):
+  \`booking-core.js\`, \`booking-screen.js\`, \`index.html\`, \`scripts/booking-core.test.mjs\`, \`service-worker.js\`, \`tests/firestore/compact-booking-ui.test.mjs\`.
+- Удалён из активного клиентского кода bounded retry Photon, возвращены прежние cache/version markers.
+- История диагностики и результаты проверок выше сохранены; этот блок фиксирует последующий откат.
+- Более раннее исправление PR #130 остаётся в main.
+- Firebase Hosting LIVE, Cloud Run, production Firestore Rules, тарифы и модель заказов не изменялись.
+- Следующий шаг: проверить завершение GitHub Pages deployment и убедиться, что браузер получает прежние версии файлов.

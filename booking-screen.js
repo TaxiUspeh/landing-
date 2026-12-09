@@ -21,6 +21,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   let opened = false, returnFocus = null, pickerTarget = null, pickerRevision = 0;
   let bookingOrderStarted = false;
   let locating = false, initialLocationRequested = false, locationRevision = 0, searchRevision = 0;
+  let addressSearchController = null, citySearchController = null;
   let originRevision = 0, locationRequest = 0;
   let routeRevision = 0, routeLayer = null, routeMarkers = [], pickedPoint = null, pickMarker = null;
   let refreshQueued = false, submitting = false;
@@ -528,6 +529,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchInput').focus();
   }
   function closePicker() {
+    addressSearchController?.abort(); addressSearchController = null;
+    citySearchController?.abort(); citySearchController = null;
     hideCitySuggestions();
     $('bookingPicker').hidden = true; searchRevision++; pickerRevision++;
     overlay.classList.remove('booking-picking');
@@ -565,6 +568,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const query = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value);
     if (query.length < 2) { $('bookingSearchStatus').textContent = 'Введите хотя бы две буквы.'; return; }
+    addressSearchController?.abort();
+    const controller = new AbortController();
+    addressSearchController = controller;
     const revision = ++searchRevision;
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
@@ -630,11 +636,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     // Search the selected locality first so a useful local match appears promptly.
-    const localPromise = geocoder.search(localQuery, center).catch(() => null);
+    const localPromise = geocoder.search(localQuery, center, '', { signal: controller.signal }).catch(() => null);
     // Keep a wider Kazakhstan search running as a fallback; it must not delay
     // or erase a successful local result.
     const broadPromise = city
-      ? geocoder.search(broadQuery, center).catch(() => null)
+      ? geocoder.search(broadQuery, center, '', { signal: controller.signal }).catch(() => null)
       : localPromise;
 
     const localResults = await localPromise;
@@ -715,11 +721,15 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   async function suggestCities() {
     const input = $('bookingSearchCity');
     const raw = input.value.trim();
+    citySearchController?.abort();
+    citySearchController = null;
     if (raw.length < 1) {
       hideCitySuggestions();
       return;
     }
 
+    const controller = new AbortController();
+    citySearchController = controller;
     const revision = ++citySuggestRevision;
     const list = $('bookingCityList');
     const names = Array.from(list.options).map(option => option.value);
@@ -727,7 +737,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
     if (raw.length < 2) return;
 
-    const results = await geocoder.search(normalizeCity(raw)).catch(() => []);
+    const results = await geocoder.search(normalizeCity(raw), undefined, '', { signal: controller.signal }).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
 
     const known = new Set(names.map(cityKey));
@@ -1024,11 +1034,14 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingSearchButton').onclick = search;
   $('bookingSearchInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void search(); } });
   $('bookingSearchInput').addEventListener('input', () => {
+    addressSearchController?.abort(); addressSearchController = null;
     searchRevision++;
     $('bookingSearchResults').replaceChildren();
     scheduleAddressSearch();
   });
   $('bookingSearchCity').addEventListener('input', () => {
+    addressSearchController?.abort(); addressSearchController = null;
+    citySearchController?.abort(); citySearchController = null;
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();

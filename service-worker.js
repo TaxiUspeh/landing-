@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v118-geocoder-cache-refresh';
+const CACHE_NAME = 'taxi-uspeh-v109-driver-recovery-clock-safety';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -42,16 +42,16 @@ const APP_SHELL = [
   './styles/auction.css?v=51',
   './styles/tailwind.css',
   './styles/booking-screen.css?v=71',
-  './booking-screen.js?v=97',
-  './taxi-api.js?v=2',
+  './booking-screen.js?v=93',
+  './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
-  './booking-core.js?v=92',
+  './booking-core.js?v=87',
   './data/street-aliases-kz.js?v=1',
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=78',
-  './client-orders.js?v=87',
+  './client-orders.js?v=85',
   './holiday-calendar.js',
   './drivers.html',
   './drivers.webmanifest',

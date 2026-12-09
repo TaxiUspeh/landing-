@@ -2,26 +2,26 @@
   "name": "Такси «Успех»",
   "short_name": "Такси Успех",
   "description": "Ваш комфорт в посёлке Белоусовка.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/landing-/",
+  "scope": "/landing-/",
   "display": "standalone",
   "background_color": "#283593",
   "theme_color": "#FFC107",
   "icons": [
     {
-      "src": "./favicon-192x192.png",
+      "src": "/landing-/favicon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./pwa-icon-512x512.png",
+      "src": "/landing-/pwa-icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./pwa-maskable-512x512.png",
+      "src": "/landing-/pwa-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

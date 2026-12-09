@@ -1,20 +1,6 @@
-// Production hosts use the production Taxi API; Firebase Preview uses predeploy.
-const PRODUCTION_TAXI_API_BASE_URL =
+// Production Taxi API. Проверка выполняется через Firebase Preview.
+const TAXI_API_BASE_URL =
   'https://taxi-api-prod-310166868868.asia-south1.run.app';
-const PREDEPLOY_TAXI_API_BASE_URL =
-  'https://taxi-api-predeploy-310166868868.asia-south1.run.app';
-const PRODUCTION_HOSTNAMES = new Set([
-  'taxiuspeh-76d55.web.app',
-  'taxiuspeh.github.io'
-]);
-
-export function resolveTaxiApiBaseUrl(hostname = globalThis.location?.hostname ?? '') {
-  return PRODUCTION_HOSTNAMES.has(String(hostname).toLowerCase())
-    ? PRODUCTION_TAXI_API_BASE_URL
-    : PREDEPLOY_TAXI_API_BASE_URL;
-}
-
-const TAXI_API_BASE_URL = resolveTaxiApiBaseUrl();
 
 async function getTaxiIdToken() {
   const { ensureFirebaseUser } = await import('./firebase-config.js');

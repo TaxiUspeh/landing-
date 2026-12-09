@@ -1,12 +1,12 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
-import { taxiRoute } from './taxi-api.js?v=2';
+import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates, within } from './booking-route.js?v=78';
 import { createPriceControl } from './customer-price-control.js?v=78';
 import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=92';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=87';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -21,7 +21,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   let opened = false, returnFocus = null, pickerTarget = null, pickerRevision = 0;
   let bookingOrderStarted = false;
   let locating = false, initialLocationRequested = false, locationRevision = 0, searchRevision = 0;
-  let addressSearchController = null, citySearchController = null;
   let originRevision = 0, locationRequest = 0;
   let routeRevision = 0, routeLayer = null, routeMarkers = [], pickedPoint = null, pickMarker = null;
   let refreshQueued = false, submitting = false;
@@ -529,8 +528,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchInput').focus();
   }
   function closePicker() {
-    addressSearchController?.abort(); addressSearchController = null;
-    citySearchController?.abort(); citySearchController = null;
     hideCitySuggestions();
     $('bookingPicker').hidden = true; searchRevision++; pickerRevision++;
     overlay.classList.remove('booking-picking');
@@ -568,14 +565,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const query = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value);
     if (query.length < 2) { $('bookingSearchStatus').textContent = 'Введите хотя бы две буквы.'; return; }
-    addressSearchController?.abort();
-    const controller = new AbortController();
-    addressSearchController = controller;
     const revision = ++searchRevision;
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
     const center = Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? query : `${query}, Казахстан`;
+    const localQuery = city ? `${query}, ${city}` : `${query}, Казахстан`;
     const broadQuery = `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;
@@ -636,13 +630,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     // Search the selected locality first so a useful local match appears promptly.
-    // When a locality is selected, use Photon structured search (city + street).
-    // This keeps prefix suggestions scoped to that locality instead of a country-wide text query.
-    const localPromise = geocoder.search(localQuery, center, city, { signal: controller.signal }).catch(() => null);
+    const localPromise = geocoder.search(localQuery, center).catch(() => null);
     // Keep a wider Kazakhstan search running as a fallback; it must not delay
     // or erase a successful local result.
     const broadPromise = city
-      ? geocoder.search(broadQuery, center, '', { signal: controller.signal }).catch(() => null)
+      ? geocoder.search(broadQuery, center).catch(() => null)
       : localPromise;
 
     const localResults = await localPromise;
@@ -686,7 +678,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   function chooseCitySuggestion(name) {
     const input = $('bookingSearchCity');
-    citySearchController?.abort(); citySearchController = null;
     input.value = name;
     citySuggestRevision++;
     hideCitySuggestions();
@@ -724,15 +715,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   async function suggestCities() {
     const input = $('bookingSearchCity');
     const raw = input.value.trim();
-    citySearchController?.abort();
-    citySearchController = null;
     if (raw.length < 1) {
       hideCitySuggestions();
       return;
     }
 
-    const controller = new AbortController();
-    citySearchController = controller;
     const revision = ++citySuggestRevision;
     const list = $('bookingCityList');
     const names = Array.from(list.options).map(option => option.value);
@@ -740,7 +727,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
     if (raw.length < 2) return;
 
-    const results = await geocoder.search(normalizeCity(raw), undefined, '', { signal: controller.signal }).catch(() => []);
+    const results = await geocoder.search(normalizeCity(raw)).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
 
     const known = new Set(names.map(cityKey));
@@ -811,7 +798,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await within(geocoder.reverse(coordinates.lat, coordinates.lon), 15000, []);
+      const results = await within(geocoder.reverse(coordinates.lat, coordinates.lon), 8500, []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -834,7 +821,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await within(geocoder.reverse(lat, lon), 15000, []);
+      const results = await within(geocoder.reverse(lat, lon), 8500, []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];
@@ -875,7 +862,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
-    const result = await within(geocoder.search(address, undefined, city), 7000, []);
+    const result = await within(geocoder.search(`${address}, ${city}, Казахстан`), 7000, []);
     // Do not silently route to a similarly named street in another settlement.
     const point = result.find(p => (!p.country || p.country.toLowerCase() === 'kz')
       && deliveryCityKey(p.city) === deliveryCityKey(city));
@@ -921,22 +908,15 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (points.length < 2 || points.some(point => !point.address)) return;
     const coords = await Promise.all(points.map(point => hasCoordinates(point)
       ? { lat: point.lat, lon: point.lon } : coordinates(point.address, point.city)));
-    if (revision !== routeRevision || !opened) return;
-    if (coords.some(point => !point)) {
-      routeSummary.textContent = 'Не удалось определить координаты одной из точек. Проверьте адрес или выберите точку на карте.';
-      routeSummary.hidden = false;
-      return;
-    }
+    if (revision !== routeRevision || !opened || coords.some(point => !point)) return;
     const route = await getRoute(coords);
     if (revision !== routeRevision || !opened) return;
     if (route && Number.isFinite(route.distance) && Number.isFinite(route.duration)) {
       const distanceKm = (route.distance / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
       const durationMinutes = Math.ceil(route.duration / 60);
       routeSummary.textContent = `Расстояние: ${distanceKm} км · В пути: около ${durationMinutes} мин`;
-    } else {
-      routeSummary.textContent = 'Не удалось построить автомобильный маршрут. Повторите попытку или измените точку.';
+      routeSummary.hidden = false;
     }
-    routeSummary.hidden = false;
     const L = window.L;
     coords.forEach((point, i) => {
       const label = i === 0 ? 'А' : i === coords.length - 1 ? 'Б' : String(i);
@@ -1044,14 +1024,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingSearchButton').onclick = search;
   $('bookingSearchInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void search(); } });
   $('bookingSearchInput').addEventListener('input', () => {
-    addressSearchController?.abort(); addressSearchController = null;
     searchRevision++;
     $('bookingSearchResults').replaceChildren();
     scheduleAddressSearch();
   });
   $('bookingSearchCity').addEventListener('input', () => {
-    addressSearchController?.abort(); addressSearchController = null;
-    citySearchController?.abort(); citySearchController = null;
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();

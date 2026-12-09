@@ -49,20 +49,16 @@ try {
    assert.equal(window.bookingScreen.orderRoute('taxi').to.city,'');
    assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,center.lat);
  }
-  // A manually confirmed address retains its selected locality for the later route geocoder.
-  get('bookingFrom').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingManualAddress').click();
-  assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Белоусовка');
-  assert.equal(window.bookingScreen.orderRoute('taxi').from.address,'Жукова');
-  // Optional wider search neither delays nor destroys the successful local result.
+ // Optional wider search neither delays nor destroys the successful local result.
  let rejectBroad;
- search=(query,center,selectedCity)=>selectedCity === 'Белоусовка' ? Promise.resolve([street]) : new Promise((_,reject)=>{rejectBroad=reject;});
+ search=query=>query.includes('Белоусовка')?Promise.resolve([street]):new Promise((_,reject)=>{rejectBroad=reject;});
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingSearchButton').click();await flush();
  assert.equal(get('bookingSearchResults').children.length,1,'local result is visible before broader search finishes');
  rejectBroad(new Error('offline'));await flush();
  assert.equal(get('bookingSearchResults').children.length,1);assert.match(get('bookingSearchStatus').textContent,/Выберите адрес/);
  get('bookingSearchResults').firstElementChild.click();assert.match(get('bookingToValue').textContent,/Жукова/);
  // Broader search can recover from a failed locality query; Kazakh input is preserved.
- search=(query,center,selectedCity)=>selectedCity === 'Белоусовка' ? Promise.reject(new Error('offline')) : Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
+ search=query=>query.includes('Белоусовка')?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Чапаева көшесі';get('bookingSearchButton').click();await flush();await flush();
  assert.equal(get('bookingSearchResults').children.length,1);assert.equal(calls.at(-1),'Чапаева көшесі, Казахстан');
  // Finishing an old search cannot change a manually confirmed address or repopulate its picker.

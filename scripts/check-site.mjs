@@ -74,7 +74,6 @@ for (const expected of [
   'distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity)',
   'function isIntercityTaxiRoute(points)',
   'Справочные цены для ручной сверки.',
-  'buildTaxiGeocodingQuery(address, city)',
   'fetchWithTimeout(url, timeoutMs = 8000)',
   'getTaxiRatePoints()',
   'getTaxiRoutePoints()',
@@ -88,6 +87,10 @@ const taxiCitySelectStart = index.indexOf('<select id="taxiCitySelect"');
 const taxiCitySelectEnd = index.indexOf('</select>', taxiCitySelectStart);
 if (taxiCitySelectStart < 0 || taxiCitySelectEnd < 0 || /₸/.test(index.slice(taxiCitySelectStart, taxiCitySelectEnd))) {
   failures.push('index.html: fixed fares must not be shown in the destination selector');
+}
+if (index.includes('nominatim.openstreetmap.org')) failures.push('index.html: legacy public Nominatim fallback must not be used');
+if (!index.includes('attributionControl: true') || !index.includes('OpenStreetMap contributors') || !index.includes('photon.komoot.io')) {
+  failures.push('index.html: map must show OpenStreetMap and Photon attribution');
 }
 if (index.includes('calculateTaxiDatabaseFallback') || index.includes('Сумма тарифов из базы')) {
   failures.push('index.html: fixed fare fallback must not override road-distance pricing');

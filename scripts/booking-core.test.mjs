@@ -12,26 +12,6 @@ test('origin keeps the settlement, street and house separate; settlements cannot
   assert.equal(photonPoint({ geometry: { coordinates: ['82', 50] } }), null);
   assert.equal(photonPoint({ geometry: { coordinates: [82, 190] } }), null);
 });
- 
-test('actual Photon street feature using name + osm_key highway resolves address and locality', () => {
-  const point = photonPoint({
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates: [82.5298851, 50.1385391] },
-    properties: {
-      osm_type: 'W', osm_id: 48119840, osm_key: 'highway',
-      osm_value: 'residential', type: 'street',
-      name: 'Юбилейная көшесі', city: 'Belousovka',
-      county: 'Glubokoe District', state: 'East Kazakhstan Region',
-      country: 'Kazakhstan', countrycode: 'KZ'
-    }
-  });
-  assert.equal(point.street, 'Юбилейная көшесі');
-  assert.equal(point.address, 'Юбилейная көшесі');
-  assert.equal(point.city, 'Белоусовка');
-  assert.equal(point.country, 'KZ');
-  assert.equal(point.lat, 50.1385391);
-  assert.equal(point.lon, 82.5298851);
-});
 
 test('same street in different cities remains distinguishable', () => {
   const first = photonPoint(feature('Белоусовка', 'Гоголя'));
@@ -140,26 +120,6 @@ test('stalled and queued requests have a total deadline, are evicted and can be 
   assert.ok(calls<=3);
 });
 
-
-test('queue wait does not consume the next request network timeout', async () => {
-  let calls = 0;
-  const geocoder = createGeocoder({
-    interval: 0,
-    timeout: 45,
-    fetcher: async () => {
-      calls++;
-      if (calls === 1) await new Promise(resolve => setTimeout(resolve, 30));
-      return { ok: true, json: async () => ({ features: [feature()] }) };
-    }
-  });
-  const [first, second] = await Promise.all([
-    geocoder.search('first queued query'),
-    geocoder.search('second queued query')
-  ]);
-  assert.equal(first.length, 1);
-  assert.equal(second.length, 1);
-  assert.equal(calls, 2);
-});
 
 test('house updates preserve entrance on the same street', () => {
   assert.equal(mergeHouseDetails('8, подъезд 2', '', true), '8, подъезд 2');

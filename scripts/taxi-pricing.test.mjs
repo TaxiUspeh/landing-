@@ -57,6 +57,19 @@ test('map-selected taxi points use their stored coordinates without calling the 
   assert.ok(h.quote()?.priceMax>0);
 });
 
+test('same-settlement 600m map route is priced from stored coordinates without street geocoding', async()=> {
+  const h=harness('Краснопартизанское','Краснопартизанское');
+  h.state.distance=600;
+  h.state.points=[
+    {address:'Точка на карте: 50.13558, 82.53429',city:'Краснопартизанское',lat:50.13558,lon:82.53429},
+    {address:'Точка на карте: 50.14000, 82.54000',city:'Краснопартизанское',lat:50.14,lon:82.54}
+  ];
+  h.update(); await h.route();
+  assert.equal(h.state.geocodes,0);
+  assert.equal(h.state.routes,1);
+  assert.equal(h.quote()?.priceMax,1040); // 800 ₸ local minimum × the test multiplier 1.3
+});
+
 test('base taxi and delivery pricing start before the optional weather request resolves', async()=> {
   const state={taxi:0,delivery:0,weatherStarted:false};
   const ctx=vm.createContext({

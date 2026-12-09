@@ -91,10 +91,3 @@ export async function taxiTable(
     destinations
   }, signal);
 }
-
-
-// Reverse geocoding is enabled on Preview only until the production API is upgraded.
-export async function taxiReverseGeocode(lat, lon) {
-  if (TAXI_API_BASE_URL !== PREDEPLOY_TAXI_API_BASE_URL) return null;
-  return postTaxiApi('/api/taxi/reverse', { lat, lon });
-}

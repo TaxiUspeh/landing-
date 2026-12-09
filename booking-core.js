@@ -200,41 +200,36 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
     if (cache.has(url)) return cache.get(url);
 
-    // Wait for the shared Photon rate-limit queue before starting the network deadline.
+    const controller = new AbortController();
+    let timer;
+
+    const expiration = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('Address lookup timed out'));
+      }, timeout);
+    });
+
     const work = tail.catch(() => {}).then(async () => {
       const delay = interval - (Date.now() - lastRequest);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      if (controller.signal.aborted) throw new Error('Address lookup expired in queue');
 
       lastRequest = Date.now();
-      const controller = new AbortController();
-      let timer;
-      const expiration = new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error('Address lookup timed out'));
-        }, timeout);
-      });
-      const network = Promise.resolve().then(async () => {
-        const response = await fetcher(url, { signal: controller.signal });
-        if (!response.ok) throw new Error('Address service unavailable');
+      const response = await fetcher(url, { signal: controller.signal });
+      if (!response.ok) throw new Error('Address service unavailable');
 
-        const body = await response.json();
-        return (body.features || []).map(photonPoint).filter(Boolean);
-      });
-
-      try {
-        return await Promise.race([network, expiration]);
-      } finally {
-        clearTimeout(timer);
-      }
+      const body = await response.json();
+      return (body.features || []).map(photonPoint).filter(Boolean);
     });
 
-    cache.set(url, work);
-    tail = work.catch(() => {});
-    work.catch(() => cache.delete(url));
+    const promise = Promise.race([work, expiration]).finally(() => clearTimeout(timer));
+    cache.set(url, promise);
+    tail = promise;
+    promise.catch(() => cache.delete(url));
 
     if (cache.size > 120) cache.delete(cache.keys().next().value);
-    return work;
+    return promise;
   }
 
   return {

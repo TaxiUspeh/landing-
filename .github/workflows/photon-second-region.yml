@@ -19,6 +19,7 @@ jobs:
       - name: Probe Photon from a separate hosted runner
         shell: bash
         run: |
+          set +e
           echo "RUNNER_OS=${{ runner.os }}"
           echo "===== STATUS ====="
           curl --silent --show-error --location --connect-timeout 5 --max-time 15 \

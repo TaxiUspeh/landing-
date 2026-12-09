@@ -798,7 +798,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await geocoder.reverse(coordinates.lat, coordinates.lon);
+      const results = await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -821,7 +821,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await geocoder.reverse(lat, lon);
+      const results = await geocoder.reverse(lat, lon).catch(() => []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];
@@ -862,7 +862,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
-    const result = await geocoder.search(`${address}, ${city}, Казахстан`);
+    const result = await geocoder.search(`${address}, ${city}, Казахстан`).catch(() => []);
     // Do not silently route to a similarly named street in another settlement.
     const point = result.find(p => (!p.country || p.country.toLowerCase() === 'kz')
       && deliveryCityKey(p.city) === deliveryCityKey(city));

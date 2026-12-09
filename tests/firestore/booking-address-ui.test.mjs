@@ -32,6 +32,11 @@ try {
  assert.equal(get('bookingFromValue').textContent,'Белоусовка');
  assert.equal(get('bookingCity').textContent,'Белоусовка');
  assert.match(get('bookingLocationStatus').textContent,/улицу или ориентир/);
+ // A failed GPS reverse lookup still preserves the exact coordinates for the order.
+ reverse=async()=>{throw new Error('offline');};get('bookingLocate').click();
+ await window.bookingScreen.onLocation({coords:{latitude:50.1315,longitude:82.5315,accuracy:20}});
+ assert.match(get('bookingFromValue').textContent,/Точка на карте:/);
+ assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1315);
  const center={lat:50.132,lng:82.532};
  const marker={addTo(){return this;},setLatLng(){return this;}};
  window.L={marker:()=>marker,divIcon:()=>({})};

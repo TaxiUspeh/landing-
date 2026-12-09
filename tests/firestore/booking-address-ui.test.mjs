@@ -53,8 +53,7 @@ try {
   get('bookingFrom').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingManualAddress').click();
   assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Белоусовка');
   assert.equal(window.bookingScreen.orderRoute('taxi').from.address,'Жукова');
-  // 
-Optional wider search neither delays nor destroys the successful local result.
+  // Optional wider search neither delays nor destroys the successful local result.
  let rejectBroad;
  search=(query,center,selectedCity)=>selectedCity === 'Белоусовка' ? Promise.resolve([street]) : new Promise((_,reject)=>{rejectBroad=reject;});
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingSearchButton').click();await flush();

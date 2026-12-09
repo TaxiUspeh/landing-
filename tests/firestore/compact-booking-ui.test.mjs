@@ -209,14 +209,14 @@ for (const amount of ['', '0', '-100', '799', '800.5', '1000001']) {
 }
 taxiOffer.value='1701';taxiOffer.dispatchEvent(new window.Event('input'));get('bookingSubmit').click();assert.equal(sent,2);
 await new Promise(resolve=>setTimeout(resolve,1100));
-// A map point is accepted after the bounded lookup even when the directory never answers.
+// A queued map reverse request is allowed its queue delay plus the full network timeout.
 const center={lat:50.876543,lng:82.654321};
 const marker={addTo(){return this;},setLatLng(){return this;}};
 window.L={marker:()=>marker,divIcon:()=>({}),geoJSON:()=>({addTo(){return this;},getBounds:()=>[]})};
 window.simMap={getCenter:()=>center,invalidateSize(){},setView(){},removeLayer(){},fitBounds(){},off(){},on(){}};
 get('bookingTo').click();get('bookingOnMap').click();get('bookingPickConfirm').click();
 assert.equal(get('bookingPickConfirm').disabled,true);
-await new Promise(resolve=>setTimeout(resolve,8600));
+await new Promise(resolve=>setTimeout(resolve,10000));
 const mapDestination=window.bookingScreen.orderRoute('taxi').to;
 assert.equal(mapDestination.city,'');assert.equal(mapDestination.lat,center.lat);assert.equal(mapDestination.lon,center.lng);
 assert.match(get('bookingToValue').textContent,/Точка на карте: 50.87654, 82.65432/);

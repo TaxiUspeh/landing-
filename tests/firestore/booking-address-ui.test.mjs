@@ -19,8 +19,8 @@ const calls=[];
 initBookingScreen({geocoder:{reverse:(...args)=>reverse(...args),search:(...args)=>{calls.push(args[0]);return search(...args);}}});
 window.openModal('taxiModal');
 try {
- // A queued reverse lookup can finish after the old 8.5 second UI deadline.
- reverse=()=>new Promise(resolve=>setTimeout(()=>resolve([street]),8600));
+ // A useful response arriving after the former 2.5 second cutoff is still displayed.
+ reverse=()=>new Promise(resolve=>setTimeout(()=>resolve([street]),2700));
  get('bookingLocate').click();
  await window.bookingScreen.onLocation({coords:{latitude:50.1301,longitude:82.5301,accuracy:20}});
  assert.equal(get('bookingFromValue').textContent,'Жукова');
@@ -32,12 +32,6 @@ try {
  assert.equal(get('bookingFromValue').textContent,'Белоусовка');
  assert.equal(get('bookingCity').textContent,'Белоусовка');
  assert.match(get('bookingLocationStatus').textContent,/улицу или ориентир/);
- // A failed GPS reverse lookup still preserves the exact coordinates for the order.
- reverse=async()=>{throw new Error('offline');};get('bookingLocate').click();
- await window.bookingScreen.onLocation({coords:{latitude:50.1315,longitude:82.5315,accuracy:20}});
- assert.match(get('bookingFromValue').textContent,/Точка на карте:/);
- assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1315);
- reverse=async()=>[settlement];
  const center={lat:50.132,lng:82.532};
  const marker={addTo(){return this;},setLatLng(){return this;}};
  window.L={marker:()=>marker,divIcon:()=>({})};

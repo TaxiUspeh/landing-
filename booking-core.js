@@ -1,4 +1,3 @@
-import { taxiReverseGeocode } from './taxi-api.js?v=2';
 import { STREET_ALIASES_KZ } from './data/street-aliases-kz.js';
 
 export const BOOKING_SERVICES = [
@@ -192,7 +191,7 @@ function resolveStreetAlias(query, selectedCity) {
   return null;
 }
 
-export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://photon.komoot.io', interval = 1100, timeout = 8000, reverseFallback = taxiReverseGeocode } = {}) {
+export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://photon.komoot.io', interval = 1100, timeout = 8000 } = {}) {
   const cache = new Map();
   let tail = Promise.resolve();
   let lastRequest = 0;
@@ -335,17 +334,6 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         + (point.city ? 10 : 0)
         - (point.isSettlement ? 30 : 0);
       const ranked = [...unique.values()].sort((a, b) => score(b) - score(a));
-
-      // The server fallback is available only on Preview until production API is upgraded.
-      if (!ranked.some(point => point.street) && typeof reverseFallback === 'function') {
-        try {
-          const serverPoint = await reverseFallback(lat, lon);
-          if (serverPoint?.address) return [serverPoint, ...ranked];
-        } catch {
-          // Keep Photon results (or coordinate-only fallback in the booking UI).
-        }
-      }
-
       return ranked;
     }
   };

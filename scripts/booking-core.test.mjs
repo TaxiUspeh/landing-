@@ -101,6 +101,42 @@ test('reverse geocoding prefers a street candidate over a nearer settlement resu
   assert.equal(results[1].isSettlement, true);
 });
 
+test('reverse geocoding falls back to the street layer when the general Photon request fails', async () => {
+  const urls = [];
+  const geocoder = createGeocoder({
+    interval: 0,
+    timeout: 30,
+    fetcher: async url => {
+      urls.push(new URL(url));
+      if (urls.length === 1) throw new Error('Photon timeout');
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  const results = await geocoder.reverse(50.132, 82.533);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1].searchParams.get('layer'), 'street');
+  assert.equal(results[0].street, 'Юбилейная улица');
+});
+
+test('empty Photon reverse responses are not cached and a later retry can recover', async () => {
+  let calls = 0;
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async () => {
+      calls++;
+      if (calls <= 2) return { ok: true, json: async () => ({ features: [] }) };
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  assert.deepEqual(await geocoder.reverse(50.132, 82.533), []);
+  assert.equal(calls, 2);
+  const recovered = await geocoder.reverse(50.132, 82.533);
+  assert.equal(recovered[0].street, 'Юбилейная улица');
+  assert.equal(calls, 3);
+});
+
 test('reverse geocoding makes a street-layer fallback when general Photon results have no street', async () => {
   const urls = [];
   const geocoder = createGeocoder({
@@ -216,7 +252,7 @@ test('house details do not carry over to another street', () => {
 });
 
 
-test('Photon reverse failure returns no invented address and leaves coordinate fallback available', async () => {
+test('Photon reverse failure tries the street layer and leaves coordinate fallback available', async () => {
   let calls = 0;
   const geocoder = createGeocoder({
     interval: 0,
@@ -224,5 +260,5 @@ test('Photon reverse failure returns no invented address and leaves coordinate f
   });
   const results = await geocoder.reverse(50.13558, 82.53429);
   assert.deepEqual(results, []);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });

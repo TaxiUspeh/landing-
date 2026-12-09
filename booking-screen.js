@@ -684,6 +684,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   function chooseCitySuggestion(name) {
     const input = $('bookingSearchCity');
+    citySearchController?.abort(); citySearchController = null;
     input.value = name;
     citySuggestRevision++;
     hideCitySuggestions();
@@ -918,15 +919,22 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (points.length < 2 || points.some(point => !point.address)) return;
     const coords = await Promise.all(points.map(point => hasCoordinates(point)
       ? { lat: point.lat, lon: point.lon } : coordinates(point.address, point.city)));
-    if (revision !== routeRevision || !opened || coords.some(point => !point)) return;
+    if (revision !== routeRevision || !opened) return;
+    if (coords.some(point => !point)) {
+      routeSummary.textContent = 'Не удалось определить координаты одной из точек. Проверьте адрес или выберите точку на карте.';
+      routeSummary.hidden = false;
+      return;
+    }
     const route = await getRoute(coords);
     if (revision !== routeRevision || !opened) return;
     if (route && Number.isFinite(route.distance) && Number.isFinite(route.duration)) {
       const distanceKm = (route.distance / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
       const durationMinutes = Math.ceil(route.duration / 60);
       routeSummary.textContent = `Расстояние: ${distanceKm} км · В пути: около ${durationMinutes} мин`;
-      routeSummary.hidden = false;
+    } else {
+      routeSummary.textContent = 'Не удалось построить автомобильный маршрут. Повторите попытку или измените точку.';
     }
+    routeSummary.hidden = false;
     const L = window.L;
     coords.forEach((point, i) => {
       const label = i === 0 ? 'А' : i === coords.length - 1 ? 'Б' : String(i);

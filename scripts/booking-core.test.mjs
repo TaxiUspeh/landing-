@@ -69,6 +69,29 @@ test('queued geocoder requests do not spend their network timeout while rate-lim
   assert.equal(urls[1].pathname, '/reverse');
 });
 
+test('aborted Photon searches waiting in the shared queue are skipped', async () => {
+  const urls = [];
+  let releaseFirst;
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async url => {
+      urls.push(new URL(url));
+      if (urls.length === 1) await new Promise(resolve => { releaseFirst = resolve; });
+      return { ok: true, json: async () => ({ features: [feature()] }) };
+    }
+  });
+
+  const first = geocoder.search('current');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const controller = new AbortController();
+  const stale = geocoder.search('stale', undefined, '', { signal: controller.signal });
+  controller.abort();
+  releaseFirst();
+  await first;
+  await assert.rejects(stale, /cancelled/i);
+  assert.equal(urls.length, 1);
+});
+
 test('reverse geocoding prefers a street candidate over a nearer settlement result', async () => {
   let requested;
   const geocoder = createGeocoder({

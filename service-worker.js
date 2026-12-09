@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v113-photon-coordinate-fallback';
+const CACHE_NAME = 'taxi-uspeh-v114-photon-retry-osm-attribution';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -46,7 +46,7 @@ const APP_SHELL = [
   './taxi-api.js?v=2',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
-  './booking-core.js?v=90',
+  './booking-core.js?v=91',
   './data/street-aliases-kz.js?v=1',
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',

@@ -7,7 +7,7 @@ import { distanceFare, formatTaxiFare } from '../taxi-pricing.js';
 import { normalizeCity } from '../booking-core.js';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const from = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
-const routeTypeSource = from('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
+const routeTypeSource = from('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function setTaxiRouteHint');
 const pricingSource = from('        let taxiFareSnapshot = null;', '        const debouncedOSRM = debounce(')
   + from('        window.updateTaxiPrice = function()', '        const deliveryPricing = createDeliveryPricing(');
 function harness(category = 'wagon') {

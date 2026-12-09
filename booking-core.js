@@ -196,44 +196,72 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
   let tail = Promise.resolve();
   let lastRequest = 0;
 
-  function request(path, params) {
-    const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
-    if (cache.has(url)) return cache.get(url);
+  function request(path, params, { timeoutMs = timeout, cacheTtlMs = 5 * 60 * 1000, signal } = {}) {
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (Array.isArray(value)) {
+        for (const item of value) searchParams.append(key, String(item));
+      } else {
+        searchParams.set(key, String(value));
+      }
+    }
+    const url = `${baseUrl}${path}?${searchParams}`;
+    const cached = cache.get(url);
+    if (cached && cached.expiresAt === Infinity && cached.signal?.aborted) cache.delete(url);
+    else if (cached && (cached.expiresAt === Infinity || cached.expiresAt > Date.now())) return cached.promise;
+    else if (cached) cache.delete(url);
 
     const controller = new AbortController();
     let timer;
 
-    const expiration = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(new Error('Address lookup timed out'));
-      }, timeout);
-    });
-
     const work = tail.catch(() => {}).then(async () => {
+      if (signal?.aborted) throw new Error('Address lookup cancelled before queue');
       const delay = interval - (Date.now() - lastRequest);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      if (signal?.aborted) throw new Error('Address lookup cancelled in queue');
       if (controller.signal.aborted) throw new Error('Address lookup expired in queue');
 
       lastRequest = Date.now();
-      const response = await fetcher(url, { signal: controller.signal });
+      // Start the network deadline only after the request reaches the front
+      // of the rate-limited queue. Queue waiting is not server response time.
+      const expiration = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Address lookup timed out'));
+        }, timeoutMs);
+      });
+      const response = await Promise.race([
+        fetcher(url, { signal: controller.signal }),
+        expiration
+      ]);
       if (!response.ok) throw new Error('Address service unavailable');
 
       const body = await response.json();
       return (body.features || []).map(photonPoint).filter(Boolean);
     });
 
-    const promise = Promise.race([work, expiration]).finally(() => clearTimeout(timer));
-    cache.set(url, promise);
-    tail = promise;
-    promise.catch(() => cache.delete(url));
+    const promise = work.then(points => {
+      // Keep successful results briefly, but never pin an empty response for the
+      // whole page session: Photon may recover on the next attempt.
+      if (points.length) {
+        cache.set(url, { promise: Promise.resolve(points), expiresAt: Date.now() + cacheTtlMs });
+      } else {
+        cache.delete(url);
+      }
+      return points;
+    }).catch(error => {
+      cache.delete(url);
+      throw error;
+    }).finally(() => clearTimeout(timer));
 
+    cache.set(url, { promise, expiresAt: Infinity, signal });
+    tail = promise;
     if (cache.size > 120) cache.delete(cache.keys().next().value);
     return promise;
   }
 
   return {
-    search: async (query, center = { lat: 50.132, lon: 82.533 }, selectedCity = '') => {
+    search: async (query, center = { lat: 50.132, lon: 82.533 }, selectedCity = '', { signal } = {}) => {
       let batches;
       let alias = null;
 
@@ -255,7 +283,7 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
             street: streetQuery,
             countrycode: 'KZ',
             limit: '8'
-          })
+          }, { signal })
         ));
       } else {
         const variants = geocoderQueryVariants(query);
@@ -264,13 +292,19 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
           limit: '8',
           lat: String(center.lat),
           lon: String(center.lon)
-        })));
+        }, { signal })));
       }
 
       const seen = new Set();
       const merged = [];
 
-      for (const point of batches.flat()) {
+      for (const rawPoint of batches.flat()) {
+        // Structured Photon results are already scoped to this locality.
+        // Preserve that locality when Photon omits the redundant city field.
+        const point = selectedCity && !rawPoint.city
+          ? { ...rawPoint, city: normalizeCity(selectedCity) }
+          : rawPoint;
+
         // Для известного альтернативного названия оставляем только
         // реальные совпадения по названию улицы, а не соседние улицы.
         if (alias) {
@@ -293,10 +327,77 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       return merged.slice(0, 16);
     },
 
-    reverse: (lat, lon) => request('/reverse', {
-      lat: String(lat),
-      lon: String(lon),
-      limit: '1'
-    })
+    reverse: async (lat, lon) => {
+      const params = {
+        lat: String(lat),
+        lon: String(lon),
+        // Keep several candidates: the closest object may be a POI or settlement.
+        limit: '5',
+        lang: 'ru'
+      };
+      // The UI gives reverse lookup 15 seconds. Three sequential Photon attempts
+      // (general, street, locality/city) must fit inside that budget with queue gaps.
+      const reverseTimeout = Math.min(timeout, 4000);
+      const reverseCacheTtl = 60 * 1000;
+      let points = [];
+      let primaryFailed = false;
+      try {
+        points = await request('/reverse', params, {
+          timeoutMs: reverseTimeout,
+          cacheTtlMs: reverseCacheTtl
+        });
+      } catch {
+        primaryFailed = true;
+      }
+
+      // Try the street layer when the general response has no street or failed.
+      if (primaryFailed || !points.some(point => point.street)) {
+        try {
+          const streetPoints = await request('/reverse', { ...params, layer: 'street' }, {
+            timeoutMs: reverseTimeout,
+            cacheTtlMs: reverseCacheTtl
+          });
+          const knownCity = points.find(point => point.city)?.city || '';
+          points = [...points, ...streetPoints.map(point =>
+            point.city || !knownCity ? point : { ...point, city: knownCity }
+          )];
+        } catch {
+          // Keep any general candidates already received; coordinates remain authoritative.
+        }
+      }
+
+      // Photon may return a road without its parent settlement. Resolve the
+      // locality separately, then attach only the verified settlement name.
+      if (!points.some(point => point.city)) {
+        try {
+          const localityPoints = await request('/reverse', {
+            ...params,
+            layer: ['city', 'locality']
+          }, {
+            timeoutMs: reverseTimeout,
+            cacheTtlMs: reverseCacheTtl
+          });
+          const knownCity = localityPoints.find(point => point.city)?.city || '';
+          points = [
+            ...points.map(point => point.city || !knownCity ? point : { ...point, city: knownCity }),
+            ...localityPoints
+          ];
+        } catch {
+          // Address candidates remain usable even if locality lookup is unavailable.
+        }
+      }
+
+      const unique = new Map();
+      for (const point of points) {
+        const key = `${point.street || point.address}| ${point.house}| ${point.city}`;
+        if (!unique.has(key)) unique.set(key, point);
+      }
+      const score = point => (point.street ? 100 : 0)
+        + (point.house ? 20 : 0)
+        + (point.city ? 10 : 0)
+        - (point.isSettlement ? 30 : 0);
+      const ranked = [...unique.values()].sort((a, b) => score(b) - score(a));
+      return ranked;
+    }
   };
 }

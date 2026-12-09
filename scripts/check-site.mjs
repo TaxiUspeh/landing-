@@ -36,10 +36,17 @@ for (const file of htmlFiles) {
   }
 }
 const index = htmlByFile.get('index.html');
+const bookingScreen = await readFile('booking-screen.js', 'utf8');
 const drivers = htmlByFile.get('drivers.html');
 const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
+for (const expected of [
+  'Не удалось определить координаты одной из точек',
+  'Не удалось построить автомобильный маршрут.'
+]) {
+  if (!bookingScreen.includes(expected)) failures.push('booking-screen.js: missing route failure guidance ' + expected);
+}
 for (const expected of ['BASE_PRICE: 800', 'от <strong>800 тенге</strong>', "register('./service-worker.js', { updateViaCache: 'none' })", 'нажмите «Отправить»']) {
   if (!index.includes(expected)) failures.push('index.html: missing ' + expected);
 }
@@ -63,7 +70,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=86"'
+  'src="./client-orders.js?v=87"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -74,7 +81,6 @@ for (const expected of [
   'distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity)',
   'function isIntercityTaxiRoute(points)',
   'Справочные цены для ручной сверки.',
-  'buildTaxiGeocodingQuery(address, city)',
   'fetchWithTimeout(url, timeoutMs = 8000)',
   'getTaxiRatePoints()',
   'getTaxiRoutePoints()',
@@ -88,6 +94,10 @@ const taxiCitySelectStart = index.indexOf('<select id="taxiCitySelect"');
 const taxiCitySelectEnd = index.indexOf('</select>', taxiCitySelectStart);
 if (taxiCitySelectStart < 0 || taxiCitySelectEnd < 0 || /₸/.test(index.slice(taxiCitySelectStart, taxiCitySelectEnd))) {
   failures.push('index.html: fixed fares must not be shown in the destination selector');
+}
+if (index.includes('nominatim.openstreetmap.org')) failures.push('index.html: legacy public Nominatim fallback must not be used');
+if (!index.includes('attributionControl: true') || !index.includes('OpenStreetMap contributors') || !index.includes('photon.komoot.io')) {
+  failures.push('index.html: map must show OpenStreetMap and Photon attribution');
 }
 if (index.includes('calculateTaxiDatabaseFallback') || index.includes('Сумма тарифов из базы')) {
   failures.push('index.html: fixed fare fallback must not override road-distance pricing');
@@ -379,7 +389,7 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=85'",
+  "'./client-orders.js?v=87'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'
@@ -427,7 +437,7 @@ for (const testCase of [
   if (holiday && holiday.observed !== expectedObserved) failures.push(`holiday-calendar.js: ${year}-${month}-${day} observed flag is incorrect`);
 }
 for (const [name, appManifest, expectedStart] of [
-  ['site.webmanifest', manifest, '/landing-/'],
+  ['site.webmanifest', manifest, './'],
   ['drivers.webmanifest', driversManifest, './drivers.html'],
   ['food.webmanifest', foodManifest, './food.html'],
   ['shashlyk.webmanifest', shashlykManifest, './SHASHDVOR.html']
@@ -447,6 +457,7 @@ for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'd
 }
 
 const clientOrders = await readFile('client-orders.js', 'utf8');
+if (!clientOrders.includes("booking-core.js?v=91")) failures.push('client-orders.js: address formatter cache version is stale');
 const firebaseConfig = await readFile('firebase-config.js', 'utf8');
 const taxiApi = await readFile('taxi-api.js', 'utf8');
 const driverPortal = await readFile('driver-portal.js', 'utf8');

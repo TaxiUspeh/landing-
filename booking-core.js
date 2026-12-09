@@ -114,7 +114,7 @@ export function photonPoint(feature) {
   const displayCity = rawCity || settlementName || city;
   // A feature name is a street only when OSM identifies it as a road.
   // Names of schools, shops and other POIs must not become street names.
-  const street = p.street || ((p.osm_key === 'highway' || p.type === 'street') ? p.name : '') || '';
+  const street = p.street || (p.osm_key === 'highway' ? p.name : '') || '';
   if (!street && !city) return null;
   const isSettlement = !p.housenumber && (!street || (p.osm_key === 'place' && !p.street));
   return { city, address: [street, p.housenumber].filter(Boolean).join(', ') || displayCity, street, house: p.housenumber || '', lat, lon, country: p.countrycode || '', isSettlement, context: [p.district, p.state].filter(Boolean).join(', ') };
@@ -301,12 +301,7 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     reverse: (lat, lon) => request('/reverse', {
       lat: String(lat),
       lon: String(lon),
-      // Ask Photon for several nearby features: the first may be a POI
-      // without address fields while a later result identifies the street.
-      limit: '5'
-    }).then(points => points.sort((a, b) => {
-      const score = point => (point.street ? 100 : 0) + (point.house ? 20 : 0) + (point.city ? 10 : 0);
-      return score(b) - score(a);
-    }))
+      limit: '1'
+    })
   };
 }

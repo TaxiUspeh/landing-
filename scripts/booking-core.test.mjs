@@ -13,35 +13,6 @@ test('origin keeps the settlement, street and house separate; settlements cannot
   assert.equal(photonPoint({ geometry: { coordinates: [82, 190] } }), null);
 });
 
-test('reverse lookup checks multiple nearby features and prefers a named street', async () => {
-  const urls = [];
-  const geocoder = createGeocoder({
-    interval: 0,
-    fetcher: async url => {
-      urls.push(new URL(url));
-      return {
-        ok: true,
-        json: async () => ({
-          features: [
-            { geometry: { coordinates: [82.5342, 50.1355] }, properties: { osm_key: 'amenity', osm_value: 'shop', name: 'Магазин' } },
-            { geometry: { coordinates: [82.5343, 50.1356] }, properties: {
-              osm_key: 'highway', osm_value: 'residential', type: 'street',
-              name: 'Юбилейная көшесі', city: 'Белоусовка', countrycode: 'KZ'
-            } }
-          ]
-        })
-      };
-    }
-  });
-
-  const points = await geocoder.reverse(50.13558, 82.53429);
-  assert.equal(urls.length, 1);
-  assert.equal(urls[0].pathname, '/reverse');
-  assert.equal(urls[0].searchParams.get('limit'), '5');
-  assert.equal(points[0].street, 'Юбилейная көшесі');
-  assert.equal(points[0].city, 'Белоусовка');
-});
-
 test('same street in different cities remains distinguishable', () => {
   const first = photonPoint(feature('Белоусовка', 'Гоголя'));
   const second = photonPoint(feature('Усть-Каменогорск', 'Гоголя'));

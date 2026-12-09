@@ -2421,7 +2421,7 @@
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
         import { initBookingScreen } from "./booking-screen.js?v=94";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=2";
-        import { normalizeCity } from "./booking-core.js?v=90";
+        import { normalizeCity } from "./booking-core.js?v=91";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=79';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=78";
@@ -2964,13 +2964,6 @@
             };
         }
 
-        const TAXI_CITY_GEOCODING_NAMES = {
-            'Белоусовка': 'посёлок Белоусовка, Глубоковский район, Восточно-Казахстанская область, Казахстан',
-            'Усть-Каменогорск': 'Усть-Каменогорск, Восточно-Казахстанская область, Казахстан',
-            'Кшт': 'район КШТ, Усть-Каменогорск, Восточно-Казахстанская область, Казахстан',
-            'Аэропорт': 'Аэропорт Усть-Каменогорск, Восточно-Казахстанская область, Казахстан'
-        };
-        let taxiRouteCalculationId = 0;
         const TAXI_URBAN_AREA_NAMES = new Set(['Усть-Каменогорск', 'Кшт', 'Аэропорт', 'Защита', 'Аблакетка', 'Меновное', 'Ахмирово', 'Опытное поле']);
 
         function isIntercityTaxiRoute(points) {
@@ -2979,13 +2972,6 @@
                 return TAXI_URBAN_AREA_NAMES.has(city) ? 'Усть-Каменогорск' : city;
             }));
             return cities.size > 1;
-        }
-
-        function buildTaxiGeocodingQuery(address, city) {
-            const cityName = city || 'Белоусовка';
-            const location = TAXI_CITY_GEOCODING_NAMES[cityName]
-                || `${cityName}, Восточно-Казахстанская область, Казахстан`;
-            return `${address}, ${location}`;
         }
 
         function setTaxiRouteHint(message, tone = 'info') {
@@ -3010,15 +2996,9 @@
                 const parts = address.match(/(\d+\.\d+),\s*(\d+\.\d+)/);
                 if (parts && parts.length === 3) return { lat: parseFloat(parts[1]), lon: parseFloat(parts[2]) };
             }
-            if (window.bookingScreen) return window.bookingScreen.coordinates(address, city);
-            try {
-                const searchQuery = buildTaxiGeocodingQuery(address, city);
-                const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1`;
-                const response = await fetchWithTimeout(url);
-                if (!response.ok) return null;
-                const data = await response.json();
-                if (data && data.length > 0) return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
-            } catch (e) { console.warn("Geocoding failed:", e); }
+            if (window.bookingScreen?.coordinates) return window.bookingScreen.coordinates(address, city);
+            // Keep one public geocoder (Photon) for the booking flow. Do not
+            // silently switch to public Nominatim when the booking module is absent.
             return null;
         }
 
@@ -4002,11 +3982,12 @@
             if (!window.simMap) {
                 window.simMap = L.map('simulationMap', {
                     zoomControl: false,
-                    attributionControl: false
+                    attributionControl: true
                 }).setView(villageCenter, 14);
 
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 18
+                    maxZoom: 18,
+                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · поиск <a href="https://photon.komoot.io/">Photon</a>'
                 }).addTo(window.simMap);
                 L.control.zoom({ position: 'bottomright' }).addTo(window.simMap);
 

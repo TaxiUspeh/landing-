@@ -200,49 +200,32 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
     if (cache.has(url)) return cache.get(url);
 
-    // Wait for the shared Photon rate-limit queue before starting each network attempt.
-    // A single retry absorbs short-lived gateway/network failures without changing providers.
+    // Wait for the shared Photon rate-limit queue before starting the network deadline.
     const work = tail.catch(() => {}).then(async () => {
-      let attempt = 0;
+      const delay = interval - (Date.now() - lastRequest);
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
 
-      while (true) {
-        const delay = interval - (Date.now() - lastRequest);
-        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      lastRequest = Date.now();
+      const controller = new AbortController();
+      let timer;
+      const expiration = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Address lookup timed out'));
+        }, timeout);
+      });
+      const network = Promise.resolve().then(async () => {
+        const response = await fetcher(url, { signal: controller.signal });
+        if (!response.ok) throw new Error('Address service unavailable');
 
-        lastRequest = Date.now();
-        const controller = new AbortController();
-        let timer;
-        const expiration = new Promise((_, reject) => {
-          timer = setTimeout(() => {
-            controller.abort();
-            reject(new Error('Address lookup timed out'));
-          }, timeout);
-        });
-        const network = Promise.resolve().then(async () => {
-          const response = await fetcher(url, { signal: controller.signal });
-          if (!response.ok) {
-            const error = new Error('Address service unavailable');
-            error.status = response.status;
-            throw error;
-          }
+        const body = await response.json();
+        return (body.features || []).map(photonPoint).filter(Boolean);
+      });
 
-          const body = await response.json();
-          return (body.features || []).map(photonPoint).filter(Boolean);
-        });
-
-        try {
-          return await Promise.race([network, expiration]);
-        } catch (error) {
-          const retryable = [502, 503, 504].includes(error?.status)
-            || error instanceof TypeError
-            || error?.message === 'Address lookup timed out';
-          if (!retryable || attempt >= 1) throw error;
-
-          attempt++;
-          await new Promise(resolve => setTimeout(resolve, 500));
-        } finally {
-          clearTimeout(timer);
-        }
+      try {
+        return await Promise.race([network, expiration]);
+      } finally {
+        clearTimeout(timer);
       }
     });
 

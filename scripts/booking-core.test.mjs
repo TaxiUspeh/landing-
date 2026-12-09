@@ -173,6 +173,46 @@ test('reverse geocoding falls back to the street layer when the general Photon r
   assert.equal(results[0].street, 'Юбилейная улица');
 });
 
+test('reverse geocoding recovers a missing settlement from Photon city and locality layers', async () => {
+  const urls = [];
+  const geocoder = createGeocoder({
+    interval: 0,
+    fetcher: async url => {
+      const parsed = new URL(url);
+      urls.push(parsed);
+      if (parsed.searchParams.has('layer')) {
+        assert.deepEqual(parsed.searchParams.getAll('layer'), ['city', 'locality']);
+        return {
+          ok: true,
+          json: async () => ({
+            features: [{
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [82.533, 50.132] },
+              properties: { osm_key: 'place', name: 'Белоусовка', countrycode: 'KZ' }
+            }]
+          })
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          features: [{
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [82.533, 50.132] },
+            properties: { street: 'Ленина', countrycode: 'KZ' }
+          }]
+        })
+      };
+    }
+  });
+
+  const results = await geocoder.reverse(50.132, 82.533);
+  assert.equal(urls.length, 2);
+  assert.equal(results[0].street, 'Ленина');
+  assert.equal(results[0].city, 'Белоусовка');
+  assert.equal(results[0].address, 'Ленина');
+});
+
 test('empty Photon reverse responses are not cached and a later retry can recover', async () => {
   let calls = 0;
   const geocoder = createGeocoder({

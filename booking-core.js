@@ -200,30 +200,29 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
     const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
     if (cache.has(url)) return cache.get(url);
 
-    const controller = new AbortController();
-    let timer;
-
-    const expiration = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(new Error('Address lookup timed out'));
-      }, timeout);
-    });
-
     const work = tail.catch(() => {}).then(async () => {
       const delay = interval - (Date.now() - lastRequest);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-      if (controller.signal.aborted) throw new Error('Address lookup expired in queue');
 
-      lastRequest = Date.now();
-      const response = await fetcher(url, { signal: controller.signal });
-      if (!response.ok) throw new Error('Address service unavailable');
-
-      const body = await response.json();
-      return (body.features || []).map(photonPoint).filter(Boolean);
+      // The network deadline starts only when this request leaves the queue.
+      // Time spent waiting behind another Photon request must not expire it.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        lastRequest = Date.now();
+        const response = await fetcher(url, { signal: controller.signal });
+        if (!response.ok) throw new Error('Address service unavailable');
+        const body = await response.json();
+        return (body.features || []).map(photonPoint).filter(Boolean);
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('Address lookup timed out');
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
     });
 
-    const promise = Promise.race([work, expiration]).finally(() => clearTimeout(timer));
+    const promise = work;
     cache.set(url, promise);
     tail = promise;
     promise.catch(() => cache.delete(url));

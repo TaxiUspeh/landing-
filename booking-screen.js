@@ -569,7 +569,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
     const center = Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? `${query}, ${city}` : `${query}, Казахстан`;
     const broadQuery = `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;
@@ -629,24 +628,21 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       }
     }
 
-    // Search the selected locality first so a useful local match appears promptly.
-    const localPromise = geocoder.search(localQuery, center).catch(() => null);
-    // Keep a wider Kazakhstan search running as a fallback; it must not delay
-    // or erase a successful local result.
-    const broadPromise = city
-      ? geocoder.search(broadQuery, center).catch(() => null)
-      : localPromise;
-
-    const localResults = await localPromise;
+    // Use Photon /structured when the passenger selected a locality. This
+    // avoids a broad, duplicate /api request for every keystroke.
+    const localResults = await geocoder.search(query, center, city).catch(() => null);
     if (!current()) return;
     results = mergeResults(localResults || []);
-    renderResults(Boolean(city), localResults === null && !city);
+    renderResults(false, localResults === null);
 
-    if (!city) return;
-    const broadResults = await broadPromise;
-    if (!current()) return;
-    results = mergeResults(results, broadResults || []);
-    renderResults(false, localResults === null && broadResults === null);
+    // Fall back to a country-scoped free-text search only when the local
+    // structured lookup returned no usable result.
+    if (results.length === 0 && city) {
+      const broadResults = await geocoder.search(broadQuery, center).catch(() => null);
+      if (!current()) return;
+      results = mergeResults(broadResults || []);
+      renderResults(false, broadResults === null);
+    }
   }
 
 

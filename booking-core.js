@@ -311,17 +311,17 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         const hasStreet = points.some(point => point.street);
 
         // A general reverse result can contain only a settlement or POI.
-        // Ask Photon specifically for the nearest mapped street before server fallback.
+        // Ask Photon specifically for the nearest mapped street before returning available candidates.
         if (!hasStreet) {
           try {
             const streetPoints = await request('/reverse', { ...params, layer: 'street' });
             points = [...points, ...streetPoints];
           } catch {
-            // Continue to the shared server-side fallback.
+            // Keep any general candidates already received.
           }
         }
       } catch {
-        // Public Photon can time out with an empty response. Continue to Preview API.
+        // If public Photon is unavailable, keep the coordinate-only fallback in the booking UI.
       }
 
       const unique = new Map();

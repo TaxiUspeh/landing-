@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v114-photon-retry-osm-attribution';
+const CACHE_NAME = 'taxi-uspeh-v115-photon-queue-cancel';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -42,7 +42,7 @@ const APP_SHELL = [
   './styles/auction.css?v=51',
   './styles/tailwind.css',
   './styles/booking-screen.css?v=71',
-  './booking-screen.js?v=94',
+  './booking-screen.js?v=95',
   './taxi-api.js?v=2',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',

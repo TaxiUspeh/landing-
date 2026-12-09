@@ -207,19 +207,21 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       // The network deadline starts only when this request leaves the queue.
       // Time spent waiting behind another Photon request must not expire it.
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeout);
-      try {
+      let timer;
+      const expiration = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Address lookup timed out'));
+        }, timeout);
+      });
+      const network = (async () => {
         lastRequest = Date.now();
         const response = await fetcher(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Address service unavailable');
         const body = await response.json();
         return (body.features || []).map(photonPoint).filter(Boolean);
-      } catch (error) {
-        if (controller.signal.aborted) throw new Error('Address lookup timed out');
-        throw error;
-      } finally {
-        clearTimeout(timer);
-      }
+      })();
+      return Promise.race([network, expiration]).finally(() => clearTimeout(timer));
     });
 
     const promise = work;

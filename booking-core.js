@@ -197,7 +197,15 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
   let lastRequest = 0;
 
   function request(path, params, { timeoutMs = timeout, cacheTtlMs = 5 * 60 * 1000, signal } = {}) {
-    const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (Array.isArray(value)) {
+        for (const item of value) searchParams.append(key, String(item));
+      } else {
+        searchParams.set(key, String(value));
+      }
+    }
+    const url = `${baseUrl}${path}?${searchParams}`;
     const cached = cache.get(url);
     if (cached && cached.expiresAt === Infinity && cached.signal?.aborted) cache.delete(url);
     else if (cached && (cached.expiresAt === Infinity || cached.expiresAt > Date.now())) return cached.promise;
@@ -327,9 +335,9 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         limit: '5',
         lang: 'ru'
       };
-      // The UI gives reverse lookup 15 seconds. Two sequential Photon attempts
-      // must fit inside that budget, including the rate-limit gap.
-      const reverseTimeout = Math.min(timeout, 6000);
+      // The UI gives reverse lookup 15 seconds. Three sequential Photon attempts
+      // (general, street, locality/city) must fit inside that budget with queue gaps.
+      const reverseTimeout = Math.min(timeout, 4000);
       const reverseCacheTtl = 60 * 1000;
       let points = [];
       let primaryFailed = false;
@@ -342,20 +350,37 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         primaryFailed = true;
       }
 
-      // Try the street layer both when the general response is incomplete and
-      // when Photon times out. A failed first endpoint must not suppress fallback.
+      // Try the street layer when the general response has no street or failed.
       if (primaryFailed || !points.some(point => point.street)) {
         try {
           const streetPoints = await request('/reverse', { ...params, layer: 'street' }, {
             timeoutMs: reverseTimeout,
             cacheTtlMs: reverseCacheTtl
           });
-          const knownCity = points.find(point => point.city)?.city || '';
-          points = [...points, ...streetPoints.map(point =>
-            point.city || !knownCity ? point : { ...point, city: knownCity }
-          )];
+          points = [...points, ...streetPoints];
         } catch {
           // Keep any general candidates already received; coordinates remain authoritative.
+        }
+      }
+
+      // Photon may return a road without its parent settlement. Resolve the
+      // locality separately, then attach only the verified settlement name.
+      if (!points.some(point => point.city)) {
+        try {
+          const localityPoints = await request('/reverse', {
+            ...params,
+            layer: ['city', 'locality']
+          }, {
+            timeoutMs: reverseTimeout,
+            cacheTtlMs: reverseCacheTtl
+          });
+          const knownCity = localityPoints.find(point => point.city)?.city || '';
+          points = [
+            ...points.map(point => point.city || !knownCity ? point : { ...point, city: knownCity }),
+            ...localityPoints
+          ];
+        } catch {
+          // Address candidates remain usable even if locality lookup is unavailable.
         }
       }
 

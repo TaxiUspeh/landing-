@@ -1038,3 +1038,31 @@
 - Тест ожидал coordinate fallback через 150 мс при искусственном timeout 100 мс. После добавления одной повторной попытки fallback закономерно наступает позже: первая попытка + backoff 500 мс + вторая попытка.
 - Исправлен только тестовый интервал ожидания map fallback до 750 мс, чтобы он проверял завершение обеих попыток, а не промежуточное состояние.
 - Это не изменение поведения интерфейса сверх добавленного bounded retry. Полный CI запускается повторно после фикса.
+
+
+## Завершение 2026-12-09 — merge Photon retry в main
+
+### Слияние
+- PR #133 \`Diagnostics: cover Photon reverse results for reported map points\` объединён методом Squash.
+- Merge commit: \`bc9a06ffd520f675ee916928aa2e1859d063759a\`.
+- Main содержит изменения: ограниченный повтор transient Photon ошибок, regression tests по двум фактическим limit=1 ответам, обновлённые версии booking-screen/booking-core и Service Worker, обновлённый журнал.
+- В \`booking-core.js\`: одна повторная попытка для HTTP 502/503/504, сетевого TypeError и сетевого timeout. Повтор остаётся в общей очереди и не затрагивает прочие HTTP ошибки.
+- Cache busting: \`booking-core.js?v=89\`, \`booking-screen.js?v=95\`, Service Worker \`taxi-uspeh-v111-photon-retry\`.
+
+### Проверки
+- Pre-merge GitHub Actions run \`48348899497\`: SUCCESS — оба job \`check\` и \`customer-price-rules\`.
+- \`check\`: static site validation, полный Node.js suite, DOM/navigation tests — SUCCESS.
+- Post-merge run \`48349412984\`: job \`check\` — SUCCESS; на момент записи job \`customer-price-rules\` ещё выполнялся. Firestore Rules не менялись.
+- Main source проверен после merge: версия Service Worker v111 и \`booking-screen.js?v=95\` присутствуют.
+
+### Публикация и границы
+- GitHub Pages URL остаётся \`https://taxiuspeh.github.io/landing-/\`; сайт доступен по HTTP.
+- Отдельное подтверждение завершения нового Pages deployment workflow после merge пока не получено; не считать реальную публикацию скриптов полностью подтверждённой до проверки Pages.
+- Firebase Hosting LIVE \`https://taxiuspeh-76d55.web.app/\` не обновлялся.
+- Cloud Run, production Firestore Rules, тарифы, модель заказов и реальные заказы не менялись.
+
+### Следующий шаг
+1. Подтвердить завершение Pages deployment после merge.
+2. Пользователю открыть GitHub Landing с жёстким обновлением страницы (Ctrl+Shift+R) и проверить выбор двух точек на карте.
+3. Если улицы снова заменяются координатами, снять фактический \`/reverse\` request status, duration и response из DevTools Network; теперь в приложении есть одна bounded retry попытка.
+4. Firebase LIVE не обновлять без отдельного разрешения.

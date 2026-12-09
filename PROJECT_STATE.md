@@ -1087,3 +1087,6 @@
 - Добавлен regression test: при ошибке Photon reverse возвращает пустой список, не выдумывает адрес и оставляет координаты доступными форме.
 - Изменение выполняется только в ветке `fix/reverse-geocode-street-recovery`; PR #129 остаётся OPEN/UNMERGED. LIVE Hosting, production Taxi API, Cloud Run, Firestore, IAM и тарифы не менялись.
 - Следующий шаг: проверить новый CI и фактический diff; затем подготовить отдельную публикацию Firebase Preview и ручные тесты GPS/карты, Taxi/Delivery и дополнительных точек. До успешной Preview-проверки PR не объединять.
+
+
+- Дополнение к аудиту 09.12.2026: в `index.html` основной импорт `taxi-api.js` также переведён на `?v=2`, чтобы совпадать с версией в `booking-screen.js` и precache Service Worker. Это необходимо для согласованного cache-busting нового выбора API по hostname. Проверка нового CI выполняется на актуальном head; Firebase Preview пока не публиковался.

@@ -37,6 +37,7 @@ try {
  await window.bookingScreen.onLocation({coords:{latitude:50.1315,longitude:82.5315,accuracy:20}});
  assert.match(get('bookingFromValue').textContent,/Точка на карте:/);
  assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1315);
+ reverse=async()=>[settlement];
  const center={lat:50.132,lng:82.532};
  const marker={addTo(){return this;},setLatLng(){return this;}};
  window.L={marker:()=>marker,divIcon:()=>({})};

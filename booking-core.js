@@ -357,7 +357,10 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
             timeoutMs: reverseTimeout,
             cacheTtlMs: reverseCacheTtl
           });
-          points = [...points, ...streetPoints];
+          const knownCity = points.find(point => point.city)?.city || '';
+          points = [...points, ...streetPoints.map(point =>
+            point.city || !knownCity ? point : { ...point, city: knownCity }
+          )];
         } catch {
           // Keep any general candidates already received; coordinates remain authoritative.
         }

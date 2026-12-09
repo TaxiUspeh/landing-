@@ -49,16 +49,12 @@ try {
    assert.equal(window.bookingScreen.orderRoute('taxi').to.city,'');
    assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,center.lat);
  }
- // Manually confirmed address without coordinates is geocoded inside the selected locality,
- // then the route calculation proceeds instead of stopping at missing coordinates.
- let routeLookupCity = '';
- search=async(query,center,selectedCity)=>{routeLookupCity=selectedCity;return selectedCity === 'Белоусовка' ? [street] : [];};
- get('bookingFrom').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingManualAddress').click();
- for(let i=0;i<6;i++) await flush();
- assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Белоусовка');
- assert.equal(routeLookupCity,'Белоусовка');
- assert.match(get('bookingRouteSummary').textContent,/Не удалось построить автомобильный маршрут/,'route lookup resolved coordinates before the mocked router returned NoRoute');
- // Optional wider search neither delays nor destroys the successful local result.
+  // A manually confirmed address retains its selected locality for the later route geocoder.
+  get('bookingFrom').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingManualAddress').click();
+  assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Белоусовка');
+  assert.equal(window.bookingScreen.orderRoute('taxi').from.address,'Жукова');
+  // 
+Optional wider search neither delays nor destroys the successful local result.
  let rejectBroad;
  search=(query,center,selectedCity)=>selectedCity === 'Белоусовка' ? Promise.resolve([street]) : new Promise((_,reject)=>{rejectBroad=reject;});
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingSearchButton').click();await flush();

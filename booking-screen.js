@@ -875,7 +875,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
-    const result = await within(geocoder.search(`${address}, ${city}, Казахстан`), 7000, []);
+    const result = await within(geocoder.search(address, undefined, city), 7000, []);
     // Do not silently route to a similarly named street in another settlement.
     const point = result.find(p => (!p.country || p.country.toLowerCase() === 'kz')
       && deliveryCityKey(p.city) === deliveryCityKey(city));

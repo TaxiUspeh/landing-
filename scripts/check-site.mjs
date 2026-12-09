@@ -41,7 +41,6 @@ const drivers = htmlByFile.get('drivers.html');
 const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
-if (!clientOrders.includes("booking-core.js?v=91")) failures.push('client-orders.js: address formatter cache version is stale');
 for (const expected of [
   'Не удалось определить координаты одной из точек',
   'Не удалось построить автомобильный маршрут.'
@@ -390,7 +389,7 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=85'",
+  "'./client-orders.js?v=87'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'
@@ -458,6 +457,7 @@ for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'd
 }
 
 const clientOrders = await readFile('client-orders.js', 'utf8');
+if (!clientOrders.includes("booking-core.js?v=91")) failures.push('client-orders.js: address formatter cache version is stale');
 const firebaseConfig = await readFile('firebase-config.js', 'utf8');
 const taxiApi = await readFile('taxi-api.js', 'utf8');
 const driverPortal = await readFile('driver-portal.js', 'utf8');

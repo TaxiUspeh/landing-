@@ -196,9 +196,11 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
   let tail = Promise.resolve();
   let lastRequest = 0;
 
-  function request(path, params) {
+  function request(path, params, { timeoutMs = timeout, cacheTtlMs = 5 * 60 * 1000 } = {}) {
     const url = `${baseUrl}${path}?${new URLSearchParams(params)}`;
-    if (cache.has(url)) return cache.get(url);
+    const cached = cache.get(url);
+    if (cached && (cached.expiresAt === Infinity || cached.expiresAt > Date.now())) return cached.promise;
+    if (cached) cache.delete(url);
 
     const controller = new AbortController();
     let timer;
@@ -215,7 +217,7 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         timer = setTimeout(() => {
           controller.abort();
           reject(new Error('Address lookup timed out'));
-        }, timeout);
+        }, timeoutMs);
       });
       const response = await Promise.race([
         fetcher(url, { signal: controller.signal }),
@@ -227,11 +229,22 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
       return (body.features || []).map(photonPoint).filter(Boolean);
     });
 
-    const promise = work.finally(() => clearTimeout(timer));
-    cache.set(url, promise);
-    tail = promise;
-    promise.catch(() => cache.delete(url));
+    const promise = work.then(points => {
+      // Keep successful results briefly, but never pin an empty response for the
+      // whole page session: Photon may recover on the next attempt.
+      if (points.length) {
+        cache.set(url, { promise: Promise.resolve(points), expiresAt: Date.now() + cacheTtlMs });
+      } else {
+        cache.delete(url);
+      }
+      return points;
+    }).catch(error => {
+      cache.delete(url);
+      throw error;
+    }).finally(() => clearTimeout(timer));
 
+    cache.set(url, { promise, expiresAt: Infinity });
+    tail = promise;
     if (cache.size > 120) cache.delete(cache.keys().next().value);
     return promise;
   }
@@ -305,23 +318,36 @@ export function createGeocoder({ fetcher = globalThis.fetch, baseUrl = 'https://
         limit: '5',
         lang: 'ru'
       };
+      // The UI gives reverse lookup 15 seconds. Two sequential Photon attempts
+      // must fit inside that budget, including the rate-limit gap.
+      const reverseTimeout = Math.min(timeout, 6000);
+      const reverseCacheTtl = 60 * 1000;
       let points = [];
+      let primaryFailed = false;
       try {
-        points = await request('/reverse', params);
-        const hasStreet = points.some(point => point.street);
-
-        // A general reverse result can contain only a settlement or POI.
-        // Ask Photon specifically for the nearest mapped street before returning available candidates.
-        if (!hasStreet) {
-          try {
-            const streetPoints = await request('/reverse', { ...params, layer: 'street' });
-            points = [...points, ...streetPoints];
-          } catch {
-            // Keep any general candidates already received.
-          }
-        }
+        points = await request('/reverse', params, {
+          timeoutMs: reverseTimeout,
+          cacheTtlMs: reverseCacheTtl
+        });
       } catch {
-        // If public Photon is unavailable, keep the coordinate-only fallback in the booking UI.
+        primaryFailed = true;
+      }
+
+      // Try the street layer both when the general response is incomplete and
+      // when Photon times out. A failed first endpoint must not suppress fallback.
+      if (primaryFailed || !points.some(point => point.street)) {
+        try {
+          const streetPoints = await request('/reverse', { ...params, layer: 'street' }, {
+            timeoutMs: reverseTimeout,
+            cacheTtlMs: reverseCacheTtl
+          });
+          const knownCity = points.find(point => point.city)?.city || '';
+          points = [...points, ...streetPoints.map(point =>
+            point.city || !knownCity ? point : { ...point, city: knownCity }
+          )];
+        } catch {
+          // Keep any general candidates already received; coordinates remain authoritative.
+        }
       }
 
       const unique = new Map();

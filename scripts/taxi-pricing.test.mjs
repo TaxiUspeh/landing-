@@ -11,7 +11,7 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const slice = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 const source = slice('        const CONFIG =', '        window.initLuckyMode')
   .match(/const CONFIG = ([\s\S]*?);/)[0];
-const routeTypeSource = slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
+const routeTypeSource = slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function setTaxiRouteHint');
 const pricingSource = slice('        let taxiFareSnapshot = null;', '        const debouncedOSRM = debounce(')
   + slice('        window.updateTaxiPrice = function()', '        const deliveryPricing = createDeliveryPricing(');
 const statusSource = slice('        const SIM_KEY =', '        function debounce(func, timeout = 1000)');

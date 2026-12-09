@@ -19,19 +19,20 @@ jobs:
       - name: Probe Photon from a separate hosted runner
         shell: bash
         run: |
-          set +e
-          echo "RUNNER_OS=\${{ runner.os }}"
-          for item in \
-            "STATUS|https://photon.komoot.io/status" \
-            "FORWARD|https://photon.komoot.io/api/?q=Юбилейная%2C%20Белоусовка&limit=2&lat=50.132&lon=82.533"; do
-            label="\${item%%|*}"
-            url="\${item#*|}"
-            echo "===== $label ====="
-            curl --silent --show-error --location --connect-timeout 5 --max-time 15 \
-              --output /tmp/photon-body.txt \
-              --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_SECONDS=%{time_total}\nREMOTE_IP=%{remote_ip}\n' \
-              "$url"
-            echo "CURL_EXIT=$?"
-            head -c 500 /tmp/photon-body.txt 2>/dev/null || true
-            echo
-          done
+          echo "RUNNER_OS=${{ runner.os }}"
+          echo "===== STATUS ====="
+          curl --silent --show-error --location --connect-timeout 5 --max-time 15 \
+            --output /tmp/photon-status.txt \
+            --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_SECONDS=%{time_total}\nREMOTE_IP=%{remote_ip}\n' \
+            "https://photon.komoot.io/status"
+          echo "CURL_EXIT=$?"
+          head -c 500 /tmp/photon-status.txt 2>/dev/null || true
+          echo
+          echo "===== FORWARD SEARCH ====="
+          curl --silent --show-error --location --connect-timeout 5 --max-time 15 \
+            --output /tmp/photon-forward.txt \
+            --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_SECONDS=%{time_total}\nREMOTE_IP=%{remote_ip}\n' \
+            "https://photon.komoot.io/api/?q=Юбилейная%2C%20Белоусовка&limit=2&lat=50.132&lon=82.533"
+          echo "CURL_EXIT=$?"
+          head -c 500 /tmp/photon-forward.txt 2>/dev/null || true
+          echo

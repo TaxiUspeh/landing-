@@ -1,12 +1,12 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
-import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates, within } from './booking-route.js?v=78';
+import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
 import { createPriceControl } from './customer-price-control.js?v=78';
 import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=87';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=88';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -798,7 +798,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await within(geocoder.reverse(coordinates.lat, coordinates.lon), 8500, []);
+      const results = await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -821,7 +821,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await within(geocoder.reverse(lat, lon), 8500, []);
+      const results = await geocoder.reverse(lat, lon).catch(() => []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];
@@ -862,7 +862,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
-    const result = await within(geocoder.search(`${address}, ${city}, Казахстан`), 7000, []);
+    const result = await geocoder.search(`${address}, ${city}, Казахстан`).catch(() => []);
     // Do not silently route to a similarly named street in another settlement.
     const point = result.find(p => (!p.country || p.country.toLowerCase() === 'kz')
       && deliveryCityKey(p.city) === deliveryCityKey(city));

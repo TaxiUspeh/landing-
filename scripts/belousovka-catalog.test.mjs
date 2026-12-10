@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js";
 
-test("Belousovka catalog contains the original 50 streets and 19 shops plus deduplicated additions", () => {
+test("Belousovka catalog contains deduplicated local streets, shops and places", () => {
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 75);
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 45);
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 25);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 23);
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.every(item => item.city === "Белоусовка"));
 });
 
@@ -29,11 +29,12 @@ test("shop aliases merge duplicate names and preserve branch hints", () => {
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.some(item => item.kind === "shop" && item.name === "1000 мелочей"));
 });
 
-test("institutions and local objects are searchable", () => {
+test("local institutions and objects are searchable; external settlements are not local objects", () => {
   assert.equal(findBelousovkaSuggestions("Казпоч")[0].kind, "place");
   assert.equal(findBelousovkaSuggestions("школа 1")[0].name, "Школа № 1");
   assert.equal(findBelousovkaSuggestions("Суши Бамбук кафе")[0].name, "Суши Бамбук");
-  assert.equal(findBelousovkaSuggestions("Усть-Камен")[0].name, "Усть-Каменогорск");
+  assert.deepEqual(findBelousovkaSuggestions("Усть-Камен"), []);
+  assert.deepEqual(findBelousovkaSuggestions("Глубокое"), []);
 });
 
 test("canonical entries are unique within each category", () => {

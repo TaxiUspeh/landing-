@@ -1194,3 +1194,18 @@
 - В каждом workflow оба job (`check`, `customer-price-rules`) завершились SUCCESS.
 - PR #134 остаётся открытым и не слитым; GitHub сообщает `mergeable=true`.
 - Ожидается только явное разрешение пользователя на merge. После merge проверка реального сайта и публикация выполняются вместе с пользователем; не выполнять Firebase deploy без отдельного согласования.
+
+
+## Post-merge состояние — адресный каталог Белоусовки (2026-12-10)
+
+- PR #134 `Add Belousovka local address suggestions` успешно слит в `main`.
+- Merge commit: `ffc60623b4bf9b510e9d6372faca548784b9a40d`.
+- PR содержал 13 файлов; feature HEAD перед merge: `4fd236f5c0d7ddf9dbd18aae747c8bc81f736793`.
+- Post-merge GitHub Actions на merge commit `ffc60623...`: `check` — SUCCESS; `customer-price-rules` — SUCCESS.
+- GitHub Pages build и deploy workflow для merge commit завершился SUCCESS. Страница доступна: https://taxiuspeh.github.io/landing-/.
+- Проверка HTML GitHub Pages подтвердила доступность основной страницы и формы заказа. Полный интерактивный тест браузера (ввод адреса, подсказки каталога, выбор Photon/карты) ещё предстоит провести вместе с пользователем.
+- Firebase Hosting `https://taxiuspeh-76d55.web.app/` автоматически не обновлялся и на момент записи не был развёрнут. Пользователь подтвердил намерение проверить сайт; следующий шаг — отдельный deploy только Hosting из чистой рабочей копии merge commit, не затрагивая незакоммиченные изменения в `~/landing-`.
+- Не выполнять deploy Firestore Rules, Functions или Cloud Run. Для теста каталога нужен только Firebase Hosting.
+- Производственный проезд остаётся текстовой подсказкой без координат; отдельный координатный справочник не создавался.
+- Если LIVE Hosting после проверки потребуется вернуть к прежнему состоянию, сначала сверить фактическую предыдущую Hosting release; не предполагать, что она совпадает с GitHub base commit.
+- Следующий шаг: подготовить чистую временную рабочую копию `ffc60623...`, выполнить только `firebase deploy --only hosting --project taxiuspeh-76d55`, затем вместе с пользователем проверить форму на LIVE-сайте. Реальные тестовые заказы не отправлять без отдельного согласования.

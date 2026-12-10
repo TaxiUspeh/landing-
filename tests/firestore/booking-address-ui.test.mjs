@@ -71,5 +71,19 @@ try {
  let resolveSearch;search=()=>new Promise(resolve=>{resolveSearch=resolve;});
  get('bookingSearchInput').value='У поворота';get('bookingSearchButton').click();await flush();get('bookingManualAddress').click();resolveSearch([street]);await flush();
  assert.equal(get('bookingToValue').textContent,'У поворота, Белоусовка');assert.equal(get('bookingPicker').hidden,true);
+ // Local Belousovka names appear immediately without geocoder coordinates.
+ get('bookingTo').click();
+ get('bookingSearchCity').value='Белоусовка';
+ get('bookingSearchInput').value='перекрест';
+ get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
+ assert.equal(get('bookingCatalogSuggestions').children.length,1);
+ assert.match(get('bookingCatalogSuggestions').textContent,/Перекрёсток/);
+ get('bookingCatalogSuggestions').firstElementChild.click();
+ assert.equal(get('bookingSearchInput').value,'Перекрёсток');
+ assert.equal(get('bookingCatalogSuggestions').hidden,true);
+ search=async()=>[];
+ get('bookingSearchButton').click();await flush();await flush();
+ assert.ok(calls.includes('Перекрёсток, Белоусовка'),'selected local name is resolved by the existing Photon search');
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
  console.log('PASS: slow geocoder, settlement labels, exact GPS/map points, no-address fallback, partial search results, Kazakh search and manual input races');
 } finally {dom.window.close();}

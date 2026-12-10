@@ -23,7 +23,7 @@ try {
   console.log('DIAG pause-test: owner resume'); await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'searching');
   console.log('DIAG pause-test: stranger denied'); await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
-  console.log('DIAG pause-test: seed delivery'); await make('delivery',{serviceType:'delivery'});
+  console.log('DIAG pause-test: seed delivery'); await make('delivery',{serviceType:'delivery',serviceDetails:{store:'Магазин',items:'Продукты'},...offerFields(2200,null,'delivery',priceSettings(),'delivery_local'),priceUpdatedAt:serverTimestamp(),routeDistanceMeters:null});
   console.log('DIAG pause-test: delivery denied'); await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));
   console.log('DIAG pause-test: seed cancel-paused'); await make('cancel-paused');
   console.log('DIAG pause-test: pause cancel-paused'); await updateDoc(doc(client,'orders','cancel-paused'),{status:'search_paused',updatedAt:serverTimestamp()});

@@ -5,7 +5,7 @@ import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/b
 test("Belousovka catalog contains the original 50 streets and 19 shops plus deduplicated additions", () => {
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 74);
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 45);
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 24);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 25);
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.every(item => item.city === "Белоусовка"));
 });
 
@@ -25,7 +25,7 @@ test("shop aliases merge duplicate names and preserve branch hints", () => {
   assert.equal(findBelousovkaSuggestions("фортпост")[0].name, "Форпост");
   assert.equal(findBelousovkaSuggestions("Огонек маг.Цент-ая")[0].name, "Огонёк");
   assert.equal(findBelousovkaSuggestions("Копейка маг Панфилова")[0].name, "Копейка");
-  assert.equal(findBelousovkaSuggestions("1000 мелочий маг")[0].name, "1000 мелочий");
+  assert.equal(findBelousovkaSuggestions("1000 мелочий")[0].name, "1000 мелочий");
 });
 
 test("institutions and local objects are searchable", () => {

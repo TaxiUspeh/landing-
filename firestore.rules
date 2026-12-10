@@ -929,14 +929,14 @@ service cloud.firestore {
             && data.priceText == string(data.proposedPrice) + ' ₸' && data.auctionRound == 1)
           : kind == 'soberDriver' ? (details is map
             && details.keys().hasOnly(['carModel', 'transmission'])
-            && details.carModel is string
-            && details.carModel.size() > 0 && details.carModel.size() <= 120
-            && details.transmission in ['manual', 'automatic'])
+            && details.get('carModel', '') is string
+            && details.get('carModel', '').size() > 0 && details.get('carModel', '').size() <= 120
+            && details.get('transmission', '') in ['manual', 'automatic'])
           : (details is map
             && details.keys().hasOnly(['store', 'items'])
-            && details.store is string && details.store.size() <= 160
-            && details.items is string
-            && details.items.size() > 0 && details.items.size() <= 700))
+            && details.get('store', '') is string && details.get('store', '').size() <= 160
+            && details.get('items', '') is string
+            && details.get('items', '').size() > 0 && details.get('items', '').size() <= 700))
         && data.createdAt == request.time
         && data.updatedAt == request.time;
     }

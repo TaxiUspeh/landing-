@@ -1175,6 +1175,14 @@
 - Проверки push workflow на текущем HEAD завершились SUCCESS: `check` и `customer-price-rules`.
 - В job `check`: static site check, 149 Node.js tests (149 PASS / 0 FAIL), UI DOM regression checks; сценарий `booking-address-ui` подтвердил Photon search, fallback на карту, ручной адрес и подсказки каталога.
 - В job `customer-price-rules`: Firestore Emulator v1.22.0 regression suite завершилась SUCCESS; 15 carpool checks и order rule coverage прошли.
-- Дополнительный workflow, запущенный событием pull_request для PR #134, выполняется; его финальный результат необходимо проверить перед запросом разрешения на merge.
+- Дополнительный workflow, запущенный событием pull_request для PR #134, завершился SUCCESS: оба job (`check` и `customer-price-rules`) успешны.
 - Ручная проверка в реальном браузере и проверка на LIVE-сайте запланированы вместе с пользователем после согласованного merge. До отдельного разрешения не выполнять merge, Firebase Hosting deploy или публикацию GitHub Pages.
 - Ветку `main`, локальные незакоммиченные изменения пользователя и Firestore diagnostics не изменять.
+
+
+### Финальная сверка перед запросом разрешения на merge
+- Последний зафиксированный HEAD: `284608ef8633ac924c6a5abc76b81e6788177e0f`.
+- На этом HEAD оба запуска проверки (push и pull_request) завершились SUCCESS; все четыре job `check` / `customer-price-rules` — SUCCESS.
+- PR #134 открыт, не слит, GitHub сообщает `mergeable=true`; review threads отсутствуют.
+- Сравнение PR с `main`: 52 коммита, 13 файлов; ветка не отстаёт от base.
+- Автоматические проверки завершены. Следующий шаг — получить от пользователя явное разрешение на merge. После merge отдельно согласовать и провести проверку публикации/реального сайта вместе с пользователем.

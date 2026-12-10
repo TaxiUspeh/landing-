@@ -35,6 +35,13 @@ test("institutions and local objects are searchable", () => {
   assert.equal(findBelousovkaSuggestions("Усть-Камен")[0].name, "Усть-Каменогорск");
 });
 
+test("canonical entries are unique within each category", () => {
+  for (const kind of ["street", "shop", "place"]) {
+    const names = BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === kind).map(item => item.name.toLocaleLowerCase("ru").replace(/ё/g, "е"));
+    assert.equal(new Set(names).size, names.length, `duplicate canonical name in ${kind}`);
+  }
+});
+
 test("catalog entries never invent coordinates", () => {
   for (const query of ["огонек", "больница", "Газовая"]) {
     const item = findBelousovkaSuggestions(query)[0];

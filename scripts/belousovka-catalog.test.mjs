@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js";
 
 test("Belousovka catalog contains deduplicated local streets, shops and places", () => {
@@ -52,4 +53,12 @@ test("catalog entries never invent coordinates", () => {
     assert.equal("lon" in item, false);
   }
   assert.deepEqual(findBelousovkaSuggestions("x"), []);
+});
+
+test("browser preview stays isolated from production services", () => {
+  const page = readFileSync(new URL("../preview/belousovka-catalog.html", import.meta.url), "utf8");
+  assert.match(page, /\.\.\/data\/belousovka-catalog\.js/);
+  assert.doesNotMatch(page, /firebase|firestore|taxi-api|photon|serviceWorker|navigator\.geolocation|fetch\s*\(/i);
+  assert.match(page, /не отправляет заказы/i);
+  assert.match(page, /координаты не подтверждены/i);
 });

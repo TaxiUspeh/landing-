@@ -148,7 +148,6 @@
 - В Service Worker подтверждены актуальные версии JS/CSS и CACHE_NAME v104.
 - node --check booking-screen.js и service-worker.js прошли.
 - git diff --check прошёл.
-
 ### Публикация и ограничения
 - Firebase Preview channel: taxi-osrm-api-test-20261126.
 - Preview URL: https://taxiuspeh-76d55--taxi-osrm-api-test-20261126-dwouvm57.web.app/
@@ -297,8 +296,7 @@
 
 ### Грузовые заказы
 - Изучены cargo-fare.js, cargo-controls.js, cargo-work.js, driver-portal.js, dispatcher.js и соответствующие правила Firestore.
-- Базовая стоимость: 6000 ₸, ставка дополнительного километража: 250 ₸/км.
-- Отчёт водителя о километраже отделён от подтверждения диспетчером.
+- Базовая стоимость: 6000 ₸, ставка дополнительного километража: 250 ₸/км.- Отчёт водителя о километраже отделён от подтверждения диспетчером.
 - Итоговая стоимость и финансовые поля защищены проверками Firestore Rules.
 - Завершение зависит от подтверждения километража, когда оно требуется.
 - Полный реальный браузерный сценарий грузового заказа в этой сессии не выполнялся.
@@ -447,8 +445,7 @@
 - Push изменений в GitHub не выполнялся.
 
 ### Следующий шаг
-- Проверить итоговый локальный коммит.
-- Отдельно согласовать push в `origin/main`.
+- Проверить итоговый локальный коммит.- Отдельно согласовать push в `origin/main`.
 - Затем продолжить аудит полного цикла заказа на тестовом контуре.
 
 ## Сессия 2026-11-28 — Расширение общего набора тестов карпулинга
@@ -597,8 +594,7 @@
 ### Следующий обязательный шаг
 1. Запустить CI именно на текущем head `24e47917d4fcb7264bf94395510cf228a1fe5218`, чтобы получить результаты full-order direct-field probes.
 2. Если direct-field тесты на полном payload проходят штатно, а `.get()` / `.diff()` остаются evaluator errors, изолировать каждую конструкцию и проверить безопасную замену в Rules.
-3. Если direct-field full-order тоже даёт evaluator error, искать причину в payload / timestamp transforms / тестовом контексте, а не в `.get()` / `.diff()`.
-4. Не сливать PR и не развёртывать правила, пока все негативные сценарии не завершаются штатным отказом и полный набор регрессии не пройдёт.
+3. Если direct-field full-order тоже даёт evaluator error, искать причину в payload / timestamp transforms / тестовом контексте, а не в `.get()` / `.diff()`.4. Не сливать PR и не развёртывать правила, пока все негативные сценарии не завершаются штатным отказом и полный набор регрессии не пройдёт.
 
 ### Текущие границы
 - Текущий head ветки: `24e47917d4fcb7264bf94395510cf228a1fe5218`.
@@ -747,8 +743,7 @@
 ### Итоговый CI run #884
 - Workflow: https://github.com/TaxiUspeh/landing-/actions/runs/47842962836
 - Оба job SUCCESS: check и customer-price-rules.
-- Изоляционный тест снова проходит после восстановления единственного блока /orders.
-- Все 11 CREATE checks и все 3 UPDATE denial checks прошли.
+- Изоляционный тест снова проходит после восстановления единственного блока /orders.- Все 11 CREATE checks и все 3 UPDATE denial checks прошли.
 - Все шесть типов CREATE прошли: taxi, delivery, auction, soberDriver, cargo, assistance.
 - Регрессии: 13 auction, 13 completion, 10 vehicle category, 40 driver finance, 15 carpool checks; customer-pricing и driver-push также прошли.
 - Coverage snapshots сняты отдельно после isolation, create, update, auction, completion, finance и полного набора. assert-order-rule-coverage.mjs подтвердил покрытие CREATE dispatcher всех шести serviceType, UPDATE denial, auction, completion и dispatcher/finance source paths.
@@ -896,7 +891,6 @@
 - После обновления журнала повторно проверить CI на последнем commit, затем объединить PR #128 и проверить автоматическую публикацию GitHub Pages.
 - Firebase Hosting LIVE требует отдельного запуска Firebase CLI из Cloud Shell; доступного Cloud Shell connector в этой сессии нет.
 - Production Functions не развёртывать без отдельного явного согласования: обработчик принимает реальные события создания заказов.
-
 
 ## Завершение сессии 2026-12-08 — публикация восстановления push водителя
 
@@ -1048,7 +1042,6 @@
 - Main содержит изменения: ограниченный повтор transient Photon ошибок, regression tests по двум фактическим limit=1 ответам, обновлённые версии booking-screen/booking-core и Service Worker, обновлённый журнал.
 - В \`booking-core.js\`: одна повторная попытка для HTTP 502/503/504, сетевого TypeError и сетевого timeout. Повтор остаётся в общей очереди и не затрагивает прочие HTTP ошибки.
 - Cache busting: \`booking-core.js?v=89\`, \`booking-screen.js?v=95\`, Service Worker \`taxi-uspeh-v111-photon-retry\`.
-
 ### Проверки
 - Pre-merge GitHub Actions run \`48348899497\`: SUCCESS — оба job \`check\` и \`customer-price-rules\`.
 - \`check\`: static site validation, полный Node.js suite, DOM/navigation tests — SUCCESS.
@@ -1197,7 +1190,6 @@
 
 
 ## Post-merge состояние — адресный каталог Белоусовки (2026-12-10)
-
 - PR #134 `Add Belousovka local address suggestions` успешно слит в `main`.
 - Merge commit: `ffc60623b4bf9b510e9d6372faca548784b9a40d`.
 - PR содержал 13 файлов; feature HEAD перед merge: `4fd236f5c0d7ddf9dbd18aae747c8bc81f736793`.
@@ -1209,3 +1201,15 @@
 - Производственный проезд остаётся текстовой подсказкой без координат; отдельный координатный справочник не создавался.
 - Если LIVE Hosting после проверки потребуется вернуть к прежнему состоянию, сначала сверить фактическую предыдущую Hosting release; не предполагать, что она совпадает с GitHub base commit.
 - Следующий шаг: подготовить чистую временную рабочую копию `ffc60623...`, выполнить только `firebase deploy --only hosting --project taxiuspeh-76d55`, затем вместе с пользователем проверить форму на LIVE-сайте. Реальные тестовые заказы не отправлять без отдельного согласования.
+
+## Публикация адресного каталога в Firebase LIVE — проверка пользователя (2026-12-10)
+
+- Пользователь выполнил публикацию из отдельной чистой Git worktree, созданной на commit `f80305d8e0af48db2b2ea1b29f12aad6d93341bd`.
+- Команда: `firebase deploy --only hosting --project taxiuspeh-76d55`.
+- Firebase CLI: 15.37.0.
+- Firebase Hosting нашёл и загрузил 87 файлов; upload, version finalization и release завершились успешно (`Deploy complete!`).
+- Опубликованный адрес: https://taxiuspeh-76d55.web.app/.
+- Пользователь проверил обновлённый LIVE-сайт в браузере и подтвердил: «Всё работает, всё отлично». Это подтверждает успешную ручную проверку пользовательского сценария после публикации.
+- Деплой был выполнен дважды из одного и того же чистого commit; оба завершились успешно. Это не меняет состав опубликованного кода.
+- В рамках публикации обновлялся только Firebase Hosting. Firestore Rules, Firebase Functions и Cloud Run не развёртывались.
+- Код после публикации не менялся. Следующий шаг: при следующей работе продолжать с актуального `main`; не повторять деплой и проверку адресного каталога без причины.

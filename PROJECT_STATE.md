@@ -1223,4 +1223,6 @@
 - Если клиент уже ввёл допустимую собственную цену, кнопка заказа остаётся доступной во время pending/error автоматического расчёта; существующий приоритет ручной цены не меняется.
 - Обновлены cache-busting ссылки `booking-screen.js?v=97` и Service Worker cache `taxi-uspeh-v113-booking-price-states`.
 - Добавлены DOM regression assertions в `tests/firestore/compact-booking-ui.test.mjs` для pending, error, success и ручного предложения цены во время pending.
-- Проверки CI и ручной визуальный просмотр PR ещё не выполнены. Не выполнять merge, Firebase deploy или публикацию LIVE без отдельного подтверждения.
+- GitHub Actions run `48531342844` на HEAD `30662f1c5f705daf424fc8e5c84cbcf17e47448e`: job `check` завершился SUCCESS, включая `compact-booking-ui.test.mjs`; job `customer-price-rules` оставался IN_PROGRESS при последней проверке. После завершения сверить итог обоих job.
+- В репозитории нет PR workflow для интерактивного preview deployment: `.github/workflows/check-site.yml` выполняет проверки, но не публикует сайт. Для ручного браузерного просмотра нужно развернуть эту ветку в отдельный Firebase Hosting Preview Channel (не LIVE) из Cloud Shell.
+- Не выполнять merge, Firebase LIVE deploy или публикацию GitHub Pages без отдельного подтверждения.

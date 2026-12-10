@@ -25,6 +25,9 @@ try {
   await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
   await make('delivery',{serviceType:'delivery'});
   await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make('cancel-paused');
+  await updateDoc(doc(client,'orders','cancel-paused'),{status:'search_paused',updatedAt:serverTimestamp()});
+  await assertSucceeds(updateDoc(doc(client,'orders','cancel-paused'),{status:'cancelled',cancelledBy:'client',cancelledAt:serverTimestamp(),updatedAt:serverTimestamp()}));
   await accept();
   await assertFails(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
  });

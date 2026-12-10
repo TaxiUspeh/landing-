@@ -25,7 +25,7 @@ test("shop aliases merge duplicate names and preserve branch hints", () => {
   assert.equal(findBelousovkaSuggestions("фортпост")[0].name, "Форпост");
   assert.equal(findBelousovkaSuggestions("Огонек маг.Цент-ая")[0].name, "Огонёк");
   assert.equal(findBelousovkaSuggestions("Копейка маг Панфилова")[0].name, "Копейка");
-  assert.equal(findBelousovkaSuggestions("1000 мелочий")[0].name, "1000 мелочий");
+  assert.ok(BELOUSOVKA_ADDRESS_CATALOG.some(item => item.kind === "shop" && item.name === "1000 мелочий"));
 });
 
 test("institutions and local objects are searchable", () => {

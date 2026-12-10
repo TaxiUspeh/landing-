@@ -100,13 +100,23 @@ assert.equal(get('bookingSubmit').disabled,false,'Online button is released afte
 // Price readiness gates the actual visible button; a failed route offers a call.
 let fareState='pending'; window.getTaxiPriceState=()=>fareState;
 get('taxiPriceEstimate').textContent='Рассчитываем стоимость…'; await flush();
-assert.equal(get('bookingSubmit').disabled,true); assert.equal(get('bookingSubmit').textContent,'Рассчитываем стоимость…');
+assert.equal(get('bookingSubmit').disabled,true); assert.equal(get('bookingSubmit').hidden,true);
+assert.equal(get('bookingPrice').textContent,'Рассчитываем стоимость…');
+assert.equal(get('bookingPrice').hidden,false,'Pending status remains in the existing price field');
+assert.equal(get('bookingPrice').classList.contains('is-calculating'),true,'Pending fare is highlighted directly');
 get('bookingSubmit').click();assert.equal(sent,1);
 fareState='unavailable';get('taxiPriceEstimate').textContent='Уточните цену у диспетчера';await flush();
-assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingRetryPrice').hidden,false);
+assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingSubmit').hidden,true);
+assert.equal(get('bookingPrice').textContent,'Не удалось рассчитать стоимость');
+assert.equal(get('bookingRetryPrice').hidden,false);
 assert.equal(get('bookingPriceHelp').href,get('taxi-online-dispatcher-call').href);
+const originalTaxiFareForOrder=window.getTaxiFareForOrder;window.getTaxiFareForOrder=()=>({priceMax:3500});
 fareState='ready';get('taxiPriceEstimate').textContent='3500 ₸';await flush();
-assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingPriceHelp').hidden,true);
+assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingSubmit').hidden,false);assert.equal(get('bookingPriceHelp').hidden,true);
+assert.equal(get('bookingPrice').classList.contains('is-calculating'),false,'Calculated fare removes pending highlight');
+assert.equal(get('bookingPrice').hidden,false);
+window.getTaxiFareForOrder=originalTaxiFareForOrder;
+
 console.log('PASS: pending/unknown prices block submit, retry is available, ready price restores submit');
 get('taxi-online-order-panel').classList.remove('hidden');
 get('taxi-online-order-status').textContent='Водитель подъехал'; await flush();
@@ -190,6 +200,8 @@ console.log('PASS: optional increases, lower price rejection, reset, preserved n
 // Offer selection is independent of a pending/failed/retried route, including a late higher quote.
 deliveryState='pending';deliveryQuote=null;get('deliveryPriceEstimate').textContent='Повторный расчёт…';await flush();
 assert.equal(offerHost.querySelector('input').value,'1500');assert.equal(get('bookingSubmit').disabled,false);
+assert.equal(get('bookingSubmit').hidden,false,'A valid manual offer remains orderable while automatic pricing is pending');
+assert.equal(offerHost.querySelectorAll('.customer-price-toggle').length,1);
 deliveryState='ready';deliveryQuote={priceAmount:7000,amountText:'7000 ₸'};get('deliveryPriceEstimate').textContent='7000 ₸';await flush();
 assert.equal(window.getCustomerPriceSelection('delivery').calculatedPrice,null);
 assert.equal(window.getCustomerPriceOffer('delivery'),1500);assert.match(get('bookingSubmit').textContent,/1\s500/);

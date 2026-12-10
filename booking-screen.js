@@ -88,7 +88,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         </section>
           <footer class="booking-footer" id="bookingFooter">
             <div class="booking-price-row">
-              <div><span class="booking-price-caption" id="bookingPriceCaption">Примерная стоимость</span><div class="booking-price" id="bookingPrice">Укажите маршрут</div></div>
+              <div class="booking-price-content"><span class="booking-price-caption" id="bookingPriceCaption">Примерная стоимость</span><div class="booking-price" id="bookingPrice">Укажите маршрут</div></div>
             </div>
             <p id="bookingRouteSummary" class="booking-route-summary" hidden aria-live="polite"></p>
             <details id="bookingDeliveryCalculation" class="booking-price-breakdown" hidden><summary>Как рассчитана стоимость</summary><p></p></details>
@@ -421,6 +421,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingPanels').inert = Boolean(busy && !hasCard);
     $('bookingCustomerPrice').inert = Boolean(busy);
     $('bookingRetryPrice').disabled = Boolean(busy);
+    $('bookingSubmit').hidden = (awaitingFare || unknownFare) && !hasOffer;
     $('bookingSubmit').disabled = !onlineAvailable(service) || busy || (!offerAvailable && (awaitingFare || unknownFare)) || !onlineButton || onlineButton.classList.contains('hidden') || overlay.classList.contains('booking-picking');
     $('bookingSubmit').textContent = !onlineAvailable(service) ? 'Онлайн-заказ пока недоступен' : submitting ? 'Оформляем…' : missingRoute() ? (service.form === 'delivery' && !state.from.address && state.to.address ? 'Указать место получения' : 'Указать маршрут') : awaitingFare && !hasOffer ? 'Рассчитываем стоимость…' : unknownFare && !hasOffer ? 'Предложите свою цену' : offerInvalid ? 'Укажите вашу цену' : !validPhone($(`${service.form}CustomerPhone`)?.value) ? 'Указать телефон' : service.form === 'assistance' && !hasOffer ? 'Указать цену от 1 500 ₸' : service.form === 'auction' ? 'Найти водителя' : selectedPrice ? `Заказать за ${priceLabel(selectedPrice)}` : 'Заказать онлайн';
     $('bookingPriceHelp').hidden = true;
@@ -430,8 +431,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     let price = service.form === 'taxi' ? $('taxiPriceEstimate').textContent : service.form === 'delivery' ? $('deliveryPriceEstimate').textContent : service.form === 'cargo' ? $('cargoTotalPrice').textContent : service.form === 'auction' ? ($('auctionPrice').value ? `${$('auctionPrice').value} ₸` : 'Ваша цена') : service.form === 'assistance' ? 'от 1 500 ₸' : $('soberDriverPriceEstimate').textContent;
     if (deliveryFare) price = deliveryFare.amountText;
     if (hasOffer) price = priceLabel(selectedPrice);
+    else if (awaitingFare) price = 'Рассчитываем стоимость…';
     else if (unknownFare) price = 'Не удалось рассчитать стоимость';
     $('bookingPrice').textContent = full ? price : 'Укажите адрес';
+    $('bookingPrice').classList.toggle(
+      'is-calculating',
+      full && awaitingFare && !hasOffer && ['taxi', 'delivery', 'soberDriver'].includes(service.form)
+    );
     $('bookingDeliveryCalculation').hidden = service.form === 'delivery' || !full || !deliveryFare?.calculation;
     $('bookingDeliveryCalculation').querySelector('p').textContent = deliveryFare?.calculation || '';
     if (service.form === 'soberDriver' && full) {

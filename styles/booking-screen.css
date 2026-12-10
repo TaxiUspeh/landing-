@@ -181,3 +181,15 @@ body.booking-open { overflow: hidden; }
 #mapModal .booking-catalog-suggestion { min-height: 52px; padding: 10px 2px; }
 #mapModal .booking-catalog-suggestion i { color: #2563eb; width: 20px; text-align: center; }
 #mapModal .booking-catalog-suggestion small { color: #64748b; }
+
+
+/* Highlight the existing price text while fare calculation is pending. */
+#mapModal .booking-price-content { min-width:0; width:100%; }
+#mapModal .booking-price.is-calculating {
+  display:inline-block; max-width:100%; margin-top:5px; padding:5px 9px;
+  border-radius:8px; background:#fef3c7; color:#92400e;
+  font-size:13px; line-height:1.35; font-weight:700;
+}
+@media (max-width:360px) {
+  #mapModal .booking-price.is-calculating { margin-top:4px; padding:5px 7px; font-size:12px; }
+}

@@ -760,7 +760,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       button.type = 'button';
       button.className = 'booking-result booking-catalog-suggestion';
       const icon = document.createElement('i');
-      icon.className = item.kind === 'shop' ? 'fas fa-store' : 'fas fa-road';
+      icon.className = item.kind === 'shop' ? 'fas fa-store' : item.kind === 'place' ? 'fas fa-landmark' : 'fas fa-road';
       icon.setAttribute('aria-hidden', 'true');
       const copy = document.createElement('span');
       const title = document.createElement('strong');
@@ -768,7 +768,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       const meta = document.createElement('small');
       meta.textContent = item.kind === 'shop'
         ? 'Магазин · Белоусовка · адресную точку уточним поиском'
-        : 'Улица · Белоусовка · дом можно уточнить отдельно';
+        : item.kind === 'place'
+          ? 'Учреждение или объект · Белоусовка · адресную точку уточним поиском'
+          : 'Улица · Белоусовка · дом можно уточнить отдельно';
       copy.append(title, meta);
       button.append(icon, copy);
       button.addEventListener('click', () => {

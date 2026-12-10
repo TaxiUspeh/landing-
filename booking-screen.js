@@ -7,6 +7,7 @@ import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78'
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=88';
+import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -103,6 +104,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         <label for="bookingSearchCity">Город или посёлок (если известен)</label><div class="booking-city-autocomplete"><input id="bookingSearchCity" list="bookingCityList" autocomplete="off" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingCitySuggestions"><datalist id="bookingCityList"></datalist><div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div></div>
         <label for="bookingSearchInput">Улица, дом или название места</label><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Например: Гоголя" enterkeyhint="search"><button type="button" id="bookingSearchButton">Найти</button></div>
         <p id="bookingSearchStatus" class="booking-status" role="status">Введите адрес или выберите точку на карте.</p>
+        <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
         <div id="bookingSearchResults" aria-label="Найденные адреса"></div>
         <button type="button" class="booking-picker-done" id="bookingPickerAnyStore" hidden>Купить в любом магазине</button>
         <button type="button" class="booking-picker-done" id="bookingManualAddress">Использовать введённый адрес</button>
@@ -681,6 +683,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     input.value = name;
     citySuggestRevision++;
     hideCitySuggestions();
+    renderCatalogSuggestions();
     if ($('bookingSearchInput').value.trim().length >= 2) scheduleAddressSearch();
   }
 
@@ -744,6 +747,39 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       list.append(option);
     }
     showCitySuggestions(names);
+  }
+
+  function renderCatalogSuggestions() {
+    const box = $('bookingCatalogSuggestions');
+    const query = $('bookingSearchInput').value.trim();
+    const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
+    const suggestions = city === 'Белоусовка' ? findBelousovkaSuggestions(query, 8) : [];
+    box.replaceChildren();
+    for (const item of suggestions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'booking-result booking-catalog-suggestion';
+      const icon = document.createElement('i');
+      icon.className = item.kind === 'shop' ? 'fas fa-store' : 'fas fa-road';
+      icon.setAttribute('aria-hidden', 'true');
+      const copy = document.createElement('span');
+      const title = document.createElement('strong');
+      title.textContent = item.displayName;
+      const meta = document.createElement('small');
+      meta.textContent = item.kind === 'shop'
+        ? 'Магазин · Белоусовка · адресную точку уточним поиском'
+        : 'Улица · Белоусовка · дом можно уточнить отдельно';
+      copy.append(title, meta);
+      button.append(icon, copy);
+      button.addEventListener('click', () => {
+        $('bookingSearchInput').value = item.query;
+        box.replaceChildren();
+        box.hidden = true;
+        scheduleAddressSearch();
+      });
+      box.append(button);
+    }
+    box.hidden = suggestions.length === 0;
   }
 
   function scheduleAddressSearch() {
@@ -1026,6 +1062,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingSearchInput').addEventListener('input', () => {
     searchRevision++;
     $('bookingSearchResults').replaceChildren();
+    renderCatalogSuggestions();
     scheduleAddressSearch();
   });
   $('bookingSearchCity').addEventListener('input', () => {
@@ -1033,6 +1070,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     citySuggestRevision++;
     hideCitySuggestions();
     $('bookingSearchResults').replaceChildren();
+    renderCatalogSuggestions();
     scheduleCitySuggestions();
     if ($('bookingSearchInput').value.trim().length >= 2) scheduleAddressSearch();
   });

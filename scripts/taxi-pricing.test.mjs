@@ -59,7 +59,7 @@ test('reference prices never override the actual road distance in either directi
 test('a taxi route that exceeds 10 seconds becomes unavailable and ignores a late OSRM result',async()=>{
   const h=harness();let release;h.state.distance=new Promise(resolve=>{release=resolve;});
   h.update();const pending=h.route();
-  await Promise.resolve();h.expire();
+  await new Promise(resolve=>setImmediate(resolve));h.expire();
   assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);
   release(9000);await pending;
   assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);

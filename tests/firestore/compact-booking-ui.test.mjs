@@ -102,10 +102,8 @@ let fareState='pending'; window.getTaxiPriceState=()=>fareState;
 get('taxiPriceEstimate').textContent='Рассчитываем стоимость…'; await flush();
 assert.equal(get('bookingSubmit').disabled,true); assert.equal(get('bookingSubmit').hidden,true);
 assert.equal(get('bookingPrice').textContent,'Рассчитываем стоимость…');
-assert.equal(get('bookingPrice').hidden,true,'Pending status is shown only in the progress component');
-assert.equal(get('bookingPriceProgress').hidden,false);
-assert.match(get('bookingPriceProgressLabel').textContent,/Рассчитываем стоимость/);
-assert.equal(get('bookingPriceProgress').hasAttribute('aria-valuenow'),false,'Indeterminate progress must not claim a percentage');
+assert.equal(get('bookingPrice').hidden,false,'Pending status remains in the existing price field');
+assert.equal(get('bookingPrice').classList.contains('is-calculating'),true,'Pending fare is highlighted directly');
 get('bookingSubmit').click();assert.equal(sent,1);
 fareState='unavailable';get('taxiPriceEstimate').textContent='Уточните цену у диспетчера';await flush();
 assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingSubmit').hidden,true);
@@ -115,9 +113,7 @@ assert.equal(get('bookingPriceHelp').href,get('taxi-online-dispatcher-call').hre
 const originalTaxiFareForOrder=window.getTaxiFareForOrder;window.getTaxiFareForOrder=()=>({priceMax:3500});
 fareState='ready';get('taxiPriceEstimate').textContent='3500 ₸';await flush();
 assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingSubmit').hidden,false);assert.equal(get('bookingPriceHelp').hidden,true);
-assert.equal(get('bookingPriceProgress').hidden,false,'Completed fare keeps a compact completion indicator');
-assert.equal(get('bookingPriceProgress').classList.contains('is-complete'),true);
-assert.equal(get('bookingPriceProgress').getAttribute('aria-valuenow'),'100');
+assert.equal(get('bookingPrice').classList.contains('is-calculating'),false,'Calculated fare removes pending highlight');
 assert.equal(get('bookingPrice').hidden,false);
 window.getTaxiFareForOrder=originalTaxiFareForOrder;
 

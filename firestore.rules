@@ -1465,17 +1465,21 @@ service cloud.firestore {
 
     function validClientOrDriverOrderUpdate(orderId) {
       return signedIn() && (resource.data.clientUid == request.auth.uid
-        ? (resource.data.status == 'searching' && request.resource.data.get('status', '') == 'search_paused'
-            ? validClientPausesTaxiSearch()
-            : (resource.data.status == 'search_paused' && request.resource.data.get('status', '') == 'searching'
-                ? validClientResumesTaxiSearch()
-                : (resource.data.status == 'bidding' && request.resource.data.get('status', '') == 'accepted'
-                    ? validAuctionSelection(orderId, resource.data, request.resource.data)
-                    : request.resource.data.get('status', '') == 'cancelled'
-                      ? clientCancelsOwnSearchingOrder()
-                      : request.resource.data.get('cancellationRequestStatus', '') == 'pending'
-                        ? clientRequestsCancellationAfterAssignment()
-                        : clientRaisesOwnPrice(orderId)))
+        ? (
+            (resource.data.status == 'searching'
+              && request.resource.data.get('status', '') == 'search_paused'
+              && validClientPausesTaxiSearch())
+            || (resource.data.status == 'search_paused'
+              && request.resource.data.get('status', '') == 'searching'
+              && validClientResumesTaxiSearch())
+            || (resource.data.status == 'bidding' && request.resource.data.get('status', '') == 'accepted'
+                ? validAuctionSelection(orderId, resource.data, request.resource.data)
+                : request.resource.data.get('status', '') == 'cancelled'
+                  ? clientCancelsOwnSearchingOrder()
+                  : request.resource.data.get('cancellationRequestStatus', '') == 'pending'
+                    ? clientRequestsCancellationAfterAssignment()
+                    : clientRaisesOwnPrice(orderId))
+          )
         : (resource.data.status == 'searching' && request.resource.data.get('status', '') == 'accepted'
             ? driverAcceptsSearchingOrder(orderId)
             : (resource.data.get('assignedDriverUid', '') == request.auth.uid

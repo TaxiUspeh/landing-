@@ -999,7 +999,7 @@ service cloud.firestore {
     function clientCancelsOwnSearchingOrder() {
       return signedIn()
         && resource.data.clientUid == request.auth.uid
-        && resource.data.status in ['searching', 'bidding']
+        && resource.data.status in ['searching', 'bidding', 'search_paused']
         && request.resource.data.status == 'cancelled'
         && request.resource.data.cancelledBy == 'client'
         && request.resource.data.cancelledAt == request.time

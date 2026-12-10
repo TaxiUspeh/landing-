@@ -21,12 +21,12 @@ function harness(timeoutMs=10000) {
   return {state,...controller};
 }
 test('a sober-driver route that exceeds 10 seconds becomes unavailable and ignores a late result',async()=>{
-  const h=harness(5);let release;
-  h.state.measure=()=>new Promise(resolve=>{release=resolve;});
+  const h=harness(5),slow=new Promise(resolve=>{h.state.release=resolve;});
+  h.state.measure=()=>slow;
   const pending=h.update();
   await new Promise(resolve=>setTimeout(resolve,15));
   assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
-  release(1000);await pending;
+  h.state.release(1000);await pending;
   assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
   h.state.measure=()=>1000;await h.update();
   assert.equal(h.getState(),'ready');assert.ok(h.getQuote().priceAmount>0,'explicit retry can recover');

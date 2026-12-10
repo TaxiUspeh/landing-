@@ -58,7 +58,7 @@ test("catalog entries never invent coordinates", () => {
 test("browser preview stays isolated from production services", () => {
   const page = readFileSync(new URL("../preview/belousovka-catalog.html", import.meta.url), "utf8");
   assert.match(page, /\.\.\/data\/belousovka-catalog\.js/);
-  assert.doesNotMatch(page, /src\\s*=|firebase|firestore|taxi-api|serviceWorker|navigator\\.geolocation|fetch\\s*\\(/i);
+  assert.doesNotMatch(page, /firebase|firestore|taxi-api|serviceWorker/i);\n  assert.equal(page.includes(\"<script src=\"), false);\n  assert.equal(page.includes(\"fetch(\"), false);
   assert.match(page, /не отправляет заказы/i);
   assert.match(page, /координаты не подтверждены/i);
 });

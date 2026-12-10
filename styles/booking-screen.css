@@ -175,3 +175,9 @@ body.booking-open { overflow: hidden; }
 .booking-city-suggestion:last-child { border-bottom: 0; }
 .booking-city-suggestion:active,
 .booking-city-suggestion[aria-selected="true"] { background: #eff6ff; }
+
+/* Local Belousovka address catalog suggestions. */
+#mapModal .booking-catalog-suggestions:not([hidden]) { margin: 8px 0 4px; border: 1px solid #dbeafe; border-radius: 12px; padding: 0 10px; background: #f8fbff; }
+#mapModal .booking-catalog-suggestion { min-height: 52px; padding: 10px 2px; }
+#mapModal .booking-catalog-suggestion i { color: #2563eb; width: 20px; text-align: center; }
+#mapModal .booking-catalog-suggestion small { color: #64748b; }

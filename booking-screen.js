@@ -7,7 +7,7 @@ import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78'
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=88';
-import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=1';
+import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);

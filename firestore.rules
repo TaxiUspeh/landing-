@@ -1050,10 +1050,10 @@ service cloud.firestore {
       let uid = resource.data.get('assignedDriverUid', '');
       let statePath = /databases/$(database)/documents/driverStates/$(uid);
       return resource.data.status in ['searching', 'bidding', 'search_paused', 'accepted', 'en_route', 'arrived', 'in_trip']
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.cancelledBy == 'dispatcher'
-        && request.resource.data.cancelledAt == request.time
-        && request.resource.data.updatedAt == request.time
+        && request.resource.data.get('status', '') == 'cancelled'
+        && request.resource.data.get('cancelledBy', '') == 'dispatcher'
+        && request.resource.data.get('cancelledAt', null) == request.time
+        && request.resource.data.get('updatedAt', null) == request.time
         && changed.hasOnly(['status', 'cancelledBy', 'cancelledAt', 'updatedAt'])
         && adminCancellationStateReleased(orderId)
         && (uid == ''
@@ -1068,19 +1068,19 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let uid = resource.data.get('assignedDriverUid', '');
       let statePath = /databases/$(database)/documents/driverStates/$(uid);
-      let falseCall = request.resource.data.cancellationDecision == 'false_call_fee';
+      let falseCall = request.resource.data.get('cancellationDecision', '') == 'false_call_fee';
       return activeOrderStatus(resource.data.status)
         && resource.data.get('cancellationRequestStatus', '') == 'pending'
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.cancelledBy == 'client'
-        && request.resource.data.cancelledAt == request.time
-        && request.resource.data.cancellationRequestStatus
+        && request.resource.data.get('status', '') == 'cancelled'
+        && request.resource.data.get('cancelledBy', '') == 'client'
+        && request.resource.data.get('cancelledAt', null) == request.time
+        && request.resource.data.get('cancellationRequestStatus', '')
           == (falseCall ? 'approved_false_call' : 'approved_free')
-        && request.resource.data.cancellationDecision in ['false_call_fee', 'free']
-        && request.resource.data.cancellationFeeAmount == (falseCall ? 500 : 0)
-        && request.resource.data.cancellationReviewedAt == request.time
-        && request.resource.data.cancellationReviewedBy == request.auth.uid
-        && request.resource.data.updatedAt == request.time
+        && request.resource.data.get('cancellationDecision', '') in ['false_call_fee', 'free']
+        && request.resource.data.get('cancellationFeeAmount', -1) == (falseCall ? 500 : 0)
+        && request.resource.data.get('cancellationReviewedAt', null) == request.time
+        && request.resource.data.get('cancellationReviewedBy', '') == request.auth.uid
+        && request.resource.data.get('updatedAt', null) == request.time
         && changed.hasOnly([
           'status', 'cancelledBy', 'cancelledAt', 'cancellationRequestStatus',
           'cancellationDecision', 'cancellationFeeAmount', 'cancellationReviewedAt',

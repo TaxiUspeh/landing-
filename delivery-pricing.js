@@ -49,8 +49,8 @@ export function deliveryRouteQuote(points, meters, tariff, adjustment, { allowUn
 // A late route cannot replace a newer quote or change a submitted order's price.
 export function createDeliveryPricing({ tariff, readInput, locate, routeDistance, onChange,
   readCars = () => [], locateCarCity = async () => null, random = Math.random,
-  wait = () => new Promise(resolve => setTimeout(resolve, 350)) }) {
-  let state = 'incomplete', quote = null, key = '', revision = 0, pending = null;
+  wait = () => new Promise(resolve => setTimeout(resolve, 350)), timeoutMs = 10000 }) {
+  let state = 'incomplete', quote = null, key = '', revision = 0, pending = null, timeoutId = null;
   let selectedCar = null;
   const distances = new Map();
   function input() {
@@ -85,6 +85,7 @@ export function createDeliveryPricing({ tariff, readInput, locate, routeDistance
   function update() {
     const data = input(), nextKey = JSON.stringify(data);
     if (nextKey === key && state !== 'unavailable') return pending || Promise.resolve();
+    clearTimeout(timeoutId); timeoutId = null;
     key = nextKey;
     const requestId = ++revision;
     pending = null;
@@ -103,7 +104,15 @@ export function createDeliveryPricing({ tariff, readInput, locate, routeDistance
       return Promise.resolve();
     }
     publish('pending');
+    timeoutId = setTimeout(() => {
+      if (revision !== requestId || state !== 'pending') return;
+      revision += 1;
+      pending = null;
+      timeoutId = null;
+      publish('unavailable');
+    }, timeoutMs);
     pending = (async () => {
+      try {
       await wait();
       if (revision !== requestId) return;
       let points = data.points;
@@ -136,6 +145,9 @@ export function createDeliveryPricing({ tariff, readInput, locate, routeDistance
           calculation: `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте (движение смоделировано): ≈ ${(meters/1000).toLocaleString('ru-RU',{maximumFractionDigits:2})} км по дороге. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}` } : null;
       }
       publish(result ? (preview ? 'preview' : 'ready') : 'unavailable',result);
+      } finally {
+        if (revision === requestId) { clearTimeout(timeoutId); timeoutId = null; }
+      }
     })();
     return pending;
   }

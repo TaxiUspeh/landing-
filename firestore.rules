@@ -1049,7 +1049,7 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let uid = resource.data.get('assignedDriverUid', '');
       let statePath = /databases/$(database)/documents/driverStates/$(uid);
-      return resource.data.status in ['searching', 'bidding', 'accepted', 'en_route', 'arrived', 'in_trip']
+      return resource.data.status in ['searching', 'bidding', 'search_paused', 'accepted', 'en_route', 'arrived', 'in_trip']
         && request.resource.data.status == 'cancelled'
         && request.resource.data.cancelledBy == 'dispatcher'
         && request.resource.data.cancelledAt == request.time

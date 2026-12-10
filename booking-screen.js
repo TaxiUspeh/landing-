@@ -88,7 +88,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         </section>
           <footer class="booking-footer" id="bookingFooter">
             <div class="booking-price-row">
-              <div><span class="booking-price-caption" id="bookingPriceCaption">Примерная стоимость</span><div class="booking-price" id="bookingPrice">Укажите маршрут</div></div>
+              <div class="booking-price-content"><span class="booking-price-caption" id="bookingPriceCaption">Примерная стоимость</span><div class="booking-price" id="bookingPrice">Укажите маршрут</div><div class="booking-price-progress" id="bookingPriceProgress" role="progressbar" aria-label="Расчёт стоимости" aria-valuetext="Рассчитываем стоимость" hidden><span class="booking-price-progress-label" id="bookingPriceProgressLabel">Рассчитываем стоимость…</span><span class="booking-price-progress-track" aria-hidden="true"><span class="booking-price-progress-fill"></span></span></div></div>
             </div>
             <p id="bookingRouteSummary" class="booking-route-summary" hidden aria-live="polite"></p>
             <details id="bookingDeliveryCalculation" class="booking-price-breakdown" hidden><summary>Как рассчитана стоимость</summary><p></p></details>
@@ -434,6 +434,16 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     else if (awaitingFare) price = 'Рассчитываем стоимость…';
     else if (unknownFare) price = 'Не удалось рассчитать стоимость';
     $('bookingPrice').textContent = full ? price : 'Укажите адрес';
+    const priceProgress = $('bookingPriceProgress');
+    const showPriceProgress = full && !hasOffer && ['taxi', 'delivery', 'soberDriver'].includes(service.form)
+      && (awaitingFare || (fareState === 'ready' && Boolean(selectedPrice)));
+    priceProgress.hidden = !showPriceProgress;
+    priceProgress.classList.toggle('is-complete', showPriceProgress && !awaitingFare);
+    $('bookingPrice').hidden = showPriceProgress && awaitingFare;
+    $('bookingPriceProgressLabel').textContent = awaitingFare ? 'Рассчитываем стоимость…' : 'Стоимость рассчитана';
+    priceProgress.setAttribute('aria-valuetext', awaitingFare ? 'Рассчитываем стоимость' : 'Стоимость рассчитана');
+    if (awaitingFare) priceProgress.removeAttribute('aria-valuenow');
+    else priceProgress.setAttribute('aria-valuenow', '100');
     $('bookingDeliveryCalculation').hidden = service.form === 'delivery' || !full || !deliveryFare?.calculation;
     $('bookingDeliveryCalculation').querySelector('p').textContent = deliveryFare?.calculation || '';
     if (service.form === 'soberDriver' && full) {

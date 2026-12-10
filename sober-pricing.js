@@ -13,8 +13,8 @@ export function soberQuote(pickupAmount, returnAmount, meters) {
 
 // Route revisions and immutable snapshots keep a late geocoder response out of a new order.
 export function createSoberPricing({ readInput, locate, routeDistance, taxiTariff, onChange,
-  wait = () => new Promise(resolve => setTimeout(resolve, 350)) }) {
-  let key = '', revision = 0, state = 'incomplete', quote = null, expenses = null, pending = null;
+  wait = () => new Promise(resolve => setTimeout(resolve, 350)), timeoutMs = 10000 }) {
+  let key = '', revision = 0, state = 'incomplete', quote = null, expenses = null, pending = null, timeoutId = null;
   const input = () => structuredClone(readInput());
   function publish(next, result = null) { state = next; quote = result; onChange({ state, quote }); }
   async function measure(points) {
@@ -34,12 +34,21 @@ export function createSoberPricing({ readInput, locate, routeDistance, taxiTarif
   function update() {
     const data = input(), nextKey = JSON.stringify(data);
     if (key === nextKey && state !== 'unavailable') return pending || Promise.resolve();
+    clearTimeout(timeoutId); timeoutId = null;
     key = nextKey; const request = ++revision; expenses = null; pending = null;
     const points = data.points || [];
     if (points.length < 2 || points.some(p => !p.address?.trim())) { publish('incomplete'); return Promise.resolve(); }
     if (!Number.isFinite(data.multiplier) || data.multiplier <= 0) { publish('pending'); return Promise.resolve(); }
     publish('pending');
+    timeoutId = setTimeout(() => {
+      if (revision !== request || state !== 'pending') return;
+      revision += 1;
+      pending = null;
+      timeoutId = null;
+      publish('unavailable');
+    }, timeoutMs);
     pending = (async () => {
+      try {
       await wait();
       if (request !== revision) return;
       const [pickupAmount, returnAmount, meters] = await Promise.all([
@@ -50,6 +59,9 @@ export function createSoberPricing({ readInput, locate, routeDistance, taxiTarif
       expenses = { pickupAmount, returnAmount };
       const result = soberQuote(pickupAmount, returnAmount, meters);
       publish(result ? 'ready' : 'unavailable', result);
+      } finally {
+        if (revision === request) { clearTimeout(timeoutId); timeoutId = null; }
+      }
     })();
     return pending;
   }

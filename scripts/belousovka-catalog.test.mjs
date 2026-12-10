@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js";
 
 test("Belousovka catalog contains the original 50 streets and 19 shops plus deduplicated additions", () => {
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 74);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 75);
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 45);
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 25);
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.every(item => item.city === "Белоусовка"));
@@ -16,6 +16,7 @@ test("street aliases deduplicate spelling and address prefixes", () => {
   assert.equal(findBelousovkaSuggestions("красноарм")[0].name, "Красноармейская");
   assert.equal(findBelousovkaSuggestions("Максима Горького")[0].name, "Горького");
   assert.equal(findBelousovkaSuggestions("Зелёный пер")[0].name, "Зелёный");
+  assert.equal(findBelousovkaSuggestions("Рудная")[0].name, "Рудная");
 });
 
 test("shop aliases merge duplicate names and preserve branch hints", () => {

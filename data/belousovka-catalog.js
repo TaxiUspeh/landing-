@@ -199,7 +199,7 @@ export function findBelousovkaSuggestions(query, limit = 8) {
   return BELOUSOVKA_ADDRESS_CATALOG
     .filter(item => item.aliases.some(alias => {
       const aliasKey = normalize(alias);
-      return aliasKey.startsWith(key) || key.startsWith(aliasKey);
+      return aliasKey.length >= 2 && aliasKey.startsWith(key);
     }))
     .slice(0, Math.max(0, limit));
 }

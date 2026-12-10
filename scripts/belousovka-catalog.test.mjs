@@ -2,30 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js";
 
-test("Belousovka local catalog contains the supplied 50 streets and 19 shops", () => {
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 50);
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 19);
+test("Belousovka catalog contains the original 50 streets and 19 shops plus deduplicated additions", () => {
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 74);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 45);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 24);
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.every(item => item.city === "Белоусовка"));
 });
 
-test("street suggestions normalize common Russian address prefixes and spelling", () => {
+test("street aliases deduplicate spelling and address prefixes", () => {
   assert.equal(findBelousovkaSuggestions("джам")[0].name, "Джамбула");
   assert.equal(findBelousovkaSuggestions("ул. горня")[0].name, "Горняцкая");
   assert.equal(findBelousovkaSuggestions("производственный пр-д")[0].name, "Производственный");
   assert.equal(findBelousovkaSuggestions("красноарм")[0].name, "Красноармейская");
+  assert.equal(findBelousovkaSuggestions("Максима Горького")[0].name, "Горького");
+  assert.equal(findBelousovkaSuggestions("Зелёный пер")[0].name, "Зелёный");
 });
 
-test("shop suggestions support supplied spelling variants", () => {
+test("shop aliases merge duplicate names and preserve branch hints", () => {
   assert.equal(findBelousovkaSuggestions("перекрест")[0].name, "Перекрёсток");
   assert.equal(findBelousovkaSuggestions("магазин 59")[0].name, "Магазин № 59");
   assert.equal(findBelousovkaSuggestions("на рублев")[0].name, "На Рублёвке");
   assert.equal(findBelousovkaSuggestions("фортпост")[0].name, "Форпост");
+  assert.equal(findBelousovkaSuggestions("Огонек маг.Цент-ая")[0].name, "Огонёк");
+  assert.equal(findBelousovkaSuggestions("Копейка маг Панфилова")[0].name, "Копейка");
+  assert.equal(findBelousovkaSuggestions("1000 мелочий маг")[0].name, "1000 мелочий");
 });
 
-test("catalog suggestions are names only and never invent coordinates", () => {
-  const results = findBelousovkaSuggestions("огонек");
-  assert.equal(results[0].kind, "shop");
-  assert.equal("lat" in results[0], false);
-  assert.equal("lon" in results[0], false);
+test("institutions and local objects are searchable", () => {
+  assert.equal(findBelousovkaSuggestions("Казпоч")[0].kind, "place");
+  assert.equal(findBelousovkaSuggestions("школа 1")[0].name, "Школа № 1");
+  assert.equal(findBelousovkaSuggestions("Суши Бамбук кафе")[0].name, "Суши Бамбук");
+  assert.equal(findBelousovkaSuggestions("Усть-Камен")[0].name, "Усть-Каменогорск");
+});
+
+test("catalog entries never invent coordinates", () => {
+  for (const query of ["огонек", "больница", "Газовая"]) {
+    const item = findBelousovkaSuggestions(query)[0];
+    assert.ok(item);
+    assert.equal("lat" in item, false);
+    assert.equal("lon" in item, false);
+  }
   assert.deepEqual(findBelousovkaSuggestions("x"), []);
 });

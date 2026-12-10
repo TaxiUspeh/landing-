@@ -112,13 +112,14 @@ assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingSubmit
 assert.equal(get('bookingPrice').textContent,'Не удалось рассчитать стоимость');
 assert.equal(get('bookingRetryPrice').hidden,false);
 assert.equal(get('bookingPriceHelp').href,get('taxi-online-dispatcher-call').href);
-window.getTaxiFareForOrder=()=>({priceMax:3500});
+const originalTaxiFareForOrder=window.getTaxiFareForOrder;window.getTaxiFareForOrder=()=>({priceMax:3500});
 fareState='ready';get('taxiPriceEstimate').textContent='3500 ₸';await flush();
 assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingSubmit').hidden,false);assert.equal(get('bookingPriceHelp').hidden,true);
 assert.equal(get('bookingPriceProgress').hidden,false,'Completed fare keeps a compact completion indicator');
 assert.equal(get('bookingPriceProgress').classList.contains('is-complete'),true);
 assert.equal(get('bookingPriceProgress').getAttribute('aria-valuenow'),'100');
 assert.equal(get('bookingPrice').hidden,false);
+window.getTaxiFareForOrder=originalTaxiFareForOrder;
 
 console.log('PASS: pending/unknown prices block submit, retry is available, ready price restores submit');
 get('taxi-online-order-panel').classList.remove('hidden');

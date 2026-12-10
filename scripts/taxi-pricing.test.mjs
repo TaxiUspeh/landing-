@@ -21,7 +21,9 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   const state = { points: [{address:'Кутузова',city:from},{address:'Панфилова, 8',city:to}], distance:1000, category:'sedan', textContent:'', writes:[], messages:[], routes:0 };
   const nodes = { taxiPriceEstimate:state, taxiHouse:{value:'12'}, taxiTo:{value:'Панфилова, 8'}, taxiFromCitySelect:{value:normalizeCity(from)}, taxiCitySelect:{value:normalizeCity(to)}, taxiDateTime:{value:''}, taxiWishes:{value:''} };
   const window = { bookingScreen:{vehicleRequest:()=>({vehicleCategory:state.category,passengerCount:1}),isPreview:()=>false} };
+  const timers = new Map(); let timerId = 0;
   const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,calculateCategoryFare,
+    setTimeout:(callback,ms)=>{const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id),
     document:{getElementById:id=>nodes[id]}, getTaxiRatePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     getTaxiRoutePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     setTaxiRouteHint:()=>{},debouncedOSRM:()=>{},countFilledAddresses:()=>state.points.length,
@@ -38,7 +40,7 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   vm.runInContext(source + routeTypeSource + `
     let taxiRouteCalculationId = 0, priceMultiplier = 1.3, isLuckyDiscount = false;
   ` + pricingSource + submitSource, ctx);
-  return {state,nodes,update:()=>window.updateTaxiPrice(),route:()=>vm.runInContext('calculateTaxiPriceOSRM()',ctx),
+  return {state,nodes,update:()=>window.updateTaxiPrice(),expire:()=>{const entry=[...timers.entries()].find(([,timer])=>timer.ms===10000);assert.ok(entry,'10-second timeout scheduled');timers.delete(entry[0]);entry[1].callback();},route:()=>vm.runInContext('calculateTaxiPriceOSRM()',ctx),
     quote:()=>window.getTaxiFareForOrder(),status:()=>window.getTaxiPriceState(),submit:()=>vm.runInContext('createOnlineOrder()',ctx)};
 }
 
@@ -53,6 +55,14 @@ test('reference prices never override the actual road distance in either directi
     const h=harness(...cities);h.state.distance=8000;h.update();await h.route();h.update();await h.submit();
     assert.equal(h.state.routes,1);assert.equal(h.state.writes[0].priceAmount,2392);
   }
+});
+test('a taxi route that exceeds 10 seconds becomes unavailable and ignores a late OSRM result',async()=>{
+  const h=harness();let release;h.state.distance=new Promise(resolve=>{release=resolve;});
+  h.update();const pending=h.route();
+  await new Promise(resolve=>setImmediate(resolve));h.expire();
+  assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);
+  release(9000);await pending;
+  assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);
 });
 test('pending and unavailable routes cannot create zero-price orders',async()=>{
   const h=harness('Неизвестный посёлок');h.state.distance=null;h.update();await h.submit();

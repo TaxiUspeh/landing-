@@ -8,12 +8,12 @@ const scarcity={code:'modeled_scarcity',label:'Мало машин (модель
 const points=(...cities)=>cities.map((city,index)=>({address:`Улица ${index+1}`,city}));
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function harness(cities=['Белоусовка','Прогресс']) {
+function harness(cities=['Белоусовка','Прогресс'], timeoutMs=10000) {
   const state={points:points(...cities),adjustment:standard,cars:[{lat:50.1,lon:82.5}],city:'Белоусовка',meters:10000,locates:[],routes:[],changes:[],randomCalls:0};
   const pricing=createDeliveryPricing({tariff,readInput:()=>state,readCars:()=>state.cars,locateCarCity:async()=>state.city,random:()=>{state.randomCalls++;return 0;},
     locate:async(address,city)=>{state.locates.push({address,city});return {lat:50.14,lon:82.53};},
     routeDistance:async coordinates=>{state.routes.push(coordinates);return typeof state.meters==='function'?state.meters():state.meters;},
-    onChange:change=>state.changes.push(change),wait:async()=>{}});
+    onChange:change=>state.changes.push(change),wait:async()=>{},timeoutMs});
   return {state,...pricing};
 }
 test('1200 within any one settlement; aliases and return via another settlement are classified correctly',()=>{
@@ -56,6 +56,16 @@ test('late routing and model replies cannot overwrite a new destination or new t
   await h.update();assert.equal(h.getQuote().priceAmount,3000);slow.resolve(40000);await old;
   assert.equal(h.getQuote().priceAmount,3000);
   const q=h.getQuote();h.state.points[0].address='Другой магазин';assert.equal(h.getQuote(),null);assert.ok(q.priceAmount);
+});
+test('a route that exceeds 10 seconds becomes unavailable and a late result cannot restore the quote',async()=>{
+  const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;
+  const pending=h.update();
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
+  slow.resolve(12000);await pending;
+  assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
+  h.state.meters=12000;await h.update();
+  assert.equal(h.getState(),'ready');assert.equal(h.getQuote().priceAmount,3000,'explicit retry can recover');
 });
 test('route errors do not use straight-line distance or a local/published fare; retry can recover',async()=>{
   const h=harness();h.state.meters=null;await h.update();assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);

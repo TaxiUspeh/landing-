@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v116-booking-price-highlight';
+const CACHE_NAME = 'taxi-uspeh-v117-pricing-timeout';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -19,7 +19,7 @@ const APP_SHELL = [
   './styles/cargo-work.css?v=77',
   './',
   './sober-fare.js?v=74',
-  './sober-pricing.js?v=78',
+  './sober-pricing.js?v=80',
   './sober-dispatch.js?v=74',
   './driver-finance.js?v=79',
   './driver-services.mjs?v=78',
@@ -51,7 +51,7 @@ const APP_SHELL = [
   './data/belousovka-catalog.js?v=2',
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
-  './delivery-pricing.js?v=78',
+  './delivery-pricing.js?v=79',
   './client-orders.js?v=85',
   './holiday-calendar.js',
   './drivers.html',

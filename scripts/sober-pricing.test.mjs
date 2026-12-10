@@ -13,13 +13,24 @@ test('sober minimum funds work after both taxi expenses; road km are charged onl
   assert.equal(soberQuote(1000,2000,10000.5).workAmount,2301);
   for (const args of [[null,800,1000],[800,null,1000],[800,800,null],[800,800,-1]]) assert.equal(soberQuote(...args),null);
 });
-function harness() {
+function harness(timeoutMs=10000) {
   const state={input:{points:[{address:'A',city:'Белоусовка',lat:50.14,lon:82.54},{address:'B',city:'Глубокое',lat:50.2,lon:82.6}],multiplier:1},calls:[]};
   const controller=createSoberPricing({readInput:()=>state.input,wait:async()=>{},locate:async()=>null,
     taxiTariff:{BASE_PRICE:800,BASE_DISTANCE_KM:2,PRICE_PER_KM:120,INTERCITY_PRICE_PER_KM:230},
-    routeDistance:async points=>{state.calls.push(points);return state.measure?state.measure(points):points[0].lat===SOBER_BASE.lat?2000:10000;},onChange:()=>{}});
+    routeDistance:async points=>{state.calls.push(points);return state.measure?state.measure(points):points[0].lat===SOBER_BASE.lat?2000:10000;},onChange:()=>{},timeoutMs});
   return {state,...controller};
 }
+test('a sober-driver route that exceeds 10 seconds becomes unavailable and ignores a late result',async()=>{
+  const h=harness(5),slow=new Promise(resolve=>{h.state.release=resolve;});
+  h.state.measure=()=>slow;
+  const pending=h.update();
+  await new Promise(resolve=>setTimeout(resolve,15));
+  assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
+  h.state.release(1000);await pending;
+  assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
+  h.state.measure=()=>1000;await h.update();
+  assert.equal(h.getState(),'ready');assert.ok(h.getQuote().priceAmount>0,'explicit retry can recover');
+});
 test('sober taxi legs use road distance and the correct local/intercity tariff',async()=>{
   const h=harness();h.state.input.multiplier=1.25;await h.update();
   assert.equal(h.getQuote().pickupAmount,1000);assert.equal(h.getQuote().returnAmount,2875);assert.equal(h.getQuote().workAmount,2300);assert.equal(h.getQuote().priceAmount,6175);

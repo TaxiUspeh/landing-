@@ -1165,3 +1165,16 @@
 4. Не объединять ветку и не обновлять GitHub Pages/Firebase LIVE без отдельного подтверждения.
 
 Производственный проезд и его координаты исключены из оставшегося объёма работ.
+
+
+## Завершение подготовки к слиянию — PR #134 (2026-12-10)
+
+- Создан PR: https://github.com/TaxiUspeh/landing-/pull/134 — `feature/belousovka-local-address-catalog` → `main`.
+- HEAD ветки: `a9cd9cea73917f035f3a8fe6b9b7c48f251fcdfc`; база PR: `eabb05fe6e4f34232cd852e8b731128e95ab999d`.
+- PR содержит 13 изменённых файлов; слияние не выполнялось.
+- Проверки push workflow на текущем HEAD завершились SUCCESS: `check` и `customer-price-rules`.
+- В job `check`: static site check, 149 Node.js tests (149 PASS / 0 FAIL), UI DOM regression checks; сценарий `booking-address-ui` подтвердил Photon search, fallback на карту, ручной адрес и подсказки каталога.
+- В job `customer-price-rules`: Firestore Emulator v1.22.0 regression suite завершилась SUCCESS; 15 carpool checks и order rule coverage прошли.
+- Дополнительный workflow, запущенный событием pull_request для PR #134, выполняется; его финальный результат необходимо проверить перед запросом разрешения на merge.
+- Ручная проверка в реальном браузере и проверка на LIVE-сайте запланированы вместе с пользователем после согласованного merge. До отдельного разрешения не выполнять merge, Firebase Hosting deploy или публикацию GitHub Pages.
+- Ветку `main`, локальные незакоммиченные изменения пользователя и Firestore diagnostics не изменять.

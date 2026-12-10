@@ -85,5 +85,7 @@ try {
  get('bookingSearchButton').click();await flush();await flush();
  assert.ok(calls.includes('Перекрёсток, Белоусовка'),'selected local name is resolved by the existing Photon search');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
+ get('bookingPickerBack').click();
+ await new Promise(resolve=>setTimeout(resolve,600)); // Let the debounced search observe the closed picker before jsdom teardown.
  console.log('PASS: slow geocoder, settlement labels, exact GPS/map points, no-address fallback, partial search results, Kazakh search and manual input races');
 } finally {dom.window.close();}

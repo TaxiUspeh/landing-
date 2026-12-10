@@ -38,7 +38,14 @@ export function createSoberPricing({ readInput, locate, routeDistance, taxiTarif
     key = nextKey; const request = ++revision; expenses = null; pending = null;
     const points = data.points || [];
     if (points.length < 2 || points.some(p => !p.address?.trim())) { publish('incomplete'); return Promise.resolve(); }
-    if (!Number.isFinite(data.multiplier) || data.multiplier <= 0) { publish('pending'); return Promise.resolve(); }
+    if (!Number.isFinite(data.multiplier) || data.multiplier <= 0) {
+      publish('pending');
+      timeoutId = setTimeout(() => {
+        if (revision !== request || state !== 'pending') return;
+        revision += 1; pending = null; timeoutId = null; publish('unavailable');
+      }, timeoutMs);
+      return Promise.resolve();
+    }
     publish('pending');
     timeoutId = setTimeout(() => {
       if (revision !== request || state !== 'pending') return;

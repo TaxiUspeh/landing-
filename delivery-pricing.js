@@ -97,7 +97,14 @@ export function createDeliveryPricing({ tariff, readInput, locate, routeDistance
       ? validPoints([{ address: 'Машина на карте', city: 'Модель' }, ...data.points.slice(1)])
       : validPoints(data.points);
     if (!routeReady) { publish('incomplete'); return Promise.resolve(); }
-    if (!data.adjustment) { publish('pending'); return Promise.resolve(); }
+    if (!data.adjustment) {
+      publish('pending');
+      timeoutId = setTimeout(() => {
+        if (revision !== requestId || state !== 'pending') return;
+        revision += 1; pending = null; timeoutId = null; publish('unavailable');
+      }, timeoutMs);
+      return Promise.resolve();
+    }
     if (!fromCar && isLocalDelivery(data.points)) {
       const result = deliveryRouteQuote(data.points,null,tariff,data.adjustment);
       publish(result ? 'ready' : 'unavailable',result);

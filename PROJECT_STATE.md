@@ -1255,5 +1255,6 @@
 - Тайм-аут запускается также при ожидании ещё не загруженной конфигурации тарифа; локальная доставка, которая рассчитывается синхронно, не задерживается.
 - Изменены `index.html`, `delivery-pricing.js`, `sober-pricing.js`, версии импортов, Service Worker cache v117 и тесты `taxi-pricing`, `delivery-pricing`, `sober-pricing`.
 - Добавлены регрессионные тесты: тайм-аут, запрет позднему ответу перезаписывать ошибку и восстановление после явного повтора.
-- Проверки GitHub Actions предстоят. Firebase Hosting LIVE, GitHub Pages, Firestore Rules, Functions и Cloud Run не развёртывались и не изменялись.
-- Следующий шаг: дождаться CI PR, исправить возможные замечания, затем проверить изменение в отдельном Preview и вместе с пользователем проверить мобильный сценарий. Не выполнять merge или LIVE deploy без отдельного решения пользователя.
+- GitHub Actions run `48547355043`: jobs `check` и `customer-price-rules` завершились SUCCESS; в `check` успешно прошли unit/regression tests и DOM booking/client navigation tests. Firestore security regression suite также SUCCESS.
+- Firebase Hosting LIVE, GitHub Pages, Firestore Rules, Functions и Cloud Run не развёртывались и не изменялись.
+- Следующий шаг: развернуть ветку в отдельный Firebase Hosting Preview Channel (не LIVE) и вместе с пользователем проверить на телефоне нормальный расчёт до 10 секунд, тайм-аут и ручное предложение цены. Не выполнять merge или LIVE deploy без отдельного решения пользователя.

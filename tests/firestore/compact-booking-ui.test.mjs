@@ -112,6 +112,7 @@ assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingSubmit
 assert.equal(get('bookingPrice').textContent,'Не удалось рассчитать стоимость');
 assert.equal(get('bookingRetryPrice').hidden,false);
 assert.equal(get('bookingPriceHelp').href,get('taxi-online-dispatcher-call').href);
+window.getTaxiFareForOrder=()=>({priceMax:3500});
 fareState='ready';get('taxiPriceEstimate').textContent='3500 ₸';await flush();
 assert.equal(get('bookingSubmit').disabled,false);assert.equal(get('bookingSubmit').hidden,false);assert.equal(get('bookingPriceHelp').hidden,true);
 assert.equal(get('bookingPriceProgress').hidden,false,'Completed fare keeps a compact completion indicator');

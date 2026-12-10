@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v116-booking-price-highlight';
+const CACHE_NAME = 'taxi-uspeh-v117-pricing-timeout';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',

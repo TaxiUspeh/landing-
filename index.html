@@ -3039,6 +3039,7 @@
 
         let taxiFareSnapshot = null;
         let taxiFareState = 'incomplete';
+        let taxiFareTimeout = null;
         let taxiPriceKey = '';
         function currentTaxiPriceKey() {
             return JSON.stringify({ points: getTaxiRatePoints(), house: document.getElementById('taxiHouse')?.value.trim() || '',
@@ -3046,6 +3047,7 @@
                 multiplier: priceMultiplier, discount: isLuckyDiscount });
         }
         function setTaxiPriceState(state, text) {
+            if (state !== 'pending') { clearTimeout(taxiFareTimeout); taxiFareTimeout = null; }
             taxiFareState = state;
             if (state !== 'ready') taxiFareSnapshot = null;
             const priceEl = document.getElementById('taxiPriceEstimate');
@@ -3653,6 +3655,7 @@
             // sync() also runs on submit and while editing non-price fields.
             // Preserve the displayed quote unless the pricing inputs really changed.
             if (key === taxiPriceKey && taxiFareState !== 'unavailable') return;
+            clearTimeout(taxiFareTimeout); taxiFareTimeout = null;
             taxiPriceKey = key;
             taxiRouteCalculationId += 1;
             taxiFareSnapshot = null;
@@ -3663,6 +3666,13 @@
                 return;
             }
             setTaxiPriceState('pending', 'Рассчитываем стоимость…');
+            const timeoutRequestId = taxiRouteCalculationId;
+            taxiFareTimeout = setTimeout(() => {
+                if (timeoutRequestId !== taxiRouteCalculationId || taxiFareState !== 'pending') return;
+                taxiRouteCalculationId += 1;
+                setTaxiPriceState('unavailable', 'Не удалось рассчитать стоимость');
+                setTaxiRouteHint('Расчёт занял больше 10 секунд. Повторите попытку или предложите свою цену.', 'fallback');
+            }, 10000);
             setTaxiRouteHint('Считаем расстояние по маршруту…');
             debouncedOSRM();
         }

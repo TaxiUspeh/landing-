@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Тест справочника Белоусовки — Такси «Успех»</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f3f4f6; color: #172033; }
+    body { margin: 0; padding: 24px 16px 48px; }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.45rem; margin: 0 0 8px; }
+    p { line-height: 1.5; }
+    .notice { padding: 14px 16px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; margin: 16px 0; }
+    .notice strong { display: block; margin-bottom: 5px; }
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; margin: 20px 0 12px; }
+    input, select { box-sizing: border-box; width: 100%; min-height: 46px; border: 1px solid #9ca3af; border-radius: 9px; padding: 10px 12px; background: white; color: inherit; font: inherit; }
+    #summary { color: #4b5563; font-size: .9rem; }
+    #results { display: grid; gap: 8px; padding: 0; list-style: none; }
+    #results li { background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; }
+    #results strong { display: block; }
+    #results small { color: #6b7280; }
+    .empty { color: #6b7280; padding: 18px 4px; }
+    @media (max-width: 520px) { .controls { grid-template-columns: 1fr; } body { padding: 18px 12px 36px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Проверка локального справочника Белоусовки</h1>
+  <p>Изолированная страница для проверки поиска улиц, магазинов и объектов.</p>
+  <section class="notice" aria-label="Ограничения теста">
+    <strong>Безопасный режим</strong>
+    Эта страница загружает только локальный файл справочника. Она не подключается к Firebase, Firestore, Taxi API, Photon или карте, не запрашивает геолокацию и не отправляет заказы.
+    <br><br>
+    Координаты объектов пока не подтверждены и намеренно не используются. Результат поиска — текстовая подсказка, а не готовая точка маршрута.
+  </section>
+  <p id="counts" aria-live="polite">Загрузка справочника…</p>
+  <div class="controls">
+    <input id="query" type="search" autocomplete="off" placeholder="Например: Юбилейная, Огонёк, Казпочта" aria-label="Поиск по справочнику">
+    <select id="kind" aria-label="Тип объекта">
+      <option value="all">Все категории</option>
+      <option value="street">Улицы и переулки</option>
+      <option value="shop">Магазины</option>
+      <option value="place">Учреждения и объекты</option>
+    </select>
+  </div>
+  <p id="summary" aria-live="polite">Введите не менее двух символов.</p>
+  <ul id="results"></ul>
+</main>
+<script type="module">
+  import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js?v=preview-1";
+
+  const query = document.getElementById("query");
+  const kind = document.getElementById("kind");
+  const counts = document.getElementById("counts");
+  const summary = document.getElementById("summary");
+  const results = document.getElementById("results");
+  const categoryNames = { street: "Улица", shop: "Магазин", place: "Объект" };
+
+  const totals = ["street", "shop", "place"].map(type =>
+    BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === type).length
+  );
+  counts.textContent = `В справочнике: ${totals[0]} улиц, ${totals[1]} магазинов, ${totals[2]} учреждений и объектов.`;
+
+  function render() {
+    const value = query.value.trim();
+    results.replaceChildren();
+    if (value.length < 2) {
+      summary.textContent = "Введите не менее двух символов.";
+      return;
+    }
+
+    const found = findBelousovkaSuggestions(value, 100)
+      .filter(item => kind.value === "all" || item.kind === kind.value);
+    summary.textContent = found.length
+      ? `Найдено: ${found.length}. Выберите запись для проверки названия.`
+      : "Совпадений нет. Это не означает, что объекта нет на карте.";
+
+    for (const item of found) {
+      const li = document.createElement("li");
+      const title = document.createElement("strong");
+      const meta = document.createElement("small");
+      title.textContent = item.displayName;
+      meta.textContent = `${categoryNames[item.kind]} · ${item.city} · координаты не подтверждены`;
+      li.append(title, meta);
+      results.append(li);
+    }
+  }
+
+  query.addEventListener("input", render);
+  kind.addEventListener("change", render);
+</script>
+</body>
+</html>

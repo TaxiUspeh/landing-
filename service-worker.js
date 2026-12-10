@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v112-belousovka-catalog-expanded';
+const CACHE_NAME = 'taxi-uspeh-v113-booking-price-states';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -42,7 +42,7 @@ const APP_SHELL = [
   './styles/auction.css?v=51',
   './styles/tailwind.css',
   './styles/booking-screen.css?v=72',
-  './booking-screen.js?v=96',
+  './booking-screen.js?v=97',
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',

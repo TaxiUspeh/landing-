@@ -13,7 +13,7 @@ const pricingSource = from('        let taxiFareSnapshot = null;', '        cons
 function harness(category = 'wagon') {
   const state = { category, fallback: { min: 800, max: 1000, routeLabel: 'Test' }, points: [{ address: 'Street A', city: 'Белоусовка' }, { address: 'Street B', city: 'Белоусовка' }], distance: 1000, textContent: '' };
   const window = { bookingScreen: { vehicleRequest: () => ({ vehicleCategory: state.category }) } };
-  const context = vm.createContext({ window, console, calculateCategoryFare, formatCategoryFare, distanceFare, formatTaxiFare, normalizeCity,
+  const context = vm.createContext({ window, console, setTimeout, clearTimeout, calculateCategoryFare, formatCategoryFare, distanceFare, formatTaxiFare, normalizeCity,
     document: { getElementById: id => id === 'taxiPriceEstimate' ? state : null },
     calculateTaxiDatabaseFallback: () => state.fallback, getTaxiRoutePoints: () => state.points, getTaxiRatePoints: () => state.points,
     setTaxiRouteHint: () => {}, debouncedOSRM: () => {}, countFilledAddresses: () => state.points.length,

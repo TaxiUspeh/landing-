@@ -158,7 +158,11 @@ try {
  await test('return to search releases reservation and next acceptance uses new rate',async()=>{
   await run('acceptOrder','driver-a',['order-a']);
   assert.ok((await run('returnOrderToSearch','driver-a',['order-a','accepted','car_issue'])).success);
-  assert.equal((await readOrder()).commissionTerms,null);assert.equal((await readDriver()).balance,-100);
+  const requeued = await readOrder();
+  assert.equal(requeued.commissionTerms,null);
+  assert.ok(requeued.searchPeriodStartedAt instanceof Timestamp, 'taxi requeue must start a fresh search window');
+  assert.ok(requeued.searchPeriodStartedAt.toMillis() >= requeued.requeuedAt.toMillis() - 1000);
+  assert.equal((await readDriver()).balance,-100);
   await settings({commissionRate:5});assert.ok((await run('acceptOrder','driver-a',['order-a'])).success);
   assert.equal((await readOrder()).commissionTerms.amount,250);
  });

@@ -2571,6 +2571,9 @@ async function returnOrderToSearch(orderId, expectedStatus, reason) {
 
             transaction.update(orderRef, {
                 ...(order.commissionTerms ? { commissionTerms: null } : {}),
+                ...(!order.auctionRound && order.serviceType === 'taxi'
+                    ? { searchPeriodStartedAt: serverTimestamp() }
+                    : {}),
                 status: order.auctionRound ? 'bidding' : 'searching',
                 ...(order.auctionRound ? { auctionRound: order.auctionRound + 1, selectedOfferId: '', arrivalMinutes: 0, priceAmount: order.proposedPrice, priceText: `${order.proposedPrice} ₸` } : {}),
                 assignedDriverUid: '',

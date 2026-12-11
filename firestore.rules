@@ -929,14 +929,14 @@ service cloud.firestore {
             && data.priceText == string(data.proposedPrice) + ' ₸' && data.auctionRound == 1)
           : kind == 'soberDriver' ? (details is map
             && details.keys().hasOnly(['carModel', 'transmission'])
-            && details.carModel is string
-            && details.carModel.size() > 0 && details.carModel.size() <= 120
-            && details.transmission in ['manual', 'automatic'])
+            && details.get('carModel', '') is string
+            && details.get('carModel', '').size() > 0 && details.get('carModel', '').size() <= 120
+            && details.get('transmission', '') in ['manual', 'automatic'])
           : (details is map
             && details.keys().hasOnly(['store', 'items'])
-            && details.store is string && details.store.size() <= 160
-            && details.items is string
-            && details.items.size() > 0 && details.items.size() <= 700))
+            && details.get('store', '') is string && details.get('store', '').size() <= 160
+            && details.get('items', '') is string
+            && details.get('items', '').size() > 0 && details.get('items', '').size() <= 700))
         && data.createdAt == request.time
         && data.updatedAt == request.time;
     }
@@ -999,7 +999,7 @@ service cloud.firestore {
     function clientCancelsOwnSearchingOrder() {
       return signedIn()
         && resource.data.clientUid == request.auth.uid
-        && resource.data.status in ['searching', 'bidding']
+        && resource.data.status in ['searching', 'bidding', 'search_paused']
         && request.resource.data.status == 'cancelled'
         && request.resource.data.cancelledBy == 'client'
         && request.resource.data.cancelledAt == request.time
@@ -1049,11 +1049,11 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let uid = resource.data.get('assignedDriverUid', '');
       let statePath = /databases/$(database)/documents/driverStates/$(uid);
-      return resource.data.status in ['searching', 'bidding', 'accepted', 'en_route', 'arrived', 'in_trip']
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.cancelledBy == 'dispatcher'
-        && request.resource.data.cancelledAt == request.time
-        && request.resource.data.updatedAt == request.time
+      return resource.data.status in ['searching', 'bidding', 'search_paused', 'accepted', 'en_route', 'arrived', 'in_trip']
+        && request.resource.data.get('status', '') == 'cancelled'
+        && request.resource.data.get('cancelledBy', '') == 'dispatcher'
+        && request.resource.data.get('cancelledAt', null) == request.time
+        && request.resource.data.get('updatedAt', null) == request.time
         && changed.hasOnly(['status', 'cancelledBy', 'cancelledAt', 'updatedAt'])
         && adminCancellationStateReleased(orderId)
         && (uid == ''
@@ -1068,19 +1068,19 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let uid = resource.data.get('assignedDriverUid', '');
       let statePath = /databases/$(database)/documents/driverStates/$(uid);
-      let falseCall = request.resource.data.cancellationDecision == 'false_call_fee';
+      let falseCall = request.resource.data.get('cancellationDecision', '') == 'false_call_fee';
       return activeOrderStatus(resource.data.status)
         && resource.data.get('cancellationRequestStatus', '') == 'pending'
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.cancelledBy == 'client'
-        && request.resource.data.cancelledAt == request.time
-        && request.resource.data.cancellationRequestStatus
+        && request.resource.data.get('status', '') == 'cancelled'
+        && request.resource.data.get('cancelledBy', '') == 'client'
+        && request.resource.data.get('cancelledAt', null) == request.time
+        && request.resource.data.get('cancellationRequestStatus', '')
           == (falseCall ? 'approved_false_call' : 'approved_free')
-        && request.resource.data.cancellationDecision in ['false_call_fee', 'free']
-        && request.resource.data.cancellationFeeAmount == (falseCall ? 500 : 0)
-        && request.resource.data.cancellationReviewedAt == request.time
-        && request.resource.data.cancellationReviewedBy == request.auth.uid
-        && request.resource.data.updatedAt == request.time
+        && request.resource.data.get('cancellationDecision', '') in ['false_call_fee', 'free']
+        && request.resource.data.get('cancellationFeeAmount', -1) == (falseCall ? 500 : 0)
+        && request.resource.data.get('cancellationReviewedAt', null) == request.time
+        && request.resource.data.get('cancellationReviewedBy', '') == request.auth.uid
+        && request.resource.data.get('updatedAt', null) == request.time
         && changed.hasOnly([
           'status', 'cancelledBy', 'cancelledAt', 'cancellationRequestStatus',
           'cancellationDecision', 'cancellationFeeAmount', 'cancellationReviewedAt',
@@ -1158,6 +1158,7 @@ service cloud.firestore {
     }
 
     function assignedDriverReturnsOrderToSearch(orderId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
       return driverIsBusyWithOrder(orderId)
         && resource.data.assignedDriverUid == request.auth.uid
         && resource.data.assignedDriverId == linkedDriverId()
@@ -1188,11 +1189,15 @@ service cloud.firestore {
         && request.resource.data.requeueCount is number
         && request.resource.data.requeueCount == resource.data.get('requeueCount', 0) + 1
         && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        && (resource.data.serviceType == 'taxi' && resource.data.get('auctionRound', 0) == 0
+          ? request.resource.data.searchPeriodStartedAt == request.time
+          : !changed.hasAny(['searchPeriodStartedAt']))
+        && changed.hasOnly([
           'status', 'assignedDriverUid', 'assignedDriverId',
           'driverName', 'driverPhone', 'driverCar', 'driverColor',
           'requeueReason', 'requeuedBy', 'requeuedByDriverId', 'requeuedAt', 'requeueCount', 'updatedAt',
-          'auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText', 'commissionTerms'
+          'auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText', 'commissionTerms',
+          'searchPeriodStartedAt'
         ])
         && driverBecomesAvailableAfterRequeue(orderId);
     }
@@ -1435,15 +1440,51 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+
+    function validClientPausesTaxiSearch() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return signedIn()
+        && before.clientUid == request.auth.uid
+        && before.serviceType == 'taxi'
+        && before.status == 'searching'
+        && before.get('assignedDriverUid', '') == ''
+        && after.status == 'search_paused'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && after.updatedAt == request.time;
+    }
+
+    function validClientResumesTaxiSearch() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return signedIn()
+        && before.clientUid == request.auth.uid
+        && before.serviceType == 'taxi'
+        && before.status == 'search_paused'
+        && before.get('assignedDriverUid', '') == ''
+        && after.status == 'searching'
+        && after.diff(before).affectedKeys().hasOnly(['status', 'searchPeriodStartedAt', 'updatedAt'])
+        && after.searchPeriodStartedAt == request.time
+        && after.updatedAt == request.time;
+    }
+
     function validClientOrDriverOrderUpdate(orderId) {
       return signedIn() && (resource.data.clientUid == request.auth.uid
-        ? (resource.data.status == 'bidding' && request.resource.data.get('status', '') == 'accepted'
-            ? validAuctionSelection(orderId, resource.data, request.resource.data)
-            : request.resource.data.get('status', '') == 'cancelled'
-              ? clientCancelsOwnSearchingOrder()
-              : request.resource.data.get('cancellationRequestStatus', '') == 'pending'
-                ? clientRequestsCancellationAfterAssignment()
-                : clientRaisesOwnPrice(orderId))
+        ? (
+            (resource.data.status == 'searching'
+              && request.resource.data.get('status', '') == 'search_paused'
+              && validClientPausesTaxiSearch())
+            || (resource.data.status == 'search_paused'
+              && request.resource.data.get('status', '') == 'searching'
+              && validClientResumesTaxiSearch())
+            || (resource.data.status == 'bidding' && request.resource.data.get('status', '') == 'accepted'
+                ? validAuctionSelection(orderId, resource.data, request.resource.data)
+                : request.resource.data.get('status', '') == 'cancelled'
+                  ? clientCancelsOwnSearchingOrder()
+                  : request.resource.data.get('cancellationRequestStatus', '') == 'pending'
+                    ? clientRequestsCancellationAfterAssignment()
+                    : clientRaisesOwnPrice(orderId))
+          )
         : (resource.data.status == 'searching' && request.resource.data.get('status', '') == 'accepted'
             ? driverAcceptsSearchingOrder(orderId)
             : (resource.data.get('assignedDriverUid', '') == request.auth.uid

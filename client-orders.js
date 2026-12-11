@@ -1,4 +1,5 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
+import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
@@ -25,7 +26,8 @@ const ONLINE_ORDERS_ENABLED = true;
 const ACTIVE_ORDER_STORAGE_KEY = 'taxi_uspeh_active_online_order_v1';
 const CUSTOMER_NAME_STORAGE_KEY = 'taxi_uspeh_customer_name_v1';
 const CUSTOMER_PHONE_STORAGE_KEY = 'taxi_uspeh_customer_phone_v1';
-const ACTIVE_STATUSES = new Set(['searching', 'bidding', 'accepted', 'en_route', 'arrived', 'in_trip']);
+const ACTIVE_STATUSES = new Set(['searching', 'bidding', 'search_paused', 'accepted', 'en_route', 'arrived', 'in_trip']);
+const TAXI_SEARCH_WINDOW_MS = 5 * 60 * 1000;
 const CANCELLATION_REQUEST_STATUSES = new Set(['accepted', 'en_route', 'arrived']);
 const CANCELLATION_REASONS = new Set(['plans_changed', 'no_longer_needed', 'called_other_taxi', 'other']);
 
@@ -82,6 +84,12 @@ let clientOrderSoundContext = null;
 let clientOrderWatchInitialLoaded = false;
 let lastObservedOrderStatus = '';
 let activeOrderView = 'taxi';
+let taxiSearchTimer = null;
+let taxiSearchTimerOrderId = '';
+let taxiSearchPausePendingOrderId = '';
+let taxiSearchPauseRetryTimer = null;
+let taxiSearchPauseRetryOrderId = '';
+let taxiSearchPauseRetryAttempts = 0;
 
 function trackTaxiEvent(eventName, params = {}) {
     if (typeof window.gtag === 'function') {
@@ -340,6 +348,7 @@ function statusPresentation(order) {
     const statuses = {
         bidding: ['Ждём предложения водителей', 'bg-amber-100 text-amber-900 border-amber-300'],
         searching: ['Ищем свободного водителя', 'bg-amber-100 text-amber-900 border-amber-300'],
+        search_paused: ['Поиск приостановлен', 'bg-amber-100 text-amber-900 border-amber-300'],
         accepted: ['Водитель выехал', 'bg-blue-100 text-blue-900 border-blue-300'],
         en_route: ['Водитель едет к вам', 'bg-blue-100 text-blue-900 border-blue-300'],
         arrived: ['Водитель подъехал', 'bg-green-100 text-green-900 border-green-300'],
@@ -348,6 +357,160 @@ function statusPresentation(order) {
         cancelled: ['Заказ отменён', 'bg-red-100 text-red-900 border-red-300']
     };
     return statuses[status] || ['Статус обновляется', 'bg-gray-100 text-gray-900 border-gray-300'];
+}
+
+
+function clearTaxiSearchTimer() {
+    if (taxiSearchTimer) clearInterval(taxiSearchTimer);
+    if (taxiSearchPauseRetryTimer) clearTimeout(taxiSearchPauseRetryTimer);
+    taxiSearchTimer = null;
+    taxiSearchTimerOrderId = '';
+    taxiSearchPauseRetryTimer = null;
+    taxiSearchPauseRetryOrderId = '';
+    taxiSearchPauseRetryAttempts = 0;
+}
+
+function scheduleTaxiSearchPauseRetry(orderId, error) {
+    const delay = taxiSearchPauseRetryDelay(error, taxiSearchPauseRetryAttempts);
+    if (delay === null
+        || activeOrderId !== orderId
+        || activeOrder?.status !== 'searching'
+        || taxiSearchPauseRetryOrderId === orderId) return;
+    taxiSearchPauseRetryAttempts++;
+    taxiSearchPauseRetryOrderId = orderId;
+    taxiSearchPauseRetryTimer = setTimeout(() => {
+        taxiSearchPauseRetryTimer = null;
+        taxiSearchPauseRetryOrderId = '';
+        if (activeOrderId === orderId && activeOrder?.status === 'searching') {
+            void pauseTaxiSearch(orderId);
+        }
+    }, delay);
+}
+
+function timestampMillis(value) {
+    if (typeof value?.toMillis === 'function') return value.toMillis();
+    if (value instanceof Date) return value.getTime();
+    return Number.isFinite(Number(value)) ? Number(value) : 0;
+}
+
+function formatSearchCountdown(milliseconds) {
+    const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+async function pauseTaxiSearch(orderId) {
+    if (!orderId || taxiSearchPausePendingOrderId === orderId) return;
+    taxiSearchPausePendingOrderId = orderId;
+    try {
+        await runTransaction(db, async transaction => {
+            const ref = doc(db, 'orders', orderId);
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists()) return;
+            const order = snapshot.data();
+            if (order.clientUid !== auth.currentUser?.uid
+                || order.serviceType !== 'taxi'
+                || order.status !== 'searching'
+                || order.assignedDriverUid) return;
+            transaction.update(ref, { status: 'search_paused', updatedAt: serverTimestamp() });
+        });
+    } catch (error) {
+        console.warn('Не удалось приостановить поиск такси:', error.code || error.message);
+        scheduleTaxiSearchPauseRetry(orderId, error);
+        if (activeOrderId === orderId) {
+            setStatus(
+                taxiSearchPauseRetryOrderId === orderId
+                    ? 'Пробуем завершить поиск после восстановления соединения.'
+                    : 'Не удалось приостановить поиск. Проверьте подключение к интернету и обновите экран.',
+                false,
+                'taxi'
+            );
+        }
+    } finally {
+        if (taxiSearchPausePendingOrderId === orderId) taxiSearchPausePendingOrderId = '';
+    }
+}
+
+async function continueTaxiSearch(button) {
+    if (!activeOrderId || !activeOrder || actionInProgress) return;
+    button.disabled = true;
+    try {
+        const user = await ensureSignedIn();
+        let resumed = false;
+        await runTransaction(db, async transaction => {
+            const ref = doc(db, 'orders', activeOrderId);
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists()) throw new Error('Заказ не найден.');
+            const order = snapshot.data();
+            if (order.clientUid !== user.uid || order.serviceType !== 'taxi'
+                || order.status !== 'search_paused' || order.assignedDriverUid) return;
+            transaction.update(ref, {
+                status: 'searching',
+                searchPeriodStartedAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            });
+            resumed = true;
+        });
+        if (!resumed) throw new Error('Статус заказа уже изменился. Обновите экран.');
+    } catch (error) {
+        console.warn('Не удалось продолжить поиск такси:', error.code || error.message);
+        button.disabled = false;
+        setStatus(error.message || 'Не удалось продолжить поиск. Проверьте подключение.', false, 'taxi');
+    }
+}
+
+function renderTaxiSearchState(order, view) {
+    if (!view.orderStatus) return;
+    if (order.status === 'search_paused') {
+        clearTaxiSearchTimer();
+        view.orderStatus.replaceChildren();
+        const title = document.createElement('p');
+        title.className = 'text-center font-extrabold';
+        title.textContent = 'Продолжить поиск?';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mt-3 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-60';
+        button.textContent = 'Продолжить поиск';
+        button.addEventListener('click', () => void continueTaxiSearch(button));
+        view.orderStatus.append(title, button);
+        return;
+    }
+
+    if (taxiSearchPausePendingOrderId === activeOrderId) return;
+    if (taxiSearchTimerOrderId === activeOrderId
+        && view.orderStatus.querySelector('[data-taxi-search-state]')) return;
+
+    clearTaxiSearchTimer();
+    const state = document.createElement('div');
+    state.dataset.taxiSearchState = 'true';
+    const title = document.createElement('p');
+    title.className = 'text-center font-extrabold';
+    title.textContent = 'Ищем водителя';
+    const timer = document.createElement('p');
+    timer.className = 'mt-1 text-center text-2xl font-black tabular-nums';
+    timer.setAttribute('aria-label', 'Оставшееся время поиска');
+    const hint = document.createElement('p');
+    hint.className = 'mt-1 text-center text-xs font-medium';
+    hint.textContent = 'Осталось времени на поиск';
+    state.append(title, timer, hint);
+    view.orderStatus.replaceChildren(state);
+    taxiSearchTimerOrderId = activeOrderId;
+
+    const startedAt = timestampMillis(order.searchPeriodStartedAt || order.createdAt) || Date.now();
+    const orderId = activeOrderId;
+    const tick = () => {
+        const remaining = Math.max(0, TAXI_SEARCH_WINDOW_MS - (Date.now() - startedAt));
+        timer.textContent = formatSearchCountdown(remaining);
+        if (remaining <= 0) {
+            if (taxiSearchTimer) clearInterval(taxiSearchTimer);
+            taxiSearchTimer = null;
+            void pauseTaxiSearch(orderId);
+        }
+    };
+    tick();
+    if (timestampMillis(order.searchPeriodStartedAt || order.createdAt) === 0
+        || Date.now() - startedAt < TAXI_SEARCH_WINDOW_MS) {
+        taxiSearchTimer = setInterval(tick, 1000);
+    }
 }
 
 function showOrderPanel(order) {
@@ -372,7 +535,12 @@ function showOrderPanel(order) {
     }
     if (view.orderStatus) {
         view.orderStatus.className = `rounded-xl border p-3 text-sm font-extrabold ${statusClasses}`;
-        view.orderStatus.textContent = statusText;
+        if (order.serviceType === 'taxi' && ['searching', 'search_paused'].includes(order.status)) {
+            renderTaxiSearchState(order, view);
+        } else {
+            clearTaxiSearchTimer();
+            view.orderStatus.textContent = statusText;
+        }
     }
 
     const hasDriver = Boolean(order.assignedDriverUid && order.driverName);
@@ -386,7 +554,7 @@ function showOrderPanel(order) {
 
     const pendingCancellation = order.cancellationRequestStatus === 'pending';
     const canRequestCancellation = CANCELLATION_REQUEST_STATUSES.has(order.status) && !pendingCancellation;
-    const canCancelImmediately = ['searching', 'bidding'].includes(order.status);
+    const canCancelImmediately = ['searching', 'bidding', 'search_paused'].includes(order.status);
     setHidden(view.cancelButton, !canCancelImmediately && !canRequestCancellation);
     if (view.cancelButton) {
         view.cancelButton.textContent = canRequestCancellation ? 'Запросить отмену' : 'Отменить заказ';
@@ -410,6 +578,7 @@ function showOrderPanel(order) {
 }
 
 function clearOrderWatch() {
+    clearTaxiSearchTimer();
     stopOffersWatch();
     if (unsubscribeOrder) unsubscribeOrder();
     unsubscribeOrder = null;
@@ -942,7 +1111,7 @@ async function cancelOnlineOrder() {
     if (!activeOrderId || !activeOrder || actionInProgress) return;
     const view = orderView(activeOrderView);
     const status = activeOrder.status;
-    if (status === 'searching' || status === 'bidding') {
+    if (status === 'searching' || status === 'bidding' || status === 'search_paused') {
         if (!window.confirm('Отменить заказ? Водитель ещё не назначен.')) return;
     } else if (CANCELLATION_REQUEST_STATUSES.has(status)) {
         const reason = view.cancelReason?.value || '';

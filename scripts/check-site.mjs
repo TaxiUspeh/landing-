@@ -63,7 +63,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=87"'
+  'src="./client-orders.js?v=88"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -379,7 +379,7 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=87'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=87'",
+  "'./client-orders.js?v=88'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'
@@ -460,6 +460,11 @@ for (const expected of ["cancelledBy: 'client'", "cancellationRequestedBy: 'clie
 for (const expected of ["requeuedBy: 'driver'", 'requeuedByDriverId: currentDriverId']) {
   if (!driverPortal.includes(expected)) failures.push('driver-portal.js: missing driver requeue audit field ' + expected);
 }
+for (const expected of ["searchPeriodStartedAt: serverTimestamp()", 'TAXI_SEARCH_PAUSE_RETRY_DELAYS', "network-request-failed"]) {
+  if (!clientOrders.includes(expected)) failures.push('client-orders.js: missing taxi search retry behavior ' + expected);
+}
+if (!driverPortal.includes("searchPeriodStartedAt: serverTimestamp()")) failures.push('driver-portal.js: taxi requeue does not reset search window');
+if (!firestoreRules.includes("request.resource.data.searchPeriodStartedAt == request.time")) failures.push('firestore.rules: taxi requeue timestamp is not validated');
 for (const expected of ["request.resource.data.cancelledBy == 'client'", "request.resource.data.cancellationRequestedBy == 'client'", "request.resource.data.requeuedBy == 'driver'"]) {
   if (!firestoreRules.includes(expected)) failures.push('firestore.rules: missing order audit permission ' + expected);
 }

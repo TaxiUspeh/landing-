@@ -1189,11 +1189,15 @@ service cloud.firestore {
         && request.resource.data.requeueCount is number
         && request.resource.data.requeueCount == resource.data.get('requeueCount', 0) + 1
         && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        && (resource.data.serviceType == 'taxi' && resource.data.get('auctionRound', 0) == 0
+          ? request.resource.data.searchPeriodStartedAt == request.time
+          : !changed.hasAny(['searchPeriodStartedAt']))
+        && changed.hasOnly([
           'status', 'assignedDriverUid', 'assignedDriverId',
           'driverName', 'driverPhone', 'driverCar', 'driverColor',
           'requeueReason', 'requeuedBy', 'requeuedByDriverId', 'requeuedAt', 'requeueCount', 'updatedAt',
-          'auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText', 'commissionTerms'
+          'auctionRound', 'selectedOfferId', 'arrivalMinutes', 'priceAmount', 'priceText', 'commissionTerms',
+          'searchPeriodStartedAt'
         ])
         && driverBecomesAvailableAfterRequeue(orderId);
     }

@@ -86,6 +86,10 @@ let activeOrderView = 'taxi';
 let taxiSearchTimer = null;
 let taxiSearchTimerOrderId = '';
 let taxiSearchPausePendingOrderId = '';
+let taxiSearchPauseRetryTimer = null;
+let taxiSearchPauseRetryOrderId = '';
+let taxiSearchPauseRetryAttempts = 0;
+const TAXI_SEARCH_PAUSE_RETRY_DELAYS = [5000, 10000, 15000, 20000, 30000];
 
 function trackTaxiEvent(eventName, params = {}) {
     if (typeof window.gtag === 'function') {

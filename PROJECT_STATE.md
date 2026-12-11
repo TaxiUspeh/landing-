@@ -1302,3 +1302,18 @@
 - Последний коммит на момент записи: `ec72696fb57b7ac94bedae3f485b420f5a5aa064`. GitHub Actions `Check site` run `48761280260` находится в процессе; итог Firestore Emulator regression и полного CI ещё не подтверждён.
 - Следующая проверка: дождаться GitHub Actions, проверить полный diff и отдельно подтвердить, что Firestore rules security tests проходят. Если CI выявит ошибку — исправить до любых действий по слиянию.
 - PR #137 не слит. Firebase Hosting LIVE, GitHub Pages, production Firestore Rules и Functions не развёртывались. Ручная браузерная проверка на изолированном Preview/эмуляторе остаётся отдельным этапом.
+
+
+## Дополнительные исправления и проверка PR #137 — 2026-12-11
+
+- По полному согласованию пользователя исправлены два дефекта в изолированной ветке: сброс пятиминутного окна при возврате водителем обычного taxi-заказа в поиск и отсутствие повторной попытки автоматической паузы после временной сетевой ошибки.
+- `driver-portal.js`: при возврате обычного заказа `serviceType === 'taxi'` записывается новый `searchPeriodStartedAt: serverTimestamp()`. Для аукционных и остальных услуг поле не меняется.
+- `firestore.rules`: для обычного taxi requeue требуется `searchPeriodStartedAt == request.time`; для аукциона и остальных услуг изменение этого поля запрещено. В allowlist добавлено поле только с указанной проверкой.
+- `tests/firestore/driver-finance.test.mjs`: проверяется свежая Timestamp-отметка после возврата обычного taxi-заказа; полный сценарий driver finance проходит на Firestore Emulator.
+- `client-orders.js`: автоматическая пауза повторяется ограниченно при `unavailable`, `deadline-exceeded`, `network-request-failed`: интервалы 5/10/15/20/30 секунд, максимум пять попыток. Постоянные ошибки, включая `permission-denied`, не повторяются. Повтор отменяется при смене активного заказа/статуса или очистке таймера.
+- Политика повторов вынесена в `taxi-search-retry.js`; `scripts/taxi-search-retry.test.mjs` проверяет классы ошибок, последовательность интервалов и предел попыток. Тест включён в `package.json` и GitHub Actions.
+- Обновлён Service Worker cache до `taxi-uspeh-v120-taxi-search-retry`; в app shell добавлен `taxi-search-retry.js?v=1`, клиентский скрипт загружается как `client-orders.js?v=88`.
+- Последний подтверждённый CI на HEAD `5ea9218a76ac8d73bd99c4530db349c302c499dc`: run `48762212618`, jobs `check` и `customer-price-rules` — SUCCESS. Site checks, основной Node.js набор, DOM-навигация, taxi retry unit tests, Firestore Emulator v1.22.0 security suite, pause/resume и driver finance regression прошли.
+- В логах остаются девять `EVALUATION_ERROR` в специальных `ISOLATION_*` диагностических пробах; SDK для этих операций возвращает `PERMISSION_DENIED`. В фактическом логе нет превышения лимита 1000 выражений; CI-скрипт проверяет это отдельно. Не объявлять диагностические предупреждения устранёнными.
+- PR #137 остаётся открытым и не слитым. Firebase Hosting LIVE, GitHub Pages, production Firestore Rules и Functions не развёртывались. Основная рабочая копия `~/landing-` не затрагивалась.
+- Остался отдельный этап: ручная браузерная проверка интерфейса (таймер, пауза, продолжение, отмена, восстановление после перезагрузки и отсутствие влияния на остальные услуги) на изолированном Preview/эмуляторе. Firebase Hosting Preview нельзя использовать для тестовых заказов, пока клиентская конфигурация направляет Firestore в production. Перед merge/deploy требуется безопасный изолированный сценарий этой проверки и затем согласованная публикация Hosting вместе с Firestore Rules.

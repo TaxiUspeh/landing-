@@ -417,8 +417,15 @@ async function pauseTaxiSearch(orderId) {
         });
     } catch (error) {
         console.warn('Не удалось приостановить поиск такси:', error.code || error.message);
+        scheduleTaxiSearchPauseRetry(orderId, error);
         if (activeOrderId === orderId) {
-            setStatus('Не удалось приостановить поиск. Проверьте подключение к интернету.', false, 'taxi');
+            setStatus(
+                taxiSearchPauseRetryOrderId === orderId
+                    ? 'Пробуем завершить поиск после восстановления соединения.'
+                    : 'Не удалось приостановить поиск. Проверьте подключение к интернету и обновите экран.',
+                false,
+                'taxi'
+            );
         }
     } finally {
         if (taxiSearchPausePendingOrderId === orderId) taxiSearchPausePendingOrderId = '';

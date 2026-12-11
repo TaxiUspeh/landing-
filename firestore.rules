@@ -1158,6 +1158,7 @@ service cloud.firestore {
     }
 
     function assignedDriverReturnsOrderToSearch(orderId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
       return driverIsBusyWithOrder(orderId)
         && resource.data.assignedDriverUid == request.auth.uid
         && resource.data.assignedDriverId == linkedDriverId()

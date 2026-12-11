@@ -1,4 +1,5 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
+import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
@@ -89,7 +90,6 @@ let taxiSearchPausePendingOrderId = '';
 let taxiSearchPauseRetryTimer = null;
 let taxiSearchPauseRetryOrderId = '';
 let taxiSearchPauseRetryAttempts = 0;
-const TAXI_SEARCH_PAUSE_RETRY_DELAYS = [5000, 10000, 15000, 20000, 30000];
 
 function trackTaxiEvent(eventName, params = {}) {
     if (typeof window.gtag === 'function') {
@@ -371,14 +371,12 @@ function clearTaxiSearchTimer() {
 }
 
 function scheduleTaxiSearchPauseRetry(orderId, error) {
-    const transientCodes = new Set(['unavailable', 'deadline-exceeded', 'network-request-failed']);
-    if (!transientCodes.has(error?.code)
+    const delay = taxiSearchPauseRetryDelay(error, taxiSearchPauseRetryAttempts);
+    if (delay === null
         || activeOrderId !== orderId
         || activeOrder?.status !== 'searching'
-        || taxiSearchPauseRetryOrderId === orderId
-        || taxiSearchPauseRetryAttempts >= TAXI_SEARCH_PAUSE_RETRY_DELAYS.length) return;
-
-    const delay = TAXI_SEARCH_PAUSE_RETRY_DELAYS[taxiSearchPauseRetryAttempts++];
+        || taxiSearchPauseRetryOrderId === orderId) return;
+    taxiSearchPauseRetryAttempts++;
     taxiSearchPauseRetryOrderId = orderId;
     taxiSearchPauseRetryTimer = setTimeout(() => {
         taxiSearchPauseRetryTimer = null;

@@ -439,14 +439,15 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
 
 const clientOrders = await readFile('client-orders.js', 'utf8');
+const taxiSearchRetry = await readFile('taxi-search-retry.js', 'utf8');
 const firebaseConfig = await readFile('firebase-config.js', 'utf8');
 const taxiApi = await readFile('taxi-api.js', 'utf8');
 const driverPortal = await readFile('driver-portal.js', 'utf8');
@@ -460,8 +461,11 @@ for (const expected of ["cancelledBy: 'client'", "cancellationRequestedBy: 'clie
 for (const expected of ["requeuedBy: 'driver'", 'requeuedByDriverId: currentDriverId']) {
   if (!driverPortal.includes(expected)) failures.push('driver-portal.js: missing driver requeue audit field ' + expected);
 }
-for (const expected of ["searchPeriodStartedAt: serverTimestamp()", 'TAXI_SEARCH_PAUSE_RETRY_DELAYS', "network-request-failed"]) {
+for (const expected of ["searchPeriodStartedAt: serverTimestamp()", 'taxiSearchPauseRetryDelay(error, taxiSearchPauseRetryAttempts)']) {
   if (!clientOrders.includes(expected)) failures.push('client-orders.js: missing taxi search retry behavior ' + expected);
+}
+for (const expected of ["'network-request-failed'", "'deadline-exceeded'", '30000']) {
+  if (!taxiSearchRetry.includes(expected)) failures.push('taxi-search-retry.js: missing bounded retry policy ' + expected);
 }
 if (!driverPortal.includes("searchPeriodStartedAt: serverTimestamp()")) failures.push('driver-portal.js: taxi requeue does not reset search window');
 if (!firestoreRules.includes("request.resource.data.searchPeriodStartedAt == request.time")) failures.push('firestore.rules: taxi requeue timestamp is not validated');

@@ -362,8 +362,31 @@ function statusPresentation(order) {
 
 function clearTaxiSearchTimer() {
     if (taxiSearchTimer) clearInterval(taxiSearchTimer);
+    if (taxiSearchPauseRetryTimer) clearTimeout(taxiSearchPauseRetryTimer);
     taxiSearchTimer = null;
     taxiSearchTimerOrderId = '';
+    taxiSearchPauseRetryTimer = null;
+    taxiSearchPauseRetryOrderId = '';
+    taxiSearchPauseRetryAttempts = 0;
+}
+
+function scheduleTaxiSearchPauseRetry(orderId, error) {
+    const transientCodes = new Set(['unavailable', 'deadline-exceeded', 'network-request-failed']);
+    if (!transientCodes.has(error?.code)
+        || activeOrderId !== orderId
+        || activeOrder?.status !== 'searching'
+        || taxiSearchPauseRetryOrderId === orderId
+        || taxiSearchPauseRetryAttempts >= TAXI_SEARCH_PAUSE_RETRY_DELAYS.length) return;
+
+    const delay = TAXI_SEARCH_PAUSE_RETRY_DELAYS[taxiSearchPauseRetryAttempts++];
+    taxiSearchPauseRetryOrderId = orderId;
+    taxiSearchPauseRetryTimer = setTimeout(() => {
+        taxiSearchPauseRetryTimer = null;
+        taxiSearchPauseRetryOrderId = '';
+        if (activeOrderId === orderId && activeOrder?.status === 'searching') {
+            void pauseTaxiSearch(orderId);
+        }
+    }, delay);
 }
 
 function timestampMillis(value) {

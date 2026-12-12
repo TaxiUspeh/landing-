@@ -29,8 +29,8 @@ export function tripCard(trip) {
   return card;
 }
 export function callLink(phone, label = 'Позвонить') {
+  if (!/^\+?\d{10,15}$/.test(phone || '')) return null;
   const link = el('a', label, 'carpool-call');
-  if (/^\+?\d{10,15}$/.test(phone || '')) link.href = 'tel:' + phone;
-  else { link.href = 'tel:+77770649648'; link.textContent = 'Позвонить диспетчеру'; }
+  link.href = 'tel:' + phone;
   return link;
 }

@@ -53,7 +53,7 @@ function createCarpoolActions({ db, Timestamp, HttpsError, now = () => Date.now(
       const finish = result => { tx.set(receiptRef, { uid, action, fingerprint, result, createdAt: at }); return result; };
       if (['publish', 'edit', 'book'].includes(action)) {
         const settings = await tx.get(db.doc('settings/carpoolBooking'));
-        if (settings.data()?.schemaVersion !== 1) fail('Попутки пока не подключены. Позвоните диспетчеру.');
+        if (settings.data()?.schemaVersion !== 1) fail('Попутки пока не подключены. Попробуйте позже.');
       }
       if (action === 'createRequest' || action === 'closeRequest') {
         if (action === 'createRequest') {
@@ -204,7 +204,7 @@ function createCarpoolActions({ db, Timestamp, HttpsError, now = () => Date.now(
         } else if (action === 'cancelBooking') {
           if (previous.clientUid !== uid) fail('Можно отменить только свою бронь.', 'permission-denied');
           if (previous.status === 'cancelled') return finish({ bookingId });
-          if (previous.status !== 'confirmed' || !['open', 'closed'].includes(trip.status)) fail('Для отмены после начала поездки свяжитесь с диспетчером.');
+          if (previous.status !== 'confirmed' || !['open', 'closed'].includes(trip.status)) fail('Бронь после начала поездки нельзя отменить через приложение.');
         }
         tx.delete(db.doc(`carpoolBoardingCodes/${bookingId}`));
         const released = previous.commissionAmount;

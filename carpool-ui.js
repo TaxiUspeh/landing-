@@ -1,5 +1,5 @@
 import { carpoolBookings } from './carpool-bookings.js?v=82';
-import { el, button, field, report, run, tripCard, callLink, carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis, carpoolDay, carpoolCityKey } from './carpool-common.js?v=82';
+import { el, button, field, report, run, tripCard, callLink, carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis, carpoolDay, carpoolCityKey } from './carpool-common.js?v=83';
 import { passengerRequests } from './passenger-request-store.js?v=82';
 import { initPassengerRequests } from './carpool-requests.js?v=85';
 export * from './carpool-common.js?v=82';
@@ -28,7 +28,7 @@ export function initCarpoolClient(host, api, bookingsStore = carpoolBookings, re
   let stopTrips = null, started = false, revision = 0, ready = false, rows = [], clientUid = '', selectedBooking = '';
   let lastBookings = null, openRevision = 0, focusRevision = 0;
   const drafts = new Map();
-  const error = e => report(status, e.code === 'permission-denied' ? 'Доступ к попуткам пока не подключён. Обновите страницу или позвоните диспетчеру.' : 'Не удалось обновить данные. Проверьте интернет.', true);
+  const error = e => report(status, e.code === 'permission-denied' ? 'Доступ к попуткам пока не подключён. Обновите страницу позже.' : 'Не удалось обновить данные. Проверьте интернет.', true);
   async function open() {
     if (started) return;
     const request = ++openRevision;
@@ -37,7 +37,7 @@ export function initCarpoolClient(host, api, bookingsStore = carpoolBookings, re
       const user = await api.user(true); const enabled = await api.ready() && await api.hubReady();
       if (request !== openRevision) return;
       clientUid = user?.uid || ''; ready = enabled;
-      if (!ready) { report(status, 'Онлайн-бронирование попуток подключается. Пока позвоните диспетчеру.'); find.disabled = true; started = false; return; }
+      if (!ready) { report(status, 'Онлайн-бронирование попуток пока недоступно. Попробуйте позже.'); find.disabled = true; started = false; return; }
       find.disabled = false; await bookingsStore.refresh(user);
       if (request !== openRevision) return;
       await requests.open(); if (request !== openRevision) return; await searchTrips();
@@ -104,8 +104,9 @@ export function initCarpoolClient(host, api, bookingsStore = carpoolBookings, re
     try {
       const contact = await api.read('carpoolContacts', booking.id);
       if (request !== revision) return;
-      card.append(callLink(contact?.driverPhone, 'Позвонить водителю'), callLink('', 'Позвонить диспетчеру'));
-    } catch { if (request === revision) report(message, 'Контакты временно недоступны. Позвоните диспетчеру.', true); }
+      const driverCall = callLink(contact?.driverPhone, 'Позвонить водителю');
+      if (driverCall) card.append(driverCall);
+    } catch { if (request === revision) report(message, 'Контакты временно недоступны. Попробуйте обновить страницу.', true); }
   }
   function focusBooking() {
     if (!selectedBooking || !window.bookingScreen?.isCarpool?.()) return;

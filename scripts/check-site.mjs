@@ -41,7 +41,7 @@ const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
 for (const [file, source] of [['index.html', index], ['drivers.html', drivers]]) {
-  if (/tel:\\+77770649648|Позвонить диспетчеру/i.test(source)) failures.push(file + ': dispatcher phone call link remains');
+  if (/tel:\+77770649648|Позвонить диспетчеру/i.test(source)) failures.push(file + ': dispatcher phone call link remains');
 }
 for (const phone of ['tel:+77478899454', 'tel:+77715485514']) {
   if (!index.includes(phone)) failures.push('index.html: tow-truck contact was removed: ' + phone);

@@ -181,7 +181,16 @@ try {
   await assertFails(updateDoc(doc(db('driver-a'),'drivers','d-a'),{commissionRate:5}));
   await assertFails(updateDoc(doc(db('admin'),'drivers','d-a'),{commissionRate:5}));
   await settings({commissionRate:5});const profile=await readDriver();
-  const ref=doc(db('admin'),'driverFinanceHistory',profile.financeChangeId);assert.equal((await getDoc(ref)).data().next.commissionRate,5);
+  const ref=doc(db('admin'),'driverFinanceHistory',profile.financeChangeId);
+  const updateHistory=(await getDoc(ref)).data();
+  assert.deepEqual(updateHistory.previous,{commissionRate:20,debtMode:'limited',debtLimit:1000});
+  assert.deepEqual(updateHistory.next,{commissionRate:5,debtMode:'limited',debtLimit:1000});
+  const beforeMismatch=await readDriver(),mismatchHistory=doc(sdk.collection(db('admin'),'driverFinanceHistory'));
+  const mismatchBatch=writeBatch(db('admin'));
+  mismatchBatch.update(doc(db('admin'),'drivers','d-a'),{commissionRate:7,financeChangeId:mismatchHistory.id});
+  mismatchBatch.set(mismatchHistory,{driverId:'d-a',previous:{commissionRate:20,debtMode:'limited',debtLimit:1000},next:{commissionRate:7,debtMode:'limited',debtLimit:1000},changedAt:serverTimestamp(),changedBy:'admin'});
+  await assertFails(mismatchBatch.commit());
+  assert.equal((await readDriver()).commissionRate,beforeMismatch.commissionRate);
   await assertFails(updateDoc(ref,{changedBy:'other'}));await assertFails(getDoc(doc(db('client'),'driverFinanceHistory',profile.financeChangeId)));
   for(const patch of [{commissionRate:-1},{commissionRate:101},{commissionRate:5.5},{debtMode:'limited',debtLimit:-1},{debtMode:'none',debtLimit:100}])await assertFails(settings(patch));
  });
@@ -306,6 +315,10 @@ try {
   const controls={document:{getElementById:()=>({value:'cargo'})},elements:form,renderDrivers(){},updateNewDriverDirection(){},newDriverVehicleControls:{reset(){}},newDriverFinanceControls:{read:()=>({commissionRate:5,debtMode:'none',debtLimit:0}),reset(){}},newDriverCargoControls:{read:base=>({...cargoProfile,...base}),reset(){}}};
   assert.ok((await run('addDriver','admin',[{preventDefault(){}}],controls)).success);
   const driver=(await getDoc(doc(db('admin'),'drivers','30'))).data();assert.equal(driver.passengerEnabled,false);assert.equal(driver.car,'');assert.equal(driver.cargoProfile.car,'Газель');assert.equal(driver.authUid,'cargo-new');
+  const history=sdk.query(sdk.collection(db('admin'),'driverFinanceHistory'),sdk.where('driverId','==','30'));
+  const historyEntries=await sdk.getDocs(history);assert.equal(historyEntries.size,1);
+  assert.equal(historyEntries.docs[0].data().previous,null);
+  assert.deepEqual(historyEntries.docs[0].data().next,{commissionRate:5,debtMode:'none',debtLimit:0});
   assert.ok(!(await run('addDriver','admin',[{preventDefault(){}}],controls)).success);
   fields.newDriverNumber.value='31';assert.ok(!(await run('addDriver','admin',[{preventDefault(){}}],controls)).success);assert.equal((await getDoc(doc(db('admin'),'drivers','31'))).exists(),false);
  });

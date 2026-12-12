@@ -5,22 +5,34 @@ import { offerFields, priceSettings } from '../../customer-pricing.js';
 
 const originalRules = await readFile('../../firestore.rules', 'utf8');
 
-function replaceExactly(source, pattern, replacement, label) {
+function replaceOrderAllows(source, operation, firstExpression, laterExpression, label) {
+  const pattern = new RegExp(
+    `(match \\/orders\\/\\{orderId\\} \\{[\\s\\S]*?      )allow ${operation}: if[\\s\\S]*?;`,
+    'g'
+  );
   const matches = [...source.matchAll(pattern)];
-  if (matches.length !== 1) throw new Error(`${label}: expected one rules block, found ${matches.length}`);
-  return source.replace(pattern, replacement);
+  if (matches.length === 0) throw new Error(`${label}: no /orders allow ${operation} rules found`);
+  let index = 0;
+  const updated = source.replace(pattern, (_match, prefix) => {
+    const expression = index++ === 0 ? firstExpression : laterExpression;
+    return `${prefix}allow ${operation}: if ${expression};`;
+  });
+  console.log(`ISOLATION_RULES_${operation.toUpperCase()}: updated ${matches.length} /orders match blocks`);
+  return updated;
 }
 
-const updateOffRules = replaceExactly(
+const updateOffRules = replaceOrderAllows(
   originalRules,
-  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow update: if[\s\S]*?;\n      allow delete:/g,
-  '$1allow update: if false;\n      allow delete:',
+  'update',
+  'false',
+  'false',
   'disable /orders update'
 );
-const createOffRules = replaceExactly(
+const createOffRules = replaceOrderAllows(
   originalRules,
-  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow create: if[\s\S]*?;\n      allow read:/g,
-  '$1allow create: if false;\n      allow read:',
+  'create',
+  'false',
+  'false',
   'disable /orders create'
 );
 
@@ -76,16 +88,18 @@ async function runProbe(name, rules, action) {
 }
 
 
-const minimalCreateRules = replaceExactly(
+const minimalCreateRules = replaceOrderAllows(
   updateOffRules,
-  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow create: if[\s\S]*?;\n      allow read:/g,
-  "$1allow create: if request.resource.data.get('source', '') == 'online' && request.resource.data.get('priceAmount', 0) > 0;\n      allow read:",
+  'create',
+  "request.resource.data.get('source', '') == 'online' && request.resource.data.get('priceAmount', 0) > 0",
+  'false',
   'minimize /orders create'
 );
-const minimalUpdateRules = replaceExactly(
+const minimalUpdateRules = replaceOrderAllows(
   createOffRules,
-  /(match \/orders\/\{orderId\} \{[\s\S]*?      )allow update: if[\s\S]*?;\n      allow delete:/g,
-  "$1allow update: if signedIn() && resource.data.clientUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']);\n      allow delete:",
+  'update',
+  "signedIn() && resource.data.clientUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt'])",
+  'false',
   'minimize /orders update'
 );
 

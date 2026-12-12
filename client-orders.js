@@ -121,7 +121,6 @@ function orderView(serviceType = activeOrderView) {
             panelMessage: el('online-order-message'), orderRoute: el('online-order-route'), orderPrice: el('online-order-price'),
             driverBlock: el('online-driver'), driverName: el('online-driver-name'), driverCar: el('online-driver-car'),
             driverCall: el('online-driver-call'), cancelButton: el('online-cancel-button'), cancelReason: el('online-cancel-reason'),
-            cancellationNotice: el('online-cancellation-notice'), newOrderButton: el('online-new-order-button'), dispatcherCall: el('online-dispatcher-call')
         };
     }
 
@@ -147,7 +146,6 @@ function orderView(serviceType = activeOrderView) {
             cancelReason: elements.deliveryCancelReason,
             cancellationNotice: elements.deliveryCancellationNotice,
             newOrderButton: elements.deliveryNewOrderButton,
-            dispatcherCall: elements.deliveryDispatcherCall
         };
     }
     return {
@@ -171,7 +169,6 @@ function orderView(serviceType = activeOrderView) {
         cancelReason: elements.cancelReason,
         cancellationNotice: elements.cancellationNotice,
         newOrderButton: elements.newOrderButton,
-        dispatcherCall: elements.dispatcherCall
     };
 }
 

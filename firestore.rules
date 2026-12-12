@@ -563,8 +563,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function financeForOrder(order, driver) {
         return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
@@ -920,8 +920,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function vehicleName(order, driver) {
         let vehicle = vehicleForOrder(order, driver);
@@ -1706,8 +1706,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function financeForOrder(order, driver) {
         return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
@@ -2100,8 +2100,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function financeForOrder(order, driver) {
         return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
@@ -2358,8 +2358,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function financeForOrder(order, driver) {
         return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
@@ -2607,8 +2607,8 @@ service cloud.firestore {
       }
 
       function vehicleForOrder(order, driver) {
-            return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-          }
+        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
+      }
 
       function vehicleName(order, driver) {
         let vehicle = vehicleForOrder(order, driver);

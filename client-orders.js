@@ -52,7 +52,6 @@ const elements = {
     cancelReason: document.getElementById('taxi-online-cancel-reason'),
     cancellationNotice: document.getElementById('taxi-online-cancellation-notice'),
     newOrderButton: document.getElementById('taxi-online-new-order-button'),
-    dispatcherCall: document.getElementById('taxi-online-dispatcher-call'),
     deliveryForm: document.getElementById('deliveryForm'),
     deliveryOnlineButton: document.getElementById('delivery-online-order-button'),
     deliveryWhatsappButton: document.getElementById('delivery-whatsapp-order-button'),
@@ -73,7 +72,6 @@ const elements = {
     deliveryCancelReason: document.getElementById('delivery-online-cancel-reason'),
     deliveryCancellationNotice: document.getElementById('delivery-online-cancellation-notice'),
     deliveryNewOrderButton: document.getElementById('delivery-online-new-order-button'),
-    deliveryDispatcherCall: document.getElementById('delivery-online-dispatcher-call')
 };
 
 let activeOrderId = '';
@@ -565,7 +563,7 @@ function showOrderPanel(order) {
         if (pendingCancellation) {
             notice = 'Водитель уже назначен. Диспетчер рассматривает запрос на отмену. Не оформляйте новый заказ, пока не получите решение.';
         } else if (order.cancellationDecision === 'false_call_fee') {
-            notice = 'Диспетчер отметил компенсацию за ложный вызов: 500 ₸. Для уточнения позвоните диспетчеру.';
+            notice = 'Диспетчер отметил компенсацию за ложный вызов: 500 ₸. Для уточнения проверьте сведения о заказе в истории.';
         } else if (order.cancellationDecision === 'free') {
             notice = 'Диспетчер подтвердил отмену без компенсации.';
         }
@@ -607,7 +605,7 @@ function startOrderWatch(orderId) {
         clientOrderWatchInitialLoaded = true;
     }, (error) => {
         console.warn('Не удалось обновить статус заказа:', error.code || error.message);
-        setStatus('Не удалось обновить статус. Проверьте интернет или позвоните диспетчеру.');
+        setStatus('Не удалось обновить статус. Проверьте подключение и повторите попытку.');
     });
 }
 
@@ -731,7 +729,7 @@ async function createOnlineOrder() {
     } catch (error) {
         console.error('Онлайн-заказ не создан:', error);
         const message = error.code === 'permission-denied'
-            ? 'Не удалось сохранить заказ. Повторите отправку или свяжитесь с диспетчером.'
+            ? 'Не удалось сохранить заказ. Повторите отправку.'
             : 'Не удалось отправить заказ. Проверьте интернет и повторите отправку.';
         setStatus(message, false, 'taxi');
         const pending = pendingSubmission(); if (pending?.writes) showPendingSubmission(pending);
@@ -847,7 +845,7 @@ async function createOnlineSoberOrder() {
     if (window.bookingScreen?.isPreview() || !ONLINE_ORDERS_ENABLED || actionInProgress || resumeExistingOrder()) return;
     activeOrderView = 'soberDriver';
     const view = orderView('soberDriver'); setStatus('');
-    if (!window.soberBookingReady || !window.customerPricingReady) { setStatus('Онлайн-заказ услуги ещё подключается. Позвоните диспетчеру.'); return; }
+    if (!window.soberBookingReady || !window.customerPricingReady) { setStatus('Онлайн-заказ услуги пока недоступен. Попробуйте позже.'); return; }
     const fromAddress = combineAddress('soberDriverFrom', 'soberDriverHouse', 'soberDriverApt');
     const toAddress = document.getElementById('soberDriverTo').value.trim();
     const carModel = document.getElementById('soberDriverCarModel').value.trim();
@@ -904,7 +902,7 @@ async function createOnlineCargoOrder() {
     if (window.bookingScreen?.isPreview() || !ONLINE_ORDERS_ENABLED || actionInProgress || resumeExistingOrder()) return;
     activeOrderView = 'cargo';
     const view = orderView('cargo'); setStatus('');
-    if (!window.cargoBookingReady) { setStatus('Онлайн-заказ грузоперевозок ещё подключается. Позвоните диспетчеру.'); return; }
+    if (!window.cargoBookingReady) { setStatus('Онлайн-заказ грузоперевозок пока недоступен. Попробуйте позже.'); return; }
     const fromAddress = combineAddress('cargoFrom', 'cargoHouse', 'cargoApt');
     const toAddress = document.getElementById('cargoTo').value.trim();
     const description = document.getElementById('cargoDescription').value.trim();
@@ -955,7 +953,7 @@ async function createOnlineAssistanceOrder() {
     activeOrderView = 'assistance';
     const view = orderView('assistance'); setStatus('');
     if (!window.assistanceBookingReady || !window.customerPricingReady || !window.customerPriceSettings?.enabled) {
-        setStatus('Онлайн-заказ помощи пока недоступен. Позвоните диспетчеру.'); return;
+        setStatus('Онлайн-заказ помощи пока недоступен. Попробуйте позже.'); return;
     }
     const fromAddress = combineAddress('assistanceAddress', 'assistanceHouse', 'assistanceApt');
     const customerPhone = normalizePhone(view.customerPhone.value), customerName = view.customerName.value.trim();
@@ -1098,7 +1096,7 @@ async function createOnlineDeliveryOrder() {
     } catch (error) {
         console.error('Онлайн-доставка не создана:', error);
         const message = error.code === 'permission-denied'
-            ? 'Не удалось сохранить доставку. Повторите отправку или свяжитесь с диспетчером.'
+            ? 'Не удалось сохранить доставку. Повторите отправку.'
             : 'Не удалось отправить доставку. Проверьте интернет и повторите отправку.';
         setStatus(message, false, 'delivery');
         const pending = pendingSubmission(); if (pending?.writes) showPendingSubmission(pending);
@@ -1132,13 +1130,13 @@ async function cancelOnlineOrder() {
             setStatus('Запрос на отмену отправлен диспетчеру.', true, activeOrderView);
         } catch (error) {
             console.warn('Запрос на отмену не отправлен:', error.code || error.message);
-            setStatus('Не удалось отправить запрос. Позвоните диспетчеру.', false, activeOrderView);
+            setStatus('Не удалось отправить запрос. Попробуйте ещё раз позже.', false, activeOrderView);
         } finally {
             setActionBusy(false, activeOrderView);
         }
         return;
     } else {
-        setStatus('Этот заказ уже нельзя отменить через сайт. Позвоните диспетчеру.', false, activeOrderView);
+        setStatus('Этот заказ уже нельзя отменить через сайт. Проверьте его текущий статус.', false, activeOrderView);
         return;
     }
     setActionBusy(true, activeOrderView);
@@ -1151,7 +1149,7 @@ async function cancelOnlineOrder() {
         });
     } catch (error) {
         console.warn('Заказ не отменён:', error.code || error.message);
-        setStatus('Не удалось отменить заказ. Позвоните диспетчеру.', false, activeOrderView);
+        setStatus('Не удалось отменить заказ. Проверьте подключение и повторите попытку.', false, activeOrderView);
     } finally {
         setActionBusy(false, activeOrderView);
     }
@@ -1243,7 +1241,7 @@ async function chooseAuctionOffer(offer) {
         await selectAuctionOffer(db, { doc, runTransaction, serverTimestamp }, activeOrderId, offer, auth.currentUser.uid);
     } catch (error) {
         setStatus(error.code === 'permission-denied'
-            ? 'Водитель уже занят или предложение недоступно. Выберите другое. Если это повторяется со всеми водителями, позвоните диспетчеру.'
+            ? 'Водитель уже занят или предложение недоступно. Выберите другого водителя или повторите попытку позже.'
             : error.message || 'Не удалось выбрать водителя. Проверьте интернет.', false, 'auction');
     } finally { setActionBusy(false, 'auction'); renderAuctionOffers(); }
 }
@@ -1278,7 +1276,7 @@ async function createOnlineAuctionOrder() {
         window.saveOrderToFullHistory?.(fromAddress, toAddress, `${proposedPrice} ₸ — предложение клиента`, 'auction', orderRef.id);
         startOrderWatch(orderRef.id);
     } catch (error) {
-        setStatus(error.code === 'permission-denied' ? 'Онлайн-аукцион пока недоступен. Позвоните диспетчеру.' : 'Не удалось отправить заказ. Проверьте интернет и попробуйте ещё раз.', false, 'auction');
+        setStatus(error.code === 'permission-denied' ? 'Онлайн-аукцион пока недоступен. Попробуйте позже.' : 'Не удалось отправить заказ. Проверьте интернет и попробуйте ещё раз.', false, 'auction');
     } finally { setActionBusy(false, 'auction'); }
 }
 void loadAssistanceBooking();
@@ -1326,8 +1324,6 @@ elements.cancelButton?.addEventListener('click', cancelOnlineOrder);
 elements.deliveryCancelButton?.addEventListener('click', cancelOnlineOrder);
 elements.newOrderButton?.addEventListener('click', resetToForm);
 elements.deliveryNewOrderButton?.addEventListener('click', resetToForm);
-elements.dispatcherCall?.setAttribute('href', 'tel:+77770649648');
-elements.deliveryDispatcherCall?.setAttribute('href', 'tel:+77770649648');
 
 void restoreActiveOrder();
 

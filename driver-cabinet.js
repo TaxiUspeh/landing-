@@ -47,8 +47,7 @@ export function initDriverCabinet({ onViewChange = () => {}, onFilterChange = ()
     const balanceValue = node('p', 'cabinet-balance-value');
     balanceHero.append(node('p', 'cabinet-eyebrow', 'Ваш баланс'), balanceValue);
     views.balance.append(balanceHero, finance, $('driver-balance-history'));
-    const call = node('a', 'cabinet-button', 'Позвонить диспетчеру'); call.href = 'tel:+77770649648';
-    views.chat.append(call, $('driver-dispatcher-chat'));
+    views.chat.append($('driver-dispatcher-chat'));
     const settings = node('div', 'cabinet-settings');
     const more = node('div', 'cabinet-more');
     const publicInfo = node('details', 'cabinet-public-info');

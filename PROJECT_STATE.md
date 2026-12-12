@@ -1521,3 +1521,12 @@
 - До merge оба CI job на точном PR head `6fee0fbc6d30296dc378333bbf24b884afb10a5c` прошли SUCCESS в push run `49009233603` и pull_request run `49009237821`: `customer-price-rules` и `check`. На merge commit запущен отдельный push workflow `49009718049`; на момент записи оба job ещё `in_progress`.
 - LIVE Firestore Rules пока не публиковались: `--dry-run` не выполняет deploy. Следующий шаг после успешного post-merge CI — в Cloud Shell обновить чистую рабочую копию до `origin/main`, проверить Rules blob `faaaff2c6b886ead3a743f3b9edf9c79810907de` и выполнить только `firebase deploy --only firestore:rules --project taxiuspeh-76d55`.
 - Hosting, Functions, Cloud Run, Firestore indexes и production data в этой завершающей операции не менялись.
+
+
+## Диагностика несовпадения локального origin/main перед deploy — 2026-12-12
+
+- Пользователь выполнил `git fetch origin main`, затем `git checkout -B main origin/main`; проверка получила Rules blob `d5ea5b2510508d85802b0a68fb8aa305a8bacb6f`, не совпавший с ожидаемым `faaaff2c6b886ead3a743f3b9edf9c79810907de`. Из-за `&&` команда остановилась до Firebase deploy; LIVE не изменился.
+- Проверка GitHub API: текущий удалённый `main` точно совпадает с commit `62a44b722d6cf353841375664def5a5b63e298fd`; его `firestore.rules` blob SHA — `faaaff2c6b886ead3a743f3b9edf9c79810907de`. Compare `3aff3d9... ightarrow main` показывает только один дополнительный commit с изменением `PROJECT_STATE.md`, никаких изменений `firestore.rules` нет.
+- Вывод: вероятная причина — локальная stale remote-tracking ref `origin/main`: явный fetch `git fetch origin main` записывает FETCH_HEAD, но checkout использовал локально сохранённый `origin/main`. Это не расхождение текущего удалённого main и не изменение содержимого Rules.
+- Оба post-merge CI workflow завершились SUCCESS: merge commit run `49009718049` и journal commit run `49009782411`; в обоих `customer-price-rules` и `check` зелёные.
+- Следующий шаг: в Cloud Shell явно обновить remote-tracking ref командой `git fetch origin +refs/heads/main:refs/remotes/origin/main`, затем проверить `git rev-parse origin/main:firestore.rules` против `faaaff2c6b886ead3a743f3b9edf9c79810907de`. Только после совпадения выполнить deploy исключительно Firestore Rules. До получения успешного deploy output LIVE считается неизменённым.

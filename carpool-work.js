@@ -1,4 +1,4 @@
-import { el, button, field, report, run, tripCard, callLink, carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis } from './carpool-common.js?v=82';
+import { el, button, field, report, run, tripCard, callLink, carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis } from './carpool-common.js?v=83';
 import { initPassengerDemand } from './carpool-requests.js?v=85';
 
 export function initCarpoolWork(host, api, admin = false) {
@@ -71,7 +71,7 @@ export function initCarpoolWork(host, api, admin = false) {
           card.append(el('strong', `${booking.seats} мест · ${carpoolMoney(booking.amount)}`), el('p', carpoolStatus(booking.status)));
           if (booking.reason) card.append(el('p', booking.reason)); items.append(card);
           try { const contact = await api.read('carpoolContacts', booking.id); if (generation !== request) return;
-            card.prepend(el('p', contact?.name || 'Пассажир')); card.append(callLink(contact?.phone, 'Позвонить пассажиру'));
+            card.prepend(el('p', contact?.name || 'Пассажир')); const passengerCall = callLink(contact?.phone, 'Позвонить пассажиру'); if (passengerCall) card.append(passengerCall);
           } catch { if (generation === request) card.append(el('p', 'Контакт временно недоступен.')); }
           if (['confirmed','in_trip','disputed','boarded'].includes(booking.status)) {
             if (booking.status === 'confirmed' || admin) {
@@ -107,7 +107,7 @@ export function initCarpoolWork(host, api, admin = false) {
         if(!trip.priceLocked){const edit=el('details');edit.append(el('summary','Изменить поездку'));const form=tripForm(trip);edit.append(form);card.append(edit);
           edit.addEventListener('toggle',async()=>{if(edit.open&&!form.elements.phone.value){try{const contact=await api.read('carpoolTripContacts',trip.id);form.elements.phone.value=contact?.phone||'';}catch{}}});}
         if(trip.status==='open')action('Закрыть набор','close');else if(trip.availableSeats>0)action('Открыть набор','reopen');
-        card.append(el('p', simpleReady ? 'Нажмите «Начать поездку», когда пассажиры готовы. Все действующие брони перейдут в статус «В пути». Неявку отметьте до выезда.' : 'Управление поездкой временно обновляется. Свяжитесь с диспетчером.'));
+        card.append(el('p', simpleReady ? 'Нажмите «Начать поездку», когда пассажиры готовы. Все действующие брони перейдут в статус «В пути». Неявку отметьте до выезда.' : 'Управление поездкой временно обновляется. Попробуйте позже.'));
         action('Начать поездку','start',!simpleReady);reasonForm(card,trip,'cancelTrip','Отменить рейс');
       }
       if(trip.status==='in_trip'){action('Завершить поездку','complete');if(admin)reasonForm(card,trip,'cancelTrip','Отменить поездку в пути');}

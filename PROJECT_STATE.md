@@ -1477,3 +1477,14 @@
 - Firestore Emulator v1.22.0 по-прежнему пишет диагностические `evaluation error` на некоторые ожидаемые отказы; в тестах они завершаются `PERMISSION_DENIED`, регрессия проходит. Это отдельное диагностическое ограничение эмулятора и не доказывает результат Firebase Rules API compiler.
 - PR #141 оставлен Draft и не объединён. Следующий обязательный этап: пользователь выполняет Firebase CLI `--dry-run` для ветки `fix/firestore-rules-scope-compile` в авторизованном Cloud Shell. До успешного результата не выполнять merge и не публиковать Firestore Rules.
 - Никакие изменения Firestore LIVE, Firebase Hosting, GitHub Pages, Functions, Cloud Run или production data в рамках этой диагностики не выполнялись. LIVE Rules остаются на последней ранее опубликованной версии.
+
+## Успешная компиляция Firestore Rules и merge PR #141 — 2026-12-12
+
+- Пользователь выполнил в авторизованном Cloud Shell Firebase CLI `--dry-run` на точном commit `eef71dd0ee7784f85fe2b66ca4aba125c03fd5e7`, ветка `fix/firestore-rules-scope-compile`.
+- Firebase Rules API успешно скомпилировал `firestore.rules`: вывод `rules file firestore.rules compiled successfully`, затем `Dry run complete!`. Ошибка HTTP 400 `Ruleset is too complex to compile` для этой версии устранена.
+- Осталось одно предупреждение компилятора: строка 549, столбец 66 — ветви ternary имеют разные типы. Оно не препятствует компиляции и сохранено намеренно: `previous: null` при создании финансовой истории нового водителя соответствует действующей схеме и проверяется регрессионными тестами.
+- PR #141 объединён squash в `main`: merge commit `26f29f76782b5bc7ba94042cf86fed066ac4335d`. PR CI на точном HEAD `eef71dd` прошёл: `check` и `customer-price-rules` — SUCCESS; повторные push и pull_request runs `49005158530` и `49005163286` также SUCCESS.
+- В итоговом Rules файле 100 функций; 64 функции специфичные для одной коллекции расположены внутри соответствующих `match`-блоков, 36 общих остались в родительском match. Все тела функций и все `allow`-условия сохранены; подтверждённое сравнение структуры не обнаружило иных изменений правил.
+- В `main` Rules blob совпадает с успешно скомпилированной версией PR: `2b3ea4c07b193c6f4cbd65b37d97adc573b0ef5e`, 1634 строки, 100 функций.
+- Важное различие: Firebase CLI `--dry-run` только проверил компиляцию и не выполнил публикацию. LIVE Firestore Rules пока не обновлены; последний известный production ruleset остаётся действующим. Следующее действие — в авторизованном Cloud Shell обновить локальный `main` до merge commit `26f29f7` и выполнить только `firebase deploy --only firestore:rules --project taxiuspeh-76d55`.
+- Firebase Hosting, Functions, Cloud Run, индексы и production data для этой работы не менялись. GitHub Pages автоматический workflow после merge запущен отдельно; PR не содержит изменений HTML/CSS/JS интерфейса.

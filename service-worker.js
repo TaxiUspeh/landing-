@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v117-pricing-timeout';
+const CACHE_NAME = 'taxi-uspeh-v120-taxi-search-retry';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -52,18 +52,19 @@ const APP_SHELL = [
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=79',
-  './client-orders.js?v=85',
+  './client-orders.js?v=88',
+  './taxi-search-retry.js?v=1',
   './holiday-calendar.js',
   './drivers.html',
   './drivers.webmanifest',
   './driver-install.js?v=61',
-  './driver-portal.js?v=87',
+  './driver-portal.js?v=88',
   './driver-order-recovery.js?v=2',
   './order-time.js?v=71',
   './driver-cabinet.js?v=79',
   './styles/driver-cabinet.css?v=72',
   './dispatcher.html',
-  './dispatcher.js?v=87',
+  './dispatcher.js?v=88',
   './firebase-config.js',
   './food.html',
   './SHASHDVOR.html',

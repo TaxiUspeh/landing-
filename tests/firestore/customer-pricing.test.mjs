@@ -16,6 +16,24 @@ async function accept() {return retryPriceConflict(()=>runTransaction(driver,asy
 async function seed(){await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{const d=ctx.firestore();await setDoc(doc(d,'admins','admin'),{active:true});for(const [uid,id,status] of [['driver','d','active'],['blocked','b','blocked']]){await setDoc(doc(d,'drivers',id),{status,name:'Test',authUid:uid,balance:0,commissionRate:15,debtMode:'unlimited',debtLimit:0});await setDoc(doc(d,'driverAccounts',uid),{active:true,driverId:id});await setDoc(doc(d,'driverStates',uid),{driverId:id,status:'available',activeOrderId:'',lastSeen:serverTimestamp(),updatedAt:serverTimestamp()});}});}
 let passed=0;async function test(name,fn){await seed();await fn();passed++;console.log('PASS:',name);}
 try {
+ await test('client can pause and resume only their unassigned taxi search',async()=>{
+  await make();
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'search_paused');
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'searching');
+  await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make('delivery',{serviceType:'delivery',serviceDetails:{store:'Магазин',items:'Продукты'},...offerFields(2200,null,'delivery',priceSettings(),'delivery_local'),priceUpdatedAt:serverTimestamp(),routeDistanceMeters:null});
+  await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make('cancel-paused');
+  await updateDoc(doc(client,'orders','cancel-paused'),{status:'search_paused',updatedAt:serverTimestamp()});
+  await assertSucceeds(updateDoc(doc(client,'orders','cancel-paused'),{status:'cancelled',cancelledBy:'client',cancelledAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await make('admin-paused');
+  await updateDoc(doc(client,'orders','admin-paused'),{status:'search_paused',updatedAt:serverTimestamp()});
+  await assertSucceeds(updateDoc(doc(admin,'orders','admin-paused'),{status:'cancelled',cancelledBy:'dispatcher',cancelledAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await accept();
+  await assertFails(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+ });
  await test('standard, offer and fallback creation; invalid money and inconsistent metadata rejected',async()=>{
   await make();await make('offer',{...offerFields(4232,5000,'taxi',priceSettings(),'distance')});
   await make('fallback',{...offerFields(null,1200,'delivery',priceSettings()),serviceType:'delivery',serviceDetails:{store:'Любой магазин',items:'Хлеб'},routeDistanceMeters:null});

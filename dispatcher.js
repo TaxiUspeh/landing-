@@ -1274,7 +1274,7 @@ function startDriverStatesListener() {
 }
 
 const ACTIVE_ORDER_STATUSES = new Set(['accepted', 'en_route', 'arrived', 'in_trip']);
-const CANCELLABLE_ORDER_STATUSES = new Set(['searching', 'bidding', ...ACTIVE_ORDER_STATUSES]);
+const CANCELLABLE_ORDER_STATUSES = new Set(['searching', 'bidding', 'search_paused', ...ACTIVE_ORDER_STATUSES]);
 
 function onlineOrderStatus(order) {
     const status = typeof order === 'string' ? order : order.status;
@@ -1287,6 +1287,7 @@ function onlineOrderStatus(order) {
     return ({
         bidding: ['Ждёт предложений', 'bg-amber-100 text-amber-800'],
         searching: ['Ищет водителя', 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300'],
+        search_paused: ['Поиск приостановлен', 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300'],
         accepted: ['Водитель принял', 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'],
         en_route: ['Водитель в пути', 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'],
         arrived: ['Водитель приехал', 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300'],
@@ -1309,7 +1310,7 @@ function orderTime(order) {
 function orderReportFilterDetails(filter) {
     return ({
         all: { label: 'Все заказы', matches: () => true },
-        searching: { label: 'Ищут водителя', matches: (order) => ['searching', 'bidding'].includes(order.status) },
+        searching: { label: 'Поиск водителя', matches: (order) => ['searching', 'bidding', 'search_paused'].includes(order.status) },
         active: { label: 'В работе', matches: (order) => ACTIVE_ORDER_STATUSES.has(order.status) },
         completed: { label: 'Завершённые', matches: (order) => order.status === 'completed' },
         cancelled: { label: 'Отменённые', matches: (order) => order.status === 'cancelled' }

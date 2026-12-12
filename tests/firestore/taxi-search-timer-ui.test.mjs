@@ -16,7 +16,7 @@ class FakeDate extends Date {
 const dom = new JSDOM('<!doctype html><div id="status"></div>');
 const status = dom.window.document.getElementById('status');
 
-const harness = new Function('document', 'FakeDate', 'rendererSource', `
+const harness = new Function('document', 'Date', 'rendererSource', `
   return (() => {
     let activeOrderId = 'taxi-order-1';
     let taxiSearchPausePendingOrderId = '';

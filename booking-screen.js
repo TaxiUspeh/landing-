@@ -96,7 +96,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
             <div class="booking-actions" role="group" aria-label="Оформить заказ">
               <button type="button" class="booking-submit" id="bookingSubmit">Заказать онлайн</button>
             </div>
-            <div id="bookingCustomerPrice" hidden></div><button type="button" id="bookingRetryPrice" class="customer-price-toggle" hidden>Повторить расчёт</button><a id="bookingPriceHelp" class="booking-price-help" hidden>Связаться с диспетчером</a>
+            <div id="bookingCustomerPrice" hidden></div><button type="button" id="bookingRetryPrice" class="customer-price-toggle" hidden>Повторить расчёт</button>
           </footer>
       </div>
       <section class="booking-picker" id="bookingPicker" aria-label="Выбор адреса" hidden>
@@ -134,10 +134,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   window.addEventListener('cargo-booking-ready', queueRefresh);
   window.addEventListener('sober-booking-ready', queueRefresh);
   function onlineAvailable(service) { return service.online && (service.form !== 'soberDriver' || window.soberBookingReady === true) && (service.form !== 'cargo' || window.cargoBookingReady === true) && (service.form !== 'assistance' || (window.assistanceBookingReady === true && window.customerPricingReady === true && window.customerPriceSettings?.enabled === true && window.customerPriceSettings.maximumPrice >= 1500)); }
-  function soberServiceHelp() { return (onlineAvailable(state.service) ? 'Перегон вашего автомобиля: 230 ₸/км, общий минимум 3 800 ₸. Подача и обратное такси считаются от базовой точки Белоусовки и включены в итог.' : 'Подключаем онлайн-заказ услуги. Пока позвоните диспетчеру.'); }
+  function soberServiceHelp() { return (onlineAvailable(state.service) ? 'Перегон вашего автомобиля: 230 ₸/км, общий минимум 3 800 ₸. Подача и обратное такси считаются от базовой точки Белоусовки и включены в итог.' : 'Онлайн-заказ услуги пока недоступен. Попробуйте позже.'); }
   function fareStateFor(service) { return service === 'taxi' ? window.getTaxiPriceState?.() : service === 'delivery' ? window.getDeliveryPriceState?.() : service === 'soberDriver' ? window.getSoberPriceState?.() : 'ready'; }
   $('bookingRetryPrice').onclick = () => { window.updateTaxiPrice?.(); window.updateDeliveryPrice?.(); window.updateSoberPrice?.(); };
-  $('bookingPriceHelp').href = $('taxi-online-dispatcher-call').href;
   const sheet = createBookingSheet({ overlay, body: $('bookingBody'), map: $('bookingMapHost'), grip: $('bookingGrip'), content: $('bookingScroll'), footer: $('bookingFooter'), onResize: () => window.simMap?.invalidateSize({ pan: false }) });
 
   // Move the existing nodes, retaining Firebase references, validators and submit handlers.

@@ -132,20 +132,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/balanceHistory/$(orderId);
     }
 
-    function commissionBaseAmountForOrder(orderId) {
-      return commissionBaseForData(getAfter(orderDocument(orderId)).data);
-    }
-
-    function commissionRateForOrder(orderId) {
-      let terms = get(orderDocument(orderId)).data.get('commissionTerms', null);
-      return terms == null ? 20 : terms.rate;
-    }
-
-    function commissionAmountForOrder(orderId) {
-      let terms = get(orderDocument(orderId)).data.get('commissionTerms', null);
-      return terms == null ? commissionBaseAmountForOrder(orderId) / 5 : terms.amount;
-    }
-
     // Проверяет поля завершённого онлайн-заказа и связанное изменение баланса.
     // Эта проверка намеренно не требует запись истории: правило создания истории
     // использует её же, а сам заказ ниже отдельно требует наличие истории в той же
@@ -436,15 +422,6 @@ service cloud.firestore {
     }
 
     function financeAmount(price, rate) { return math.round(price * rate) / 100.0; }
-
-    function hasOrderFunds(driver) {
-      let passengerRate = passengerEnabled(driver) ? driver.get('commissionRate', 20) : 101;
-      let cargoRate = driver.get('cargoProfile', {}).get('status', '') == 'active' ? driver.cargoProfile.commissionRate : 101;
-      let rate = (passengerRate < cargoRate ? passengerRate : cargoRate);
-      let mode = driver.get('debtMode', 'unlimited');
-      let ceiling = mode == 'none' ? 0 : driver.get('debtLimit', 0);
-      return rate <= 100 && (mode == 'unlimited' || (rate == 0 ? driver.balance <= ceiling : driver.balance < ceiling));
-    }
 
     function canFundOrder(driver, price) {
       let mode = driver.get('debtMode', 'unlimited');

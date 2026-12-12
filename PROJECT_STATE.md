@@ -1373,3 +1373,16 @@
 - Ветка не содержит отдельного Firebase Hosting deploy workflow; GitHub Actions workflow выполняет проверки, но не публикацию Firebase. Для Firebase LIVE нужен авторизованный Firebase CLI/Cloud Shell или заранее настроенный защищённый deploy workflow. В текущем подключённом наборе инструментов нет доступа к GCP/Firebase CLI и секретам деплоя; публикацию Firebase из этой сессии выполнить нельзя без такого авторизованного окружения.
 - Не выполнялись merge, deploy Firestore Rules, Firebase Hosting deploy, GitHub Pages update, Functions deploy или Cloud Run deploy. Боевые сайты и production backend не изменялись.
 - Решение по релизу: PR технически проходит текущий CI, но публикация обоих сайтов отложена до получения авторизованного Firebase deploy-окружения и безопасной браузерной проверки с изолированным backend. Не использовать стандартный Preview с production Firebase для тестовых заказов.
+
+
+## Публикация PR #137 — 2026-12-12
+
+- PR #137 объединён в `main` методом squash. Итоговый commit: `a6ecb22b2c65d71f280eeacaf9e65e9826cef58a`.
+- GitHub Actions запустил проверку push в `main`: run `48997663317`. На момент записи статус `in_progress`; итог CI ещё не подтверждён.
+- Firestore Rules успешно опубликованы в Firebase project `taxiuspeh-76d55` командой `firebase deploy --only firestore:rules`. Firebase CLI сообщил предупреждения компилятора (в частности, `getAfter`, `get`, неиспользуемые функции и тип ternary); deploy завершился успешно, но сами предупреждения не считаются устранёнными.
+- Firebase Hosting успешно опубликован из чистой папки `~/landing-pr137-release` после checkout точного commit `a6ecb22b2c65d71f280eeacaf9e65e9826cef58a`. Firebase CLI подтвердил загрузку 120 файлов, финализацию версии и release complete.
+- URL Firebase LIVE: https://taxiuspeh-76d55.web.app/
+- Cloud Functions, Cloud Run и другие backend-сервисы в рамках Hosting deploy не публиковались.
+- GitHub Pages главная страница доступна по https://taxiuspeh.github.io/landing-/ и возвращает HTML. Однако проверка содержимого опубликованных `service-worker.js` и `taxi-search-retry.js` через внешний просмотрщик не удалась; точное совпадение опубликованных assets с commit `a6ecb22` пока не подтверждено.
+- Workflow `.github/workflows/check-site.yml` выполняет CI-проверки, но не содержит шага публикации GitHub Pages или Firebase Hosting. Источник GitHub Pages (ветка/папка) в этой сессии не подтверждён.
+- Следующая проверка: дождаться результата push CI run `48997663317`, подтвердить источник/публикацию GitHub Pages и затем выполнить пользовательскую браузерную проверку таймера 05:00 → пауза → «Продолжить поиск» на обоих сайтах. Реальные тестовые заказы не создавать автоматически: оба сайта подключены к общей production базе, пользователь проверяет заказы самостоятельно.

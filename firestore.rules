@@ -1331,12 +1331,9 @@ service cloud.firestore {
         && request.resource.data.driverId.matches('^[A-Za-z0-9_-]{1,128}$')
         && existsAfter(driverDocument(request.resource.data.driverId))
         && getAfter(driverDocument(request.resource.data.driverId)).data.financeChangeId == entryId
-        && (exists(driverDocument(request.resource.data.driverId))
-          ? validFinanceAudit(request.resource.data.driverId,
-              financeSettings(get(driverDocument(request.resource.data.driverId)).data),
-              getAfter(driverDocument(request.resource.data.driverId)).data)
-          : validFinanceAudit(request.resource.data.driverId, null,
-              getAfter(driverDocument(request.resource.data.driverId)).data));
+        && validFinanceAudit(request.resource.data.driverId,
+          exists(driverDocument(request.resource.data.driverId)) ? financeSettings(get(driverDocument(request.resource.data.driverId)).data) : null,
+          getAfter(driverDocument(request.resource.data.driverId)).data);
       allow update, delete: if false;
     }
 

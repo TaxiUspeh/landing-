@@ -1530,3 +1530,13 @@
 - Вывод: вероятная причина — локальная stale remote-tracking ref `origin/main`: явный fetch `git fetch origin main` записывает FETCH_HEAD, но checkout использовал локально сохранённый `origin/main`. Это не расхождение текущего удалённого main и не изменение содержимого Rules.
 - Оба post-merge CI workflow завершились SUCCESS: merge commit run `49009718049` и journal commit run `49009782411`; в обоих `customer-price-rules` и `check` зелёные.
 - Следующий шаг: в Cloud Shell явно обновить remote-tracking ref командой `git fetch origin +refs/heads/main:refs/remotes/origin/main`, затем проверить `git rev-parse origin/main:firestore.rules` против `faaaff2c6b886ead3a743f3b9edf9c79810907de`. Только после совпадения выполнить deploy исключительно Firestore Rules. До получения успешного deploy output LIVE считается неизменённым.
+
+
+## Публикация Firestore Rules в LIVE — 2026-12-12
+
+- Пользователь выполнил deploy из `~/landing-pr137-release` после проверки точного Rules blob SHA: `faaaff2c6b886ead3a743f3b9edf9c79810907de`; проверка совпала с ожидаемым значением.
+- Firebase CLI для проекта `taxiuspeh-76d55` успешно скомпилировал `firestore.rules` и выполнил публикацию: `✔ firestore: released rules firestore.rules to cloud.firestore`, итог `✔ Deploy complete!`.
+- Следовательно, LIVE Firestore Rules обновлены именно до версии с blob SHA `faaaff2c6b886ead3a743f3b9edf9c79810907de`, соответствующей PR #142 и успешно прошедшему production dry-run.
+- Осталось одно предупреждение компилятора на строке 608, столбце 66: ветви ternary возвращают разные типы. Это намеренная логика поля `previous` (finance settings map либо `null`); предупреждение не препятствовало компиляции и публикации.
+- Обновлены только Firestore Rules. Firebase Hosting (оба сайта), Functions, Cloud Run, индексы и production data этой командой не затрагивались.
+- PR #142 уже объединён в `main`; post-merge CI завершился успешно. Публикация LIVE Rules подтверждена пользовательским выводом Firebase CLI.

@@ -1,7 +1,7 @@
 import { carpoolAvailability, availableCarpoolTrips } from './carpool-availability.js?v=85';
 import { BOOKING_SERVICES } from './booking-core.js?v=78';
 import { carpoolBookings, activeCarpoolBookings } from './carpool-bookings.js?v=82';
-import { carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis } from './carpool-common.js?v=82';
+import { carpoolDate, carpoolMoney, carpoolStatus, carpoolMillis } from './carpool-common.js?v=83';
 import { passengerRequests, activePassengerRequests } from './passenger-request-store.js?v=82';
 
 // Presentation only: existing booking forms and Firebase order panels stay in place.

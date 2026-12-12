@@ -1351,3 +1351,14 @@
 - Ограничение: в текущем CI нет отдельного реального браузерного сценария для визуального countdown 05:00 и нажатия «Продолжить поиск». Автоматические тесты проверяют security/transaction behavior и другие DOM-пути, но не заменяют этот ручной сценарий.
 - Firebase Hosting LIVE, GitHub Pages, production Firestore Rules, Functions и Cloud Run не изменялись. Основная ветка `main` не менялась.
 - Следующий шаг перед публикацией: выполнить браузерную проверку через безопасную изоляцию Firebase backend; клиентский `firebase-config.js` и `taxi-api.js` указывают на production, поэтому обычный Hosting Preview без отдельной тестовой конфигурации нельзя использовать для тестовых заказов. После безопасной проверки — согласованное объединение PR и публикация Firestore Rules + Firebase Hosting, затем автоматическое обновление GitHub Pages.
+
+
+## Дополнительный DOM-аудит таймера — 2026-12-12
+
+- Добавлен `tests/firestore/taxi-search-timer-ui.test.mjs`: проверяет отображение 05:00, шаг до 04:59, достижение 00:00 и вызов паузы для активного taxi-заказа, отображение «Продолжить поиск?», обработчик кнопки и новый период 05:00 после возобновления.
+- Тест включён в GitHub Actions workflow `.github/workflows/check-site.yml`; отдельный прогон вывел `PASS: taxi search countdown renders 05:00, ticks to expiry, pauses, exposes resume and restarts at 05:00`.
+- Последний CI run `48992192185` на HEAD `7d4258389e53080752568d2f915d6451a6ea9b63`: jobs `check` и `customer-price-rules` завершились SUCCESS.
+- Firestore regression подтвердил pause/resume и security tests; все 11 order-create service-type checks, 3 update-denial budget checks, 40 driver-finance checks и 15 carpool checks прошли.
+- В диагностике Emulator v1.22.0 остаются 12 уникальных source-position сообщений `evaluation error` в отрицательных пробах; соответствующие операции возвращают `permission-denied`. Фактических сообщений о превышении лимита 1000 выражений нет. Диагностика не объявляется устранённой.
+- Новый тест использует JSDOM и проверяет реальный renderer/DOM, но не является ручным end-to-end запуском в Chrome на опубликованном сайте.
+- Рабочие сайты, production Firestore Rules, Functions и Cloud Run не менялись. PR остаётся открытым.

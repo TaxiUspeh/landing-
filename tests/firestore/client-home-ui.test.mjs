@@ -111,7 +111,11 @@ assert.equal(document.querySelector('.home-nav [aria-current="page"]').dataset.h
 for (const [action, method] of [['install','installApp'], ['share','shareApp'], ['theme','toggleTheme'], ['notifications','togglePushNotifications']]) {
   let calls = 0; window[method] = () => calls++; click(`[data-home-action="${action}"]`); assert.equal(calls, 1);
 }
-assert.equal(document.querySelector('.home-header a').getAttribute('href'), 'tel:+77770649648');
+assert.equal(document.querySelector('.home-header a[href^="tel:"]'), null, 'Dispatcher phone link is removed from the client header');
+assert.equal(document.querySelector('[data-home-page="more"] a[href^="tel:"]'), null, 'Dispatcher phone link is removed from the More page');
+assert.doesNotMatch(html, /Позвонить диспетчеру|tel:\+77770649648/);
+assert.ok(html.includes('tel:+77478899454'), 'Astana tow-truck contact remains available');
+assert.ok(html.includes('tel:+77715485514'), 'Oskemen tow-truck contact remains available');
 assert.equal(document.querySelector('.home-nav a[href*="wa.me"]'), null);
 assert.ok(document.querySelector('[data-home-page="more"] a[href="./drivers.html"]'));
 console.log('PASS: home navigation, original map forms, service categories, partners, live order summaries, local history and secondary actions');

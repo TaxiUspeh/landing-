@@ -197,6 +197,44 @@
 
         /* Compact mobile controls: keeps desktop layout and all interaction logic unchanged. */
         @media (max-width: 640px) {
+            #taxi-online-order-panel { gap: 0.5rem !important; }
+            #taxi-online-order-panel > .rounded-2xl {
+                padding: 0.65rem !important;
+                border-radius: 0.9rem !important;
+            }
+            #taxi-online-order-panel #taxi-online-order-status {
+                margin-top: 0.5rem !important;
+                padding: 0.55rem !important;
+                font-size: 0.8rem !important;
+                line-height: 1.15 !important;
+            }
+            #taxi-online-order-panel #taxi-online-order-status [data-taxi-search-state] > p:first-child {
+                font-size: 0.8rem !important;
+                line-height: 1.1 !important;
+            }
+            #taxi-online-order-panel #taxi-online-order-status [data-taxi-search-state] > p:nth-child(2) {
+                margin-top: 0.1rem !important;
+                font-size: 1.65rem !important;
+                line-height: 1.1 !important;
+            }
+            #taxi-online-order-panel #taxi-online-order-status [data-taxi-search-state] > p:nth-child(3) {
+                margin-top: 0.25rem !important;
+                font-size: 0.72rem !important;
+                line-height: 1.15 !important;
+            }
+            #taxi-online-order-panel dl {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 0.5rem !important;
+                margin-top: 0.55rem !important;
+            }
+            #taxi-online-order-panel dl > div:first-child { min-width: 0; }
+            #taxi-online-order-panel dl > div:last-child { text-align: right; }
+            #taxi-online-order-panel dl dd {
+                font-size: 0.82rem !important;
+                line-height: 1.2 !important;
+            }
+            #taxi-online-order-panel > .grid { gap: 0.5rem !important; }
             body { padding-bottom: 72px; }
 
             .mobile-compact-header {
@@ -529,10 +567,7 @@
 </i>
 </span>
 <h1>Такси «Успех»</h1>
-<a href="tel:+77770649648" class="home-call" aria-label="Позвонить диспетчеру">
-<i class="fas fa-phone-alt" aria-hidden="true">
-</i>
-</a>
+
 </div>
 </header>
 <main id="clientHome" class="home-main">
@@ -758,13 +793,7 @@
 <section data-home-page="more" aria-labelledby="homeMoreTitle" hidden>
 <h2 id="homeMoreTitle" class="home-page-title" tabindex="-1">Ещё</h2>
 <div class="home-menu">
-<a class="home-row" href="tel:+77770649648">
-<i class="fas fa-phone-alt" aria-hidden="true">
-</i>
-<span>Позвонить диспетчеру</span>
-<i class="fas fa-chevron-right" aria-hidden="true">
-</i>
-</a>
+
 <button type="button" class="home-row" data-home-modal="faqModal">
 <i class="fas fa-question-circle" aria-hidden="true">
 </i>
@@ -1625,9 +1654,6 @@
                         </select>
                         <button id="taxi-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="taxi-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="taxi-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
             </div>
@@ -1780,9 +1806,6 @@
                         </select>
                         <button id="delivery-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="delivery-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новая доставка</button>
-                        <a id="delivery-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
             </div>
@@ -1884,9 +1907,6 @@
                         </select>
                         <button id="cargo-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="cargo-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="cargo-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
             </div>
@@ -1985,9 +2005,6 @@
                         </select>
                         <button id="soberDriver-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="soberDriver-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="soberDriver-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
             </div>
@@ -2081,9 +2098,6 @@
                         </select>
                         <button id="assistance-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="assistance-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="assistance-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
 
@@ -2183,9 +2197,6 @@
                         </select>
                         <button id="auction-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="auction-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="auction-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
-                            <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
-                        </a>
                     </div>
                 </section>
             </div>
@@ -2419,14 +2430,14 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=100";
+        import { initBookingScreen } from "./booking-screen.js?v=101";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=88";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=79";
         import { distanceFare, formatTaxiFare } from "./taxi-pricing.js?v=79";
-        import { initClientHome } from "./client-home.js?v=85";
+        import { initClientHome } from "./client-home.js?v=86";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -5331,6 +5342,6 @@
         initClientHome({ historyStore: { loadMine: loadMyClientOrders } });
 
     </script>
-    <script type="module" src="./client-orders.js?v=88"></script>
+    <script type="module" src="./client-orders.js?v=89"></script>
 </body>
 </html>

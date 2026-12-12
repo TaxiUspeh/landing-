@@ -1,6 +1,6 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
 import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
-import { initCarpoolClient } from './carpool-ui.js?v=85';
+import { initCarpoolClient } from './carpool-ui.js?v=86';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
 import { initialCargoFare, cargoAmount, isMeteredCargo, cargoFareDescription } from './cargo-fare.js?v=77';

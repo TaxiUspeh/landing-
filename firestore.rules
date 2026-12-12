@@ -3,6 +3,20 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function adminDocument() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(adminDocument())
+        && get(adminDocument()).data.active == true;
+    }
+
 
 
 
@@ -125,37 +139,21 @@ service cloud.firestore {
     // Первую запись администратора владелец проекта создаёт вручную в консоли.
     // Клиентский сайт не может назначить администратора сам себе.
     match /admins/{adminId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
       allow read: if signedIn() && (request.auth.uid == adminId || isAdmin());
       allow write: if false;
     }
 
     match /drivers/{driverId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -288,19 +286,11 @@ service cloud.firestore {
     }
 
     match /driverServiceHistory/{entryId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -323,19 +313,11 @@ service cloud.firestore {
     }
 
     match /driverAccounts/{accountUid} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
       allow read: if signedIn() && (request.auth.uid == accountUid || isAdmin());
       allow create, update, delete: if isAdmin();
     }
@@ -343,19 +325,11 @@ service cloud.firestore {
     // Один документ — одно устройство водителя. Сам водитель не читает токен,
     // а только обновляет его при разрешении системных уведомлений.
     match /driverPushTokens/{tokenId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -396,19 +370,11 @@ service cloud.firestore {
     }
 
     match /driverStates/{accountUid} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -662,19 +628,11 @@ service cloud.firestore {
     }
 
     match /driverFinanceHistory/{entryId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -729,19 +687,11 @@ service cloud.firestore {
     }
 
     match /balanceHistory/{entryId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -889,19 +839,11 @@ service cloud.firestore {
     }
 
     match /driverMessages/{messageId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -994,19 +936,11 @@ service cloud.firestore {
     }
 
     match /settings/{settingId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -1057,19 +991,11 @@ service cloud.firestore {
     // Poputki commands use callable functions. Public trip cards contain no phone numbers.
 
     match /passenger_requests/{requestId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -1106,19 +1032,11 @@ service cloud.firestore {
       allow write: if false;
     }
     match /passenger_request_contacts/{requestId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -1157,60 +1075,34 @@ service cloud.firestore {
       allow list, write: if false;
     }
     match /carpoolTrips/{tripId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
       allow read: if signedIn();
       allow write: if false;
     }
     match /carpoolBookings/{bookingId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
       allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
       allow write: if false;
     }
     match /carpoolContacts/{bookingId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
       allow read: if signedIn() && (resource.data.clientUid == request.auth.uid || resource.data.driverUid == request.auth.uid || isAdmin());
       allow write: if false;
     }
     match /carpoolTripContacts/{tripId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
       allow read: if signedIn() && (resource.data.driverUid == request.auth.uid || isAdmin());
       allow write: if false;
     }
@@ -1227,9 +1119,7 @@ service cloud.firestore {
     // Repeated /orders matches separate validator scopes. Firestore combines
     // matching allow expressions with OR semantics.
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function validInitialCargo(data) {
         let fare = data.get('cargoFare', null);
@@ -1288,9 +1178,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function customerPricingConfig() {
         let path = /databases/$(database)/documents/settings/customerPricing;
@@ -1362,9 +1250,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function validSoberFare(order) {
         let fare = order.get('soberFare', null);
@@ -1474,9 +1360,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function validAuctionPrice(amount) {
         return amount is int && amount >= 500 && amount <= 1000000;
@@ -1648,19 +1532,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverDocument(driverId) {
         return /databases/$(database)/documents/drivers/$(driverId);
@@ -1812,35 +1688,23 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       allow read: if isAdmin();
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       allow read: if signedIn() && resource.data.clientUid == request.auth.uid;
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -1881,17 +1745,13 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       allow read: if signedIn() && resource.data.get('assignedDriverUid', '') == request.auth.uid;
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function orderDocument(orderId) {
         return /databases/$(database)/documents/orders/$(orderId);
@@ -1901,19 +1761,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function activeOrderStatus(status) {
         return status == 'accepted'
@@ -1994,19 +1846,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function activeOrderStatus(status) {
         return status == 'accepted'
@@ -2258,9 +2102,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function orderDocument(orderId) {
         return /databases/$(database)/documents/orders/$(orderId);
@@ -2522,9 +2364,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -2675,9 +2515,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -2784,9 +2622,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -2844,19 +2680,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -2989,37 +2817,21 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       allow delete: if isAdmin();
     }
 
     match /orders/{orderId}/priceChanges/{operationId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function orderDocument(orderId) {
         return /databases/$(database)/documents/orders/$(orderId);
@@ -3043,19 +2855,11 @@ service cloud.firestore {
     }
 
     match /auctionOffers/{offerId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function driverAccountDocument() {
         return /databases/$(database)/documents/driverAccounts/$(request.auth.uid);
@@ -3160,19 +2964,11 @@ service cloud.firestore {
     }
 
     match /orderContacts/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
 
-      function adminDocument() {
-        return /databases/$(database)/documents/admins/$(request.auth.uid);
-      }
 
-      function isAdmin() {
-        return signedIn()
-          && exists(adminDocument())
-          && get(adminDocument()).data.active == true;
-      }
+
+
+
 
       function orderDocument(orderId) {
         return /databases/$(database)/documents/orders/$(orderId);
@@ -3208,9 +3004,7 @@ service cloud.firestore {
     }
 
     match /auctionSubmissionCancellations/{orderId} {
-      function signedIn() {
-        return request.auth != null;
-      }
+
 
       function orderDocument(orderId) {
         return /databases/$(database)/documents/orders/$(orderId);

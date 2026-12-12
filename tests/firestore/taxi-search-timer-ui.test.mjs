@@ -29,20 +29,20 @@ const harness = new Function('document', 'Date', 'rendererSource', `
     const continueCalls = [];
     const TAXI_SEARCH_WINDOW_MS = 5 * 60 * 1000;
 
-    function clearIntervalStub(id) {
+    function clearInterval(id) {
       if (id === taxiSearchTimer) {
         intervalCallback = null;
         intervalDelay = null;
       }
     }
-    function setIntervalStub(callback, delay) {
+    function setInterval(callback, delay) {
       intervalCallback = callback;
       intervalDelay = delay;
       taxiSearchTimer = ++intervalId;
       return taxiSearchTimer;
     }
     function clearTaxiSearchTimer() {
-      if (taxiSearchTimer) clearIntervalStub(taxiSearchTimer);
+      if (taxiSearchTimer) clearInterval(taxiSearchTimer);
       taxiSearchTimer = null;
       taxiSearchTimerOrderId = '';
     }

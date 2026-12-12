@@ -40,6 +40,13 @@ const drivers = htmlByFile.get('drivers.html');
 const dispatcher = htmlByFile.get('dispatcher.html');
 const food = htmlByFile.get('food.html');
 const shashlyk = htmlByFile.get('SHASHDVOR.html');
+for (const [file, source] of [['index.html', index], ['drivers.html', drivers]]) {
+  if (/tel:\\+77770649648|Позвонить диспетчеру/i.test(source)) failures.push(file + ': dispatcher phone call link remains');
+}
+for (const phone of ['tel:+77478899454', 'tel:+77715485514']) {
+  if (!index.includes(phone)) failures.push('index.html: tow-truck contact was removed: ' + phone);
+}
+
 for (const expected of ['BASE_PRICE: 800', 'от <strong>800 тенге</strong>', "register('./service-worker.js', { updateViaCache: 'none' })", 'нажмите «Отправить»']) {
   if (!index.includes(expected)) failures.push('index.html: missing ' + expected);
 }
@@ -63,7 +70,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=88"'
+  'src="./client-orders.js?v=89"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -96,7 +103,7 @@ if (index.includes('findIntercityRate(destination)') || index.includes('findInte
   failures.push('index.html: taxi pricing still infers a city from street text');
 }
 
-for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=85', './styles/client-home.css?v=85', 'initClientHome(']) {
+for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=86', './styles/client-home.css?v=85', 'initClientHome(']) {
   if (!index.includes(expected)) failures.push('index.html: client home missing ' + expected);
 }
 if (index.includes('servicesActionsCarousel')) failures.push('index.html: retired home carousel remains');
@@ -242,7 +249,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=88"',
+  'src="./driver-portal.js?v=89"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -373,14 +380,14 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=88'",
+  "'./driver-portal.js?v=89'",
   "'./driver-order-recovery.js?v=2'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",
   "'./dispatcher.js?v=88'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=88'",
-  "'./client-home.js?v=85'",
+  "'./client-orders.js?v=89'",
+  "'./client-home.js?v=86'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'
 ]) {

@@ -185,6 +185,12 @@ try {
   const updateHistory=(await getDoc(ref)).data();
   assert.deepEqual(updateHistory.previous,{commissionRate:20,debtMode:'limited',debtLimit:1000});
   assert.deepEqual(updateHistory.next,{commissionRate:5,debtMode:'limited',debtLimit:1000});
+  const beforeMismatch=await readDriver(),mismatchHistory=doc(sdk.collection(db('admin'),'driverFinanceHistory'));
+  const mismatchBatch=writeBatch(db('admin'));
+  mismatchBatch.update(doc(db('admin'),'drivers','d-a'),{commissionRate:7,financeChangeId:mismatchHistory.id});
+  mismatchBatch.set(mismatchHistory,{driverId:'d-a',previous:{commissionRate:20,debtMode:'limited',debtLimit:1000},next:{commissionRate:7,debtMode:'limited',debtLimit:1000},changedAt:serverTimestamp(),changedBy:'admin'});
+  await assertFails(mismatchBatch.commit());
+  assert.equal((await readDriver()).commissionRate,beforeMismatch.commissionRate);
   await assertFails(updateDoc(ref,{changedBy:'other'}));await assertFails(getDoc(doc(db('client'),'driverFinanceHistory',profile.financeChangeId)));
   for(const patch of [{commissionRate:-1},{commissionRate:101},{commissionRate:5.5},{debtMode:'limited',debtLimit:-1},{debtMode:'none',debtLimit:100}])await assertFails(settings(patch));
  });

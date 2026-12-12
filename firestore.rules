@@ -437,105 +437,29 @@ service cloud.firestore {
         return /databases/$(database)/documents/orders/$(orderId);
       }
 
-      function driverDocument(driverId) {
-        return /databases/$(database)/documents/drivers/$(driverId);
-      }
 
-      function auctionOfferDocument(offerId) {
-        return /databases/$(database)/documents/auctionOffers/$(offerId);
-      }
 
-      function validAuctionSelection(orderId, before, after) {
-        let offerId = after.get('selectedOfferId', '__missing__');
-        let offer = (offerId is string && offerId.matches('^[^/]{1,512}$') && offerId != '.' && offerId != '..' && !offerId.matches('^__.*__$')
-          && exists(auctionOfferDocument(offerId)))
-          ? get(auctionOfferDocument(offerId)).data : {};
-        let offerDriverUid = offer.get('driverUid', '__missing__');
-        let safeDriverUid = offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$') ? offerDriverUid : '__missing__';
-        let driverId = offer.get('driverId', '__missing__');
-        let safeDriverId = driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$') && !driverId.matches('^__.*__$') ? driverId : 'missing-driver-id';
-        let accountPath = /databases/$(database)/documents/driverAccounts/$(safeDriverUid);
-        let statePath = /databases/$(database)/documents/driverStates/$(safeDriverUid);
-        let driverPath = driverDocument(safeDriverId);
-        return signedIn() && before.clientUid == request.auth.uid
-          && before.serviceType == 'auction' && before.status == 'bidding'
-          && after.status == 'accepted'
-          && offerId is string && offerId.matches('^[^/]{1,512}$') && offerId != '.' && offerId != '..' && !offerId.matches('^__.*__$')
-          && exists(auctionOfferDocument(offerId))
-          && offerDriverUid is string && offerDriverUid.matches('^[^/]{1,128}$') && offerDriverUid != '.' && offerDriverUid != '..' && !offerDriverUid.matches('^__.*__$')
-          && driverId is string && driverId.matches('^[A-Za-z0-9_-]{1,128}$') && !driverId.matches('^__.*__$')
-          && offerId == orderId + '_' + offerDriverUid
-          && offer.get('orderId', '') == orderId && offer.get('status', '') == 'active'
-          && offer.get('round', -1) == before.auctionRound && offer.get('expiresAt', request.time) > request.time
-          && exists(accountPath) && get(accountPath).data.active == true && get(accountPath).data.driverId == driverId
-          && exists(driverPath) && get(driverPath).data.status == 'active'
-          && passengerEnabled(get(driverPath).data)
-          && validReservation(after, get(driverPath).data)
-          && exists(statePath)
-          && get(statePath).data.driverId == driverId
-          && get(statePath).data.status == 'available' && get(statePath).data.activeOrderId == ''
-          && get(statePath).data.lastSeen > request.time - duration.value(2, 'm')
-          && after.assignedDriverUid == offerDriverUid && after.assignedDriverId == driverId
-          && after.driverName == offer.get('driverName', '') && after.driverPhone == offer.get('driverPhone', '')
-          && after.driverCar == offer.get('driverCar', '') && after.driverColor == offer.get('driverColor', '')
-          && after.priceAmount == offer.get('priceAmount', 0) && after.priceText == string(offer.get('priceAmount', 0)) + ' ₸'
-          && after.arrivalMinutes == offer.get('arrivalMinutes', 0)
-          && after.acceptedAt == request.time && after.updatedAt == request.time
-          && after.diff(before).affectedKeys().hasOnly(['status', 'assignedDriverUid', 'assignedDriverId',
-            'driverName', 'driverPhone', 'driverCar', 'driverColor', 'priceAmount', 'priceText',
-            'selectedOfferId', 'arrivalMinutes', 'acceptedAt', 'updatedAt', 'commissionTerms'])
-          && existsAfter(statePath)
-          && getAfter(statePath).data.status == 'busy' && getAfter(statePath).data.activeOrderId == orderId
-          && getAfter(statePath).data.lastSeen == request.time && getAfter(statePath).data.updatedAt == request.time;
-      }
 
-      function hasFinanceSettings(data) {
-        return data.keys().hasAny(['commissionRate', 'debtMode', 'debtLimit']);
-      }
 
-      function financeAmount(price, rate) { return math.round(price * rate) / 100.0; }
 
-      function canFundOrder(driver, price) {
-        let mode = driver.get('debtMode', 'unlimited');
-        return driver.balance is number && price is number && price > 0 && price <= 10000000
-          && (mode == 'unlimited' || math.round((driver.balance + driver.get('carpoolReservedAmount', 0) + financeAmount(price, driver.get('commissionRate', 20))) * 100)
-            <= (mode == 'none' ? 0 : driver.debtLimit * 100));
-      }
 
-      function hasSoberFare(order) {
-        return order.get('serviceType', 'taxi') == 'soberDriver' && order.get('soberFare', null) != null;
-      }
 
-      function commissionBaseForData(order) {
-        let fare = order.get('soberFare', null);
-        return fare == null ? order.priceAmount
-          : (fare.pickupAmount == null || fare.returnAmount == null ? 0 : order.priceAmount - fare.pickupAmount - fare.returnAmount);
-      }
 
-      function validReservation(order, driver) {
-        let terms = order.get('commissionTerms', null);
-        let financial = financeForOrder(order, driver);
-        let baseAmount = commissionBaseForData(order);
-        return canFundOrder(financial, baseAmount)
-          && ((!hasFinanceSettings(driver) && !hasSoberFare(order) && order.get('serviceType', 'taxi') != 'cargo' && terms == null)
-            || (terms is map && terms.keys().hasOnly(['rate', 'baseAmount', 'amount'])
-              && terms.rate == financial.commissionRate
-              && terms.baseAmount == baseAmount
-              && terms.amount == financeAmount(baseAmount, terms.rate)));
-      }
 
-      function passengerEnabled(driver) {
-        return driver.get('passengerEnabled', true) == true && driver.get('passengerStatus', 'active') == 'active';
-      }
 
-      function vehicleForOrder(order, driver) {
-        return order.get('serviceType', 'taxi') == 'cargo' ? driver.get('cargoProfile', {}) : driver;
-      }
 
-      function financeForOrder(order, driver) {
-        return {'balance': driver.balance, 'debtMode': driver.get('debtMode', 'unlimited'), 'debtLimit': driver.get('debtLimit', 0),
-          'commissionRate': vehicleForOrder(order, driver).get('commissionRate', driver.get('commissionRate', 20))};
-      }
+
+
+
+
+
+
+
+
+
+
+
+
       function validDriverStateData(data) {
         return data.keys().hasOnly([
             'driverId', 'status', 'activeOrderId', 'lastSeen', 'updatedAt'

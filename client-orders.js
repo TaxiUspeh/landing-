@@ -468,7 +468,7 @@ function renderTaxiSearchState(order, view) {
         title.textContent = 'Продолжить поиск?';
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'mt-3 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-60';
+        button.className = 'mt-2 w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-60';
         button.textContent = 'Продолжить поиск';
         button.addEventListener('click', () => void continueTaxiSearch(button));
         view.orderStatus.append(title, button);
@@ -486,10 +486,10 @@ function renderTaxiSearchState(order, view) {
     title.className = 'text-center font-extrabold';
     title.textContent = 'Ищем водителя';
     const timer = document.createElement('p');
-    timer.className = 'mt-1 text-center text-2xl font-black tabular-nums';
+    timer.className = 'mt-0.5 text-center text-xl font-black tabular-nums';
     timer.setAttribute('aria-label', 'Оставшееся время поиска');
     const hint = document.createElement('p');
-    hint.className = 'mt-1 text-center text-xs font-medium';
+    hint.className = 'mt-0.5 text-center text-xs font-medium';
     hint.textContent = 'Осталось времени на поиск';
     state.append(title, timer, hint);
     view.orderStatus.replaceChildren(state);
@@ -534,7 +534,7 @@ function showOrderPanel(order) {
         summary.textContent = cargoFareDescription(order);
     }
     if (view.orderStatus) {
-        view.orderStatus.className = `rounded-xl border p-3 text-sm font-extrabold ${statusClasses}`;
+        view.orderStatus.className = `rounded-xl border p-2 text-sm font-extrabold ${statusClasses}`;
         if (order.serviceType === 'taxi' && ['searching', 'search_paused'].includes(order.status)) {
             renderTaxiSearchState(order, view);
         } else {

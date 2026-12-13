@@ -515,7 +515,7 @@
         }
 
     </style>
-    <link rel="stylesheet" href="./styles/client-home.css?v=85">
+    <link rel="stylesheet" href="./styles/client-home.css?v=86">
     <link rel="stylesheet" href="./styles/bus-schedule.css?v=76">
 <link rel="stylesheet" href="./styles/customer-pricing.css?v=67">
 <link rel="stylesheet" href="./styles/carpool.css?v=82">
@@ -1587,8 +1587,8 @@
                         </div>
                     </div>
                 </form>
-                <section id="taxi-online-order-panel" class="hidden space-y-4" aria-live="polite">
-                    <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                <section id="taxi-online-order-panel" class="hidden space-y-3" aria-live="polite">
+                    <div class="rounded-2xl border border-blue-200 bg-blue-50 p-3">
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <p class="text-xs font-semibold text-blue-700">Онлайн-заказ</p>
@@ -1596,14 +1596,14 @@
                             </div>
                             <i class="fas fa-taxi text-2xl text-blue-600" aria-hidden="true"></i>
                         </div>
-                        <div id="taxi-online-order-status" class="mt-3 rounded-xl border p-3 text-sm font-extrabold">Статус обновляется</div>
-                        <dl class="mt-3 space-y-2 text-sm text-gray-800">
+                        <div id="taxi-online-order-status" class="mt-2 rounded-xl border p-2 text-sm font-extrabold">Статус обновляется</div>
+                        <dl class="mt-2 space-y-1.5 text-sm text-gray-800">
                             <div><dt class="text-xs text-gray-500">Маршрут</dt><dd id="taxi-online-order-route" class="font-semibold break-words">—</dd></div>
                             <div><dt class="text-xs text-gray-500">Стоимость</dt><dd id="taxi-online-order-price" class="font-bold">—</dd></div>
                         </dl>
                     </div>
 
-                    <div id="taxi-online-driver" class="hidden rounded-2xl border border-green-200 bg-green-50 p-4">
+                    <div id="taxi-online-driver" class="hidden rounded-2xl border border-green-200 bg-green-50 p-3">
                         <p class="text-xs font-semibold text-green-700">Назначенный водитель</p>
                         <p id="taxi-online-driver-name" class="font-black text-green-950 mt-1">—</p>
                         <p id="taxi-online-driver-car" class="text-sm text-green-800">—</p>
@@ -1625,7 +1625,7 @@
                         </select>
                         <button id="taxi-online-cancel-button" type="button" class="hidden bg-red-100 hover:bg-red-200 text-red-800 border border-red-200 rounded-xl py-3 font-bold">Отменить заказ</button>
                         <button id="taxi-online-new-order-button" type="button" class="hidden bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 font-bold">Новый заказ</button>
-                        <a id="taxi-online-dispatcher-call" href="tel:+77770649648" class="bg-gray-200 hover:bg-gray-300 text-gray-900 rounded-xl py-3 font-bold text-center">
+                        <a id="taxi-online-dispatcher-call" href="tel:+77770649648" class="hidden" aria-hidden="true" tabindex="-1">
                             <i class="fas fa-headset mr-2" aria-hidden="true"></i>Позвонить диспетчеру
                         </a>
                     </div>

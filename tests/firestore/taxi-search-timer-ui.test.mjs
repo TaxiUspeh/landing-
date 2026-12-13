@@ -80,6 +80,8 @@ harness.renderTaxiSearchState({
 
 assert.equal(status.querySelector('[data-taxi-search-state]') !== null, true);
 assert.equal(status.querySelector('[aria-label="Оставшееся время поиска"]').textContent, '05:00');
+assert.ok(status.querySelector('[aria-label="Оставшееся время поиска"]').className.includes('text-xl'));
+assert.ok(!status.querySelector('[aria-label="Оставшееся время поиска"]').className.includes('text-2xl'));
 assert.equal(harness.intervalDelay, 1000, 'countdown ticks once per second');
 
 now += 1000;
@@ -95,6 +97,7 @@ harness.renderTaxiSearchState({ serviceType: 'taxi', status: 'search_paused' }, 
 assert.equal(status.querySelector('p')?.textContent, 'Продолжить поиск?');
 const resumeButton = [...status.querySelectorAll('button')].find(button => button.textContent === 'Продолжить поиск');
 assert.ok(resumeButton, 'paused order exposes the resume button');
+assert.ok(resumeButton.className.includes('py-2.5'), 'resume button uses compact vertical padding');
 resumeButton.click();
 assert.equal(harness.continueCalls.length, 1, 'resume button invokes the continuation handler');
 assert.equal(harness.continueCalls[0], resumeButton);

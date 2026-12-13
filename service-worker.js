@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v120-taxi-search-retry';
+const CACHE_NAME = 'taxi-uspeh-v121-client-ui-compact';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -52,7 +52,7 @@ const APP_SHELL = [
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=79',
-  './client-orders.js?v=88',
+  './client-orders.js?v=89',
   './taxi-search-retry.js?v=1',
   './holiday-calendar.js',
   './drivers.html',

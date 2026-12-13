@@ -30,6 +30,13 @@ assert.equal(document.querySelector('[data-home-current]').hidden, true);
 for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
   assert.ok(get(`${service}-online-dispatcher-call`).classList.contains('hidden'), `${service} order panel does not repeat dispatcher call`);
 }
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+  const panel = get(`${service}-online-order-panel`);
+  assert.ok(panel.classList.contains('space-y-3'), `${service} panel uses compact vertical spacing`);
+  assert.ok(panel.firstElementChild.className.includes('p-3'), `${service} summary card uses compact padding`);
+  assert.ok(panel.firstElementChild.querySelector('[id$="-order-status"]')?.className.includes('p-2'), `${service} status uses compact padding`);
+}
+
 assert.equal(document.querySelector('.home-call')?.getAttribute('href'), 'tel:+77770649648', 'main dispatcher contact remains available');
 click('.home-primary'); assert.equal(window.bookingScreen.isOpen(), true);
 get('taxiCustomerPhone').value = '+7 700 000 00 00';

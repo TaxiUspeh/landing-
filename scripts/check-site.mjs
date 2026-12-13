@@ -379,9 +379,9 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=88'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=88'",
+  "'./client-orders.js?v=89'",
   "'./client-home.js?v=85'",
-  "'./styles/client-home.css?v=85'",
+  "'./styles/client-home.css?v=86'",
   'const cachedPage = await caches.match(event.request)'
 ]) {
   if (!serviceWorker.includes(expected)) failures.push('service-worker.js: missing ' + expected);

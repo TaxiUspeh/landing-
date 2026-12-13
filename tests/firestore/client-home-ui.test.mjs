@@ -27,6 +27,10 @@ for (const [id, node] of originals) assert.equal(get(id), node, `Preserve ${id}`
 const ids = [...document.querySelectorAll('[id]')].map(node => node.id);
 assert.equal(new Set(ids).size, ids.length, 'No duplicate form or control IDs');
 assert.equal(document.querySelector('[data-home-current]').hidden, true);
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+  assert.ok(get(`${service}-online-dispatcher-call`).classList.contains('hidden'), `${service} order panel does not repeat dispatcher call`);
+}
+assert.equal(document.querySelector('.home-call')?.getAttribute('href'), 'tel:+77770649648', 'main dispatcher contact remains available');
 click('.home-primary'); assert.equal(window.bookingScreen.isOpen(), true);
 get('taxiCustomerPhone').value = '+7 700 000 00 00';
 window.closeModal('mapModal');

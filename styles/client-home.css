@@ -91,3 +91,8 @@ body.client-home { --home-bg:#f3f6fb; --home-paper:#fff; --home-text:#172b50; --
 .dark .home-intercity-available > i:first-child::after { background:#4ade80; }
 @media (prefers-reduced-motion:reduce) { .home-intercity-pulse > i:first-child { animation:none; } }
 .home-shortcuts [data-home-go="services"] { grid-column:1 / -1; flex-direction:row; min-height:54px; gap:10px; }
+
+
+/* Compact current-order preview: keep the route readable without pushing services below the fold. */
+.home-main .home-current { gap:4px; padding:12px 14px; margin-bottom:8px; border-radius:14px; }
+.home-main .home-current b { margin-top:2px; }

@@ -483,13 +483,13 @@ function renderTaxiSearchState(order, view) {
     const state = document.createElement('div');
     state.dataset.taxiSearchState = 'true';
     const title = document.createElement('p');
-    title.className = 'text-center font-extrabold';
+    title.className = 'text-center text-xs leading-tight font-extrabold';
     title.textContent = 'Ищем водителя';
     const timer = document.createElement('p');
-    timer.className = 'mt-0.5 text-center text-xl font-black tabular-nums';
+    timer.className = 'mt-0.5 text-center text-lg leading-tight font-black tabular-nums';
     timer.setAttribute('aria-label', 'Оставшееся время поиска');
     const hint = document.createElement('p');
-    hint.className = 'mt-0.5 text-center text-xs font-medium';
+    hint.className = 'mt-0.5 text-center text-[11px] leading-tight font-medium';
     hint.textContent = 'Осталось времени на поиск';
     state.append(title, timer, hint);
     view.orderStatus.replaceChildren(state);
@@ -573,6 +573,7 @@ function showOrderPanel(order) {
         setHidden(view.cancellationNotice, !notice);
     }
     setHidden(view.newOrderButton, ACTIVE_STATUSES.has(order.status));
+    setHidden(view.dispatcherCall, true);
     setHidden(view.form, true);
     setHidden(view.panel, false);
 }

@@ -52,7 +52,7 @@ const APP_SHELL = [
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=79',
-  './client-orders.js?v=89',
+  './client-orders.js?v=90',
   './taxi-search-retry.js?v=1',
   './holiday-calendar.js',
   './drivers.html',

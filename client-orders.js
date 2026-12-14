@@ -483,13 +483,13 @@ function renderTaxiSearchState(order, view) {
     const state = document.createElement('div');
     state.dataset.taxiSearchState = 'true';
     const title = document.createElement('p');
-    title.className = 'text-center font-extrabold';
+    title.className = 'text-center text-xs font-extrabold leading-tight';
     title.textContent = 'Ищем водителя';
     const timer = document.createElement('p');
-    timer.className = 'mt-1 text-center text-2xl font-black tabular-nums';
+    timer.className = 'mt-0.5 text-center text-lg font-black tabular-nums leading-tight';
     timer.setAttribute('aria-label', 'Оставшееся время поиска');
     const hint = document.createElement('p');
-    hint.className = 'mt-1 text-center text-xs font-medium';
+    hint.className = 'mt-0.5 text-center text-[11px] font-medium leading-tight';
     hint.textContent = 'Осталось времени на поиск';
     state.append(title, timer, hint);
     view.orderStatus.replaceChildren(state);
@@ -516,6 +516,7 @@ function renderTaxiSearchState(order, view) {
 function showOrderPanel(order) {
     activeOrderView = normalizedOrderService(order.serviceType);
     const view = orderView(activeOrderView);
+    setHidden(view.dispatcherCall, true);
     const [statusText, statusClasses] = statusPresentation(order);
     if (view.orderNumber) view.orderNumber.textContent = order.orderNumber || activeOrderId;
     const deliveryItems = order.serviceType === 'delivery' ? String(order.serviceDetails?.items || '').trim() : '';
@@ -775,7 +776,7 @@ function showPendingSubmission(record) {
     view.orderStatus.textContent = 'Отправка не подтверждена';
     view.orderRoute.textContent = `${data.fromAddress} → ${data.toAddress}`;
     view.orderPrice.textContent = data.priceText;
-    setHidden(view.cancelButton, true); setHidden(view.newOrderButton, true);
+    setHidden(view.cancelButton, true); setHidden(view.newOrderButton, true); setHidden(view.dispatcherCall, true);
     let button = view.panel.querySelector('[data-retry-submission]');
     if (!button) { button = document.createElement('button'); button.type = 'button'; button.dataset.retrySubmission = 'true'; button.className = 'customer-price-confirm'; button.textContent = 'Проверить отправку'; view.panel.append(button); }
     button.hidden = false;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v122-booking-ui-polish';
+const CACHE_NAME = 'taxi-uspeh-v123-compact-order-status';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',

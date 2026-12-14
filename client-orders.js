@@ -464,7 +464,7 @@ function renderTaxiSearchState(order, view) {
         clearTaxiSearchTimer();
         view.orderStatus.replaceChildren();
         const title = document.createElement('p');
-        title.className = 'text-center text-xs font-extrabold leading-tight';
+        title.className = 'text-center font-extrabold';
         title.textContent = 'Продолжить поиск?';
         const button = document.createElement('button');
         button.type = 'button';
@@ -483,7 +483,7 @@ function renderTaxiSearchState(order, view) {
     const state = document.createElement('div');
     state.dataset.taxiSearchState = 'true';
     const title = document.createElement('p');
-    title.className = 'text-center font-extrabold';
+    title.className = 'text-center text-xs font-extrabold leading-tight';
     title.textContent = 'Ищем водителя';
     const timer = document.createElement('p');
     timer.className = 'mt-0.5 text-center text-lg font-black tabular-nums leading-tight';

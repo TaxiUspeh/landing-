@@ -80,7 +80,7 @@ harness.renderTaxiSearchState({
 
 assert.equal(status.querySelector('[data-taxi-search-state]') !== null, true);
 assert.equal(status.querySelector('[aria-label="Оставшееся время поиска"]').textContent, '05:00');
-assert.ok(status.querySelector('[aria-label="Оставшееся время поиска"]').className.includes('text-xl'));
+assert.ok(status.querySelector('[aria-label="Оставшееся время поиска"]').className.includes('text-lg'));
 assert.ok(!status.querySelector('[aria-label="Оставшееся время поиска"]').className.includes('text-2xl'));
 assert.equal(harness.intervalDelay, 1000, 'countdown ticks once per second');
 

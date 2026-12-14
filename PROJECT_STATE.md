@@ -1626,11 +1626,11 @@
 - В общей функции показа активной карточки добавлено явное скрытие `view.dispatcherCall`; применяется ко всем шести онлайн-услугам. Контакт `.home-call` в шапке и пункт контакта на главной странице не затрагивались.
 - Обновлён URL клиента `client-orders.js?v=90` в `index.html` и Service Worker; имя кэша обновлено до `taxi-uspeh-v123-compact-order-status`.
 - В `scripts/check-site.mjs` синхронизированы ожидаемые версии `client-orders.js?v=90`.
-- Последний кодовый commit на момент записи: `62b3c148291b6a8d75e2e4fcaaa7b9f11bf40955`; ветка `feature/client-ui-compact-phase1`, PR #143 остаётся draft.
+- Последний кодовый commit на момент обновления: `2028d5fdf9b8637fa7794085182fa720517c0e6a`; тест `tests/firestore/taxi-search-timer-ui.test.mjs` синхронизирован с новым размером `text-lg`. Ветка `feature/client-ui-compact-phase1`, PR #143 остаётся draft.
 
 ### Проверки и публикация
 - Первый CI после изменений выявил только устаревшие ожидания `v=89` в `scripts/check-site.mjs`; причина установлена по логам, проверки обновлены до `v=90`.
-- В последнем workflow `49218779177` статическая проверка `scripts/check-site.mjs` и основной набор Node.js тестов завершились SUCCESS; DOM/navigation tests и Firestore Emulator regression на момент записи ещё выполняются. Итог CI пока не считать полностью успешным.
+- Workflow `49218779177` выявил, что UI-тест ожидал прежний класс `text-xl`; это ожидание исправлено на `text-lg`. На актуальном workflow `49218943988` `scripts/check-site.mjs` и основной набор Node.js тестов — SUCCESS; DOM/navigation tests и Firestore Emulator regression ещё выполняются. Итог CI пока не считать полностью успешным.
 - Firebase Preview `ui-compact-phase1-20261214` опубликован ранее с исходного commit `838c16a44c3b30fd063859f1fcaf48ae9a25cbdc`; он пока НЕ содержит текущие изменения. После полного успешного CI нужно обновить временную копию до нового commit и повторно развернуть только Hosting Preview.
 - LIVE Firebase Hosting, GitHub Pages, `main`, Firestore Rules, Functions, Cloud Run, API и production data не изменялись.
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v120-taxi-search-retry';
+const CACHE_NAME = 'taxi-uspeh-v123-compact-order-status';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -34,14 +34,14 @@ const APP_SHELL = [
   './customer-pricing-settings.js?v=78',
   './styles/customer-pricing.css?v=67',
   './client-home.js?v=85',
-  './styles/client-home.css?v=85',
+  './styles/client-home.css?v=86',
   './vehicle-categories.js?v=78',
   './vehicle-category-controls.js?v=79',
   './styles/vehicle-categories.css?v=69',
   './auction-core.js?v=79',
   './styles/auction.css?v=51',
   './styles/tailwind.css',
-  './styles/booking-screen.css?v=75',
+  './styles/booking-screen.css?v=76',
   './booking-screen.js?v=100',
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
@@ -52,7 +52,7 @@ const APP_SHELL = [
   './taxi-pricing.js?v=78',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=79',
-  './client-orders.js?v=88',
+  './client-orders.js?v=90',
   './taxi-search-retry.js?v=1',
   './holiday-calendar.js',
   './drivers.html',

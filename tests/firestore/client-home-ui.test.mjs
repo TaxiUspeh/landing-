@@ -5,6 +5,12 @@ import { initBookingScreen } from '../../booking-screen.js';
 import { initClientHome } from '../../client-home.js';
 
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+const bookingCss = await readFile(new URL('../../styles/booking-screen.css', import.meta.url), 'utf8');
+assert.match(html, /styles\/booking-screen\.css\?v=76/, 'Booking UI stylesheet version is current');
+assert.match(bookingCss, /--booking-map-size,22%/, 'Booking map leaves more vertical room for service fields');
+assert.match(bookingCss, /booking-submit\s*\{[\s\S]*?min-height:\s*50px/, 'Primary order action remains comfortably tappable');
+assert.match(bookingCss, /booking-footer\s*\{[\s\S]*?env\(safe-area-inset-bottom\)/, 'Fixed order footer respects mobile safe area');
+assert.match(bookingCss, /booking-panel\s+\.form-input-control[\s\S]*?min-height:\s*44px/, 'Service form controls keep accessible touch height');
 const dom = new JSDOM(html, { url: 'https://example.test/', pretendToBeVisual: true });
 for (const key of ['window', 'document', 'MutationObserver', 'Option', 'HTMLElement']) globalThis[key] = key === 'window' ? dom.window : dom.window[key];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
@@ -27,6 +33,17 @@ for (const [id, node] of originals) assert.equal(get(id), node, `Preserve ${id}`
 const ids = [...document.querySelectorAll('[id]')].map(node => node.id);
 assert.equal(new Set(ids).size, ids.length, 'No duplicate form or control IDs');
 assert.equal(document.querySelector('[data-home-current]').hidden, true);
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+  assert.ok(get(`${service}-online-dispatcher-call`).classList.contains('hidden'), `${service} order panel does not repeat dispatcher call`);
+}
+for (const service of ['taxi', 'delivery', 'auction', 'soberDriver', 'cargo', 'assistance']) {
+  const panel = get(`${service}-online-order-panel`);
+  assert.ok(panel.classList.contains('space-y-3'), `${service} panel uses compact vertical spacing`);
+  assert.ok(panel.firstElementChild.className.includes('p-3'), `${service} summary card uses compact padding`);
+  assert.ok(panel.firstElementChild.querySelector('[id$="-order-status"]')?.className.includes('p-2'), `${service} status uses compact padding`);
+}
+
+assert.equal(document.querySelector('.home-call')?.getAttribute('href'), 'tel:+77770649648', 'main dispatcher contact remains available');
 click('.home-primary'); assert.equal(window.bookingScreen.isOpen(), true);
 get('taxiCustomerPhone').value = '+7 700 000 00 00';
 window.closeModal('mapModal');

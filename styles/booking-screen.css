@@ -193,3 +193,130 @@ body.booking-open { overflow: hidden; }
 @media (max-width:360px) {
   #mapModal .booking-price.is-calculating { margin-top:4px; padding:5px 7px; font-size:12px; }
 }
+
+
+/* Client booking UI polish — consistent fields, clear hierarchy, persistent actions. */
+#mapModal .booking-body {
+  grid-template-rows: minmax(0,var(--booking-map-size,22%)) minmax(44px,1fr) auto;
+}
+#mapModal .booking-sheet {
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -3px 16px #17255412;
+}
+#mapModal .booking-grip {
+  flex-basis: 40px;
+  min-height: 40px;
+  color: #64748b;
+  font-weight: 600;
+}
+#mapModal .booking-grip::before {
+  width: 36px;
+  height: 4px;
+}
+#mapModal .booking-scroll {
+  padding-left: 14px;
+  padding-right: 14px;
+  scroll-padding-top: 12px;
+  scroll-padding-bottom: 20px;
+}
+#mapModal .booking-address {
+  min-height: 48px;
+  border-color: #e5eaf2;
+}
+#mapModal .booking-address-copy small {
+  margin-bottom: 2px;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+#mapModal .booking-address-copy strong {
+  color: #172554;
+  font-weight: 600;
+}
+#mapModal .booking-panel form > * {
+  margin-top: 8px;
+}
+#mapModal .booking-panel form > *:first-child {
+  margin-top: 0;
+}
+#mapModal .booking-panel form label {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+#mapModal .booking-panel .form-input-control,
+#mapModal .booking-panel input:not([type="checkbox"]):not([type="radio"]),
+#mapModal .booking-panel select,
+#mapModal .booking-panel textarea {
+  min-height: 44px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #fff;
+  color: #172554;
+  font-size: 16px;
+  line-height: 1.35;
+  box-shadow: none;
+}
+#mapModal .booking-panel textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+#mapModal .booking-panel input:focus,
+#mapModal .booking-panel select:focus,
+#mapModal .booking-panel textarea:focus {
+  border-color: #2563eb;
+  outline: 2px solid #bfdbfe;
+  outline-offset: 1px;
+}
+#mapModal .booking-panel .booking-contact input {
+  min-height: 44px;
+}
+#mapModal .booking-phone,
+#mapModal .booking-name,
+#mapModal .booking-extras {
+  border-color: #e2e8f0;
+  border-radius: 10px;
+}
+#mapModal .booking-footer {
+  padding: 8px 14px max(10px,env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 16px #1725540a;
+}
+#mapModal .booking-price-row {
+  margin-bottom: 6px;
+}
+#mapModal .booking-price {
+  font-size: 20px;
+  letter-spacing: -.02em;
+}
+#mapModal .booking-submit {
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 16px;
+  box-shadow: 0 2px 6px #854d0e12;
+}
+#mapModal .booking-submit:focus-visible {
+  outline-offset: 3px;
+}
+@media (min-width:768px) {
+  #mapModal .booking-body,
+  #mapModal .booking-collapsed .booking-body,
+  #mapModal .booking-picking .booking-body {
+    grid-template-columns: minmax(0,1fr) 440px;
+    grid-template-areas: 'map sheet' 'map footer';
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+  #mapModal .booking-sheet {
+    border-radius: 0;
+  }
+}
+@media (max-width:360px) {
+  #mapModal .booking-scroll {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  #mapModal .booking-footer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}

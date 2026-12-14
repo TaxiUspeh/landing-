@@ -6,11 +6,11 @@ import { initClientHome } from '../../client-home.js';
 
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 const bookingCss = await readFile(new URL('../../styles/booking-screen.css', import.meta.url), 'utf8');
-assert.match(html, /styles\\/booking-screen\\.css\\?v=76/, 'Booking UI stylesheet version is current');
+assert.match(html, /styles\/booking-screen\.css\?v=76/, 'Booking UI stylesheet version is current');
 assert.match(bookingCss, /--booking-map-size,22%/, 'Booking map leaves more vertical room for service fields');
-assert.match(bookingCss, /booking-submit \\{[\\s\\S]*?min-height: 50px/, 'Primary order action remains comfortably tappable');
-assert.match(bookingCss, /booking-footer \\{[\\s\\S]*?env\\(safe-area-inset-bottom\\)/, 'Fixed order footer respects mobile safe area');
-assert.match(bookingCss, /booking-panel \\.form-input-control[\\s\\S]*?min-height: 44px/, 'Service form controls keep accessible touch height');
+assert.match(bookingCss, /booking-submit\s*\{[\s\S]*?min-height:\s*50px/, 'Primary order action remains comfortably tappable');
+assert.match(bookingCss, /booking-footer\s*\{[\s\S]*?env\(safe-area-inset-bottom\)/, 'Fixed order footer respects mobile safe area');
+assert.match(bookingCss, /booking-panel\s+\.form-input-control[\s\S]*?min-height:\s*44px/, 'Service form controls keep accessible touch height');
 const dom = new JSDOM(html, { url: 'https://example.test/', pretendToBeVisual: true });
 for (const key of ['window', 'document', 'MutationObserver', 'Option', 'HTMLElement']) globalThis[key] = key === 'window' ? dom.window : dom.window[key];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });

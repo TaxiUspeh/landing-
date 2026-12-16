@@ -8,7 +8,9 @@ export function publishedRouteFare(points, rates, hub = 'Белоусовка') 
     const from = normalizeCity(points[index - 1].city), to = normalizeCity(points[index].city);
     if (from === to) continue;
     if (from !== hub && to !== hub) return null;
-    const rate = rates.find(item => normalizeCity(item.name) === (from === hub ? to : from));
+    const city = from === hub ? to : from;
+    const rate = rates.find(item => normalizeCity(item.name) === city
+      || (Array.isArray(item.keys) && item.keys.some(key => normalizeCity(key) === city)));
     if (!rate || !Number.isInteger(rate.min) || rate.min <= 0 || rate.max < rate.min) return null;
     min += rate.min; max += rate.max; legs++;
   }

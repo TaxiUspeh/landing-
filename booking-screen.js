@@ -1138,19 +1138,29 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingPickerBack').onclick = closePicker;
   $('bookingSearchButton').onclick = search;
   $('bookingSearchInput').addEventListener('keydown', event => {
-    const box = $('bookingCitySuggestions');
-    const options = Array.from(box.querySelectorAll('.booking-city-suggestion'));
-    if (!box.hidden && options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    const panel = $('bookingSuggestionsPanel');
+    const options = Array.from(panel.querySelectorAll('button')).filter(button => !button.disabled);
+    if (!panel.hidden && options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       activeCitySuggestion += event.key === 'ArrowDown' ? 1 : -1;
       activeCitySuggestion = Math.max(0, Math.min(activeCitySuggestion, options.length - 1));
       options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeCitySuggestion)));
-    } else if (event.key === 'Enter' && !box.hidden && activeCitySuggestion >= 0) {
+    } else if (!panel.hidden && event.key === 'Enter' && activeCitySuggestion >= 0 && options[activeCitySuggestion]) {
       event.preventDefault();
-      chooseCitySuggestion(options[activeCitySuggestion].querySelector('strong')?.textContent || options[activeCitySuggestion].textContent);
-    } else if (event.key === 'Escape' && !box.hidden) {
+      const option = options[activeCitySuggestion];
+      if (option.classList.contains('booking-city-suggestion')) {
+        chooseCitySuggestion(option.querySelector('strong')?.textContent || option.textContent);
+      } else {
+        option.click();
+      }
+    } else if (event.key === 'Escape' && !panel.hidden) {
       event.preventDefault();
       hideCitySuggestions();
+      $('bookingCatalogSuggestions').replaceChildren();
+      $('bookingCatalogSuggestions').hidden = true;
+      $('bookingSearchResults').replaceChildren();
+      $('bookingSearchResults').hidden = true;
+      updateSuggestionPanel();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       void search();

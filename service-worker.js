@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v121-countdown-card-only';
+const CACHE_NAME = 'taxi-uspeh-v122-intercity-reference-fallback';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',

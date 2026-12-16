@@ -2,7 +2,7 @@ import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
 import { createPriceControl } from './customer-price-control.js?v=78';
-import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
+import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from './customer-pricing.js?v=79';
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
@@ -417,9 +417,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const baseCustomerPriceSettings = window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING;
     const fallbackDeliveryMultiplier = service.form === 'delivery' && calculated === null
       ? Math.max(1, window.getCurrentPriceAdjustment?.()?.multiplier || 1) : 1;
-    const customerPriceConfig = fallbackDeliveryMultiplier > 1
-      ? { ...baseCustomerPriceSettings, deliveryMinimum: Math.ceil(baseCustomerPriceSettings.deliveryMinimum * fallbackDeliveryMultiplier / 50) * 50 }
-      : baseCustomerPriceSettings;
+    const adjustedMinimum = adjustedDeliveryMinimum(baseCustomerPriceSettings, fallbackDeliveryMultiplier);
+    const customerPriceConfig = adjustedMinimum !== null && service.form === 'delivery' && calculated === null
+      ? { ...baseCustomerPriceSettings, deliveryMinimum: adjustedMinimum } : baseCustomerPriceSettings;
     customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: customerPriceConfig, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;

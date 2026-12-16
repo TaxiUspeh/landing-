@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v122-intercity-reference-fallback';
+const CACHE_NAME = 'taxi-uspeh-v123-manual-settlement-detection';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -46,7 +46,7 @@ const APP_SHELL = [
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
-  './booking-core.js?v=88',
+  './booking-core.js?v=89',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
   './taxi-pricing.js?v=78',

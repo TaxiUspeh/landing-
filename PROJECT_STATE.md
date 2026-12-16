@@ -1610,3 +1610,12 @@
 - GitHub Actions run `49780614705` на head `5502cd2679ceea24076c7ab05b08cfd1083ef2ee`: оба job (`check` и `customer-price-rules`) завершились `SUCCESS`; включая `check-site`, полный Node.js test suite и Firestore security regression suite.
 - PR #145 остаётся отдельной веткой. Firebase Hosting Preview ещё не развёрнут; LIVE, GitHub Pages, Firestore Rules, Functions и Cloud Run не изменялись.
 - Следующий шаг: развернуть Firebase Hosting Preview из ветки PR #145 и проверить работу на тестовых сценариях. Merge и публикация LIVE — только после проверки Preview и отдельного согласия пользователя.
+
+## Техническое задание: резервный расчёт межгорода — проверка 2026-12-16
+
+- Актуальный PR: https://github.com/TaxiUspeh/landing-/pull/145, ветка `feature/intercity-published-fare-fallback`.
+- На коммите `9d7e6e7ee16ce038a26ffe019e0c335e6449522c` оба workflow runs (`49781134679` pull_request и `49781130465` push) завершились `success`; в обоих успешно завершились job `check` и `customer-price-rules`, включая проверку сайта, Node.js suite и Firestore security regression suite.
+- Выполнена проверка реализации: успешный OSRM-маршрут сохраняет приоритет; fallback вызывается при неудаче/тайм-ауте только для межгорода; справочник берётся из существующего `INTERCITY_RATES`; неизвестный пункт возвращает `null`; коэффициент, округление и надбавка категории проходят через действующие функции без повторного применения категории.
+- Обнаружено и исправлено документальное расхождение: `PRICING_SETUP.md` теперь описывает дорожный расчёт как основной, а справочник — как резервный. В документе зафиксированы суммирование известных населённых пунктов, исключение базовой Белоусовки и отказ от частичной суммы при неизвестном пункте.
+- Изменения по-прежнему изолированы в PR. Firebase Hosting Preview ещё не развёрнут; GitHub main, GitHub Pages, Firebase LIVE, Firestore Rules, Functions, Cloud Run и production data не изменялись.
+- Следующий шаг: дождаться CI на новом HEAD после обновления документации, затем развернуть Firebase Hosting Preview и проверить реальные сценарии в браузере. Merge и LIVE — только после проверки Preview и отдельного согласия пользователя.

@@ -47,6 +47,16 @@ export function resolveManualAddress(address = '', selectedCity = '', knownCitie
   };
 }
 
+export function selectManualAddress(resolution, accepted = true) {
+  if (!resolution || resolution.status === 'ambiguous') return null;
+  if (resolution.status === 'matched' && resolution.requiresConfirmation && !accepted) return null;
+  if (!['matched', 'unchanged'].includes(resolution.status)) return null;
+  return {
+    address: String(resolution.address || '').trim(),
+    city: normalizeCity(resolution.city || resolution.selectedCity || '')
+  };
+}
+
 export function normalizeCity(city = '') {
   const value = String(city).trim();
   const key = cityKey(value.replace(/^(пос[её]лок|п\.|город|г\.)\s+/iu, ''));

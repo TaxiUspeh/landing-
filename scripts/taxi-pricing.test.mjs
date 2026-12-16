@@ -95,6 +95,20 @@ test('a road route always wins over a published settlement range',async()=>{
   assert.equal(h.quote().calculationType,'distance');
   assert.equal(h.quote().priceMin,2990);
 });
+test('published fare fallback also works in the reverse direction',async()=>{
+  const h=harness('Белокаменка','Белоусовка');h.state.distance=null;h.update();await h.route();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,4550);
+  assert.equal(h.quote().priceMax,4550);
+  assert.equal(h.quote().calculationType,'published');
+});
+test('the 10-second route timeout uses a known published intercity range',()=>{
+  const h=harness('Белоусовка','Усть-Каменогорск');h.update();h.expire();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,6250);
+  assert.equal(h.quote().priceMax,8100);
+  assert.equal(h.quote().calculationType,'published');
+});
 test('unknown intercity settlement still has no invented automatic price',async()=>{
   const h=harness('Белоусовка','Неизвестный посёлок');h.state.distance=null;h.update();await h.route();
   assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);

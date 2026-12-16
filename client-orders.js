@@ -1,5 +1,6 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
 import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
+import { inspectPendingSubmissionRecord } from './pending-submission.js?v=1';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
@@ -516,6 +517,7 @@ function renderTaxiSearchState(order, view) {
 function showOrderPanel(order) {
     activeOrderView = normalizedOrderService(order.serviceType);
     const view = orderView(activeOrderView);
+    view.panel?.querySelectorAll('[data-pending-submission-action]').forEach(button => button.remove());
     setHidden(view.dispatcherCall, true);
     const [statusText, statusClasses] = statusPresentation(order);
     if (view.orderNumber) view.orderNumber.textContent = order.orderNumber || activeOrderId;
@@ -766,21 +768,124 @@ function customerOrderBatch(orderRef, user) {
         await commitPendingSubmission(record);
       } };
 }
+async function inspectPendingSubmission(record) {
+    const user = await ensureSignedIn();
+    return inspectPendingSubmissionRecord(record, user.uid, async id =>
+        getDocFromServer(doc(db, 'orders', id))
+    );
+}
+
+function clearPendingSubmission(record) {
+    const current = pendingSubmission();
+    if (!current || current.id !== record.id || current.uid !== record.uid) return false;
+    storeValue(PENDING_SUBMISSION_KEY, '');
+    return true;
+}
+
+function restorePendingOrder(record) {
+    clearPendingSubmission(record);
+    storeValue(ACTIVE_ORDER_STORAGE_KEY, record.id);
+    startOrderWatch(record.id);
+}
+
 function showPendingSubmission(record) {
     const data = record.writes?.find(entry => !entry.contact)?.body;
     if (!data) return;
-    activeOrderView = data.serviceType;
+    activeOrderView = normalizedOrderService(data.serviceType);
     const view = orderView(activeOrderView);
-    setHidden(view.form, true); setHidden(view.panel, false); setHidden(view.driverBlock, true);
-    view.orderNumber.textContent = data.orderNumber;
-    view.orderStatus.textContent = 'Отправка не подтверждена';
-    view.orderRoute.textContent = `${data.fromAddress} → ${data.toAddress}`;
-    view.orderPrice.textContent = data.priceText;
-    setHidden(view.cancelButton, true); setHidden(view.newOrderButton, true); setHidden(view.dispatcherCall, true);
-    let button = view.panel.querySelector('[data-retry-submission]');
-    if (!button) { button = document.createElement('button'); button.type = 'button'; button.dataset.retrySubmission = 'true'; button.className = 'customer-price-confirm'; button.textContent = 'Проверить отправку'; view.panel.append(button); }
-    button.hidden = false;
-    button.onclick = async () => { button.disabled = true; try { await ensureSignedIn(); await commitPendingSubmission(record); startOrderWatch(record.id); button.hidden = true; } catch(e) { setStatus('Связь с сервером не подтверждена. Номер заказа сохранён. Повторите проверку.'); } finally { button.disabled = false; } };
+    setHidden(view.form, true);
+    setHidden(view.panel, false);
+    setHidden(view.driverBlock, true);
+    if (view.orderNumber) view.orderNumber.textContent = data.orderNumber || record.id;
+    if (view.orderStatus) view.orderStatus.textContent = 'Отправка не подтверждена';
+    if (view.orderRoute) view.orderRoute.textContent = `${data.fromAddress || '—'} → ${data.toAddress || '—'}`;
+    if (view.orderPrice) view.orderPrice.textContent = data.priceText || 'Цена уточняется';
+    setHidden(view.cancelButton, true);
+    setHidden(view.newOrderButton, true);
+    // Это локальный черновик, а не подтверждённый заказ: оставляем доступ к диспетчеру.
+    setHidden(view.dispatcherCall, false);
+
+    view.panel.querySelectorAll('[data-pending-submission-action]').forEach(button => button.remove());
+
+    const makeButton = (action, label) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.pendingSubmissionAction = action;
+        button.className = 'customer-price-confirm';
+        button.textContent = label;
+        view.panel.append(button);
+        return button;
+    };
+    const checkButton = makeButton('check', 'Проверить статус заказа');
+    const retryButton = makeButton('retry', 'Повторить отправку');
+    const removeButton = makeButton('remove', 'Удалить неподтверждённую заявку');
+
+    const showError = error => {
+        console.warn('Не удалось проверить неподтверждённую заявку:', error.code || error.message);
+        setStatus('Не удалось проверить заказ в Firebase. Проверьте интернет и повторите проверку или свяжитесь с диспетчером.', false, activeOrderView);
+    };
+    const checkServer = async () => {
+        const result = await inspectPendingSubmission(record);
+        if (result.status === 'exists') {
+            restorePendingOrder(record);
+            return 'exists';
+        }
+        if (result.status === 'missing') return 'missing';
+        throw new Error('Не удалось определить состояние заказа.');
+    };
+
+    checkButton.onclick = async () => {
+        for (const button of [checkButton, retryButton, removeButton]) button.disabled = true;
+        try {
+            const status = await checkServer();
+            if (status === 'missing') {
+                setStatus('В Firebase этого заказа нет. Можно повторить отправку или удалить сохранённую заявку.', false, activeOrderView);
+            }
+        } catch (error) {
+            showError(error);
+        } finally {
+            if (pendingSubmission()?.id === record.id) {
+                for (const button of [checkButton, retryButton, removeButton]) button.disabled = false;
+            }
+        }
+    };
+
+    retryButton.onclick = async () => {
+        for (const button of [checkButton, retryButton, removeButton]) button.disabled = true;
+        try {
+            const status = await checkServer();
+            if (status === 'missing') {
+                await commitPendingSubmission(record);
+                startOrderWatch(record.id);
+            }
+        } catch (error) {
+            showError(error);
+        } finally {
+            if (pendingSubmission()?.id === record.id) {
+                for (const button of [checkButton, retryButton, removeButton]) button.disabled = false;
+            }
+        }
+    };
+
+    removeButton.onclick = async () => {
+        for (const button of [checkButton, retryButton, removeButton]) button.disabled = true;
+        try {
+            const status = await checkServer();
+            if (status === 'missing') {
+                if (window.confirm('Заказ не найден на сервере. Удалить сохранённую неподтверждённую заявку на этом устройстве?')) {
+                    clearPendingSubmission(record);
+                    resetToForm();
+                    setStatus('Неподтверждённая заявка удалена. Теперь можно оформить новый заказ.', true, activeOrderView);
+                }
+            }
+        } catch (error) {
+            showError(error);
+        } finally {
+            if (pendingSubmission()?.id === record.id) {
+                for (const button of [checkButton, retryButton, removeButton]) button.disabled = false;
+            }
+        }
+    };
 }
 async function commitPendingSubmission(record) {
     if (auth.currentUser?.uid !== record.uid) throw new Error('Войдите в аккаунт, с которого отправляли заказ.');
@@ -1172,8 +1277,20 @@ function restoreSavedContact() {
 async function restoreActiveOrder() {
     const pending = pendingSubmission();
     if (pending?.writes) {
-        try { await ensureSignedIn(); await commitPendingSubmission(pending); startOrderWatch(pending.id); return; }
-        catch (e) { showPendingSubmission(pending); setStatus('Отправка не подтверждена. Проверьте интернет и повторите отправку: номер заказа сохранён.'); return; }
+        try {
+            const result = await inspectPendingSubmission(pending);
+            if (result.status === 'exists') {
+                restorePendingOrder(pending);
+                return;
+            }
+            showPendingSubmission(pending);
+            setStatus('Заказ пока не найден в Firebase. Проверьте статус, повторите отправку или удалите неподтверждённую заявку.', false, normalizedOrderService(pending.writes.find(entry => !entry.contact)?.body?.serviceType));
+            return;
+        } catch (e) {
+            showPendingSubmission(pending);
+            setStatus('Не удалось проверить отправку. Номер заявки сохранён. Проверьте интернет или свяжитесь с диспетчером.', false, normalizedOrderService(pending.writes.find(entry => !entry.contact)?.body?.serviceType));
+            return;
+        }
     }
     const savedOrderId = readStoredValue(ACTIVE_ORDER_STORAGE_KEY);
     if (!savedOrderId) return;

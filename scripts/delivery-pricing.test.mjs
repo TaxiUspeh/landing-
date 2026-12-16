@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createDeliveryPricing, deliveryRouteQuote, randomMapCar, deliveryPickupMode } from '../delivery-pricing.js';
 import { publishedRouteFare } from '../taxi-pricing.js';
@@ -111,4 +112,29 @@ test('only generic shop names use random origin; real addresses and map points k
   assert.equal(deliveryPickupMode({address:''}),'missing');
   assert.deepEqual(randomMapCar([{lat:NaN,lon:82},{lat:50,lon:82}],()=>0),{lat:50,lon:82});
   assert.equal(randomMapCar([],()=>0),null);
+});
+
+
+test('any-store delivery recalculates when map initialization makes simulated cars available',async()=>{
+  const h=harness(['Белоусовка','Прогресс']);
+  h.state.points[0].address='Любой магазин';
+  h.state.cars=[];
+  await h.update();
+  assert.equal(h.getState(),'unavailable');
+  assert.equal(h.getQuote(),null);
+  h.state.cars=[{lat:50.1368,lon:82.5350}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().anyStore,true);
+  assert.equal(h.getQuote().priceAmount,3500);
+});
+
+test('booking screen retries delivery pricing after the map has initialized',async()=>{
+  const source=await readFile(new URL('../booking-screen.js',import.meta.url),'utf8');
+  const initialization=source.indexOf('window.initSimulationMap().then');
+  const retry=source.indexOf('window.updateDeliveryPrice?.()',initialization);
+  const draw=source.indexOf('void drawRoute()',initialization);
+  assert.ok(initialization>=0,'booking screen initializes the simulation map');
+  assert.ok(retry>initialization,'delivery pricing is retried after simulated cars are available');
+  assert.ok(draw>retry,'route rendering follows the pricing retry');
 });

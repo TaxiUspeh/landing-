@@ -102,10 +102,14 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       <section class="booking-picker" id="bookingPicker" aria-label="Выбор адреса" hidden>
         <div class="booking-picker-heading"><button type="button" id="bookingPickerBack" class="booking-icon-button" aria-label="Назад к заказу">‹</button><h3 id="bookingPickerTitle">Куда</h3><button type="button" id="bookingOnMap" class="booking-city">На карте</button></div>
         <label for="bookingSearchCity">Город или посёлок (если известен)</label><div class="booking-city-autocomplete"><input id="bookingSearchCity" list="bookingCityList" autocomplete="off" maxlength="100"><datalist id="bookingCityList"></datalist></div>
-        <label for="bookingSearchInput">Населённый пункт, улица или адрес</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Введите населённый пункт или улицу" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingCitySuggestions"><button type="button" id="bookingSearchButton">Найти</button></div><div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div></div>
+        <label for="bookingSearchInput">Населённый пункт, улица или адрес</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Введите населённый пункт или улицу" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingSuggestionsPanel"><button type="button" id="bookingSearchButton">Найти</button></div>
+          <div id="bookingSuggestionsPanel" class="booking-suggestions-panel" hidden>
+            <div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div>
+            <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
+            <div id="bookingSearchResults" aria-label="Найденные адреса" hidden></div>
+          </div>
+        </div>
         <p id="bookingSearchStatus" class="booking-status" role="status">Введите адрес или выберите точку на карте.</p>
-        <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
-        <div id="bookingSearchResults" aria-label="Найденные адреса"></div>
         <button type="button" class="booking-picker-done" id="bookingPickerAnyStore" hidden>Купить в любом магазине</button>
         <button type="button" class="booking-picker-done" id="bookingManualAddress">Использовать введённый адрес</button>
       </section>
@@ -530,6 +534,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchCity').value = point.city;
     $('bookingSearchInput').value = point.address;
     $('bookingSearchResults').replaceChildren();
+    $('bookingSearchResults').hidden = true;
+    updateSuggestionPanel();
     $('bookingPickerAnyStore').hidden = state.service.form !== 'delivery' || target !== 'from';
     $('bookingSearchStatus').textContent = 'Введите адрес и нажмите «Найти» или укажите его вручную.';
     $('bookingPicker').hidden = false;
@@ -581,6 +587,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (resolved.status === 'ambiguous') {
       $('bookingSearchStatus').textContent = 'В адресе указано несколько населённых пунктов: ' + resolved.cities.join(', ') + '. Укажите один населённый пункт отдельно, а в адресе оставьте улицу или объект.';
       $('bookingSearchResults').replaceChildren();
+      $('bookingSearchResults').hidden = true;
+      updateSuggestionPanel();
       return;
     }
     const accepted = !resolved.requiresConfirmation || window.confirm('В адресе найден населённый пункт «' + resolved.city + '», но выбран «' + (city || 'не указан') + '». Использовать «' + resolved.city + '»?');
@@ -600,6 +608,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const revision = ++searchRevision;
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
+    $('bookingSearchResults').hidden = true;
+    updateSuggestionPanel();
     const center = Number.isFinite(state.from.lat) ? state.from : undefined;
     const localQuery = city ? (cityKey(query) === cityKey(city) ? `${city}, Казахстан` : `${query}, ${city}`) : `${query}, Казахстан`;
     const broadQuery = `${query}, Казахстан`;
@@ -659,6 +669,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         button.onclick = () => applyPoint(point);
         $('bookingSearchResults').append(button);
       }
+      $('bookingSearchResults').hidden = visibleResults.length === 0;
+      updateSuggestionPanel();
     }
 
     // Search the selected locality first so a useful local match appears promptly.
@@ -696,18 +708,23 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   const citySuggestionPoints = new Map();
 
+  function updateSuggestionPanel() {
+    const panel = $('bookingSuggestionsPanel');
+    const city = $('bookingCitySuggestions');
+    const catalog = $('bookingCatalogSuggestions');
+    const addresses = $('bookingSearchResults');
+    const hasItems = Boolean((city && !city.hidden) || (catalog && !catalog.hidden) || (addresses && !addresses.hidden && addresses.children.length));
+    panel.hidden = !hasItems;
+    $('bookingSearchInput').setAttribute('aria-expanded', String(hasItems));
+  }
+
   function hideCitySuggestions() {
     const box = $('bookingCitySuggestions');
-    if (box) {
-      box.replaceChildren();
-      box.hidden = true;
-    }
+    if (box) { box.replaceChildren(); box.hidden = true; }
     const input = $('bookingSearchInput');
-    if (input) {
-      input.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant');
-    }
+    if (input) input.removeAttribute('aria-activedescendant');
     activeCitySuggestion = -1;
+    updateSuggestionPanel();
   }
 
   function chooseCitySuggestion(name) {
@@ -755,7 +772,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     box.hidden = unique.length === 0;
-    input.setAttribute('aria-expanded', String(unique.length > 0));
+    updateSuggestionPanel();
   }
 
   async function suggestCities() {
@@ -786,7 +803,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       items.push({ name, point });
     }
     showCitySuggestions(items);
-    if ($('bookingCitySuggestions').hidden) scheduleAddressSearch();
   }
 
   function renderCatalogSuggestions() {
@@ -822,6 +838,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       box.append(button);
     }
     box.hidden = suggestions.length === 0;
+    updateSuggestionPanel();
   }
 
   function scheduleAddressSearch() {
@@ -1136,16 +1153,23 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     citySuggestRevision++;
     hideCitySuggestions();
     $('bookingSearchResults').replaceChildren();
+    $('bookingSearchResults').hidden = true;
     renderCatalogSuggestions();
-    scheduleCitySuggestions();
+    const length = $('bookingSearchInput').value.trim().length;
+    // Address lookup and settlement autocomplete run independently for the same query.
+    if (length >= 2) scheduleAddressSearch();
+    if (length >= 3) scheduleCitySuggestions();
+    updateSuggestionPanel();
   });
   $('bookingSearchCity').addEventListener('input', () => {
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();
     $('bookingSearchResults').replaceChildren();
+    $('bookingSearchResults').hidden = true;
     renderCatalogSuggestions();
     if ($('bookingSearchInput').value.trim().length >= 2) scheduleAddressSearch();
+    updateSuggestionPanel();
   });
   $('bookingManualAddress').onclick = manualAddress;
   $('bookingAnyStore').onclick = () => deliveryPickupMode(deliveryRoutePoints()[0]) === 'anyStore' ? openPicker('from') : chooseAnyStore();

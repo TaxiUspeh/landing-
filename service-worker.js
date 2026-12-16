@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v132-unified-delivery-surcharge';
+const CACHE_NAME = 'taxi-uspeh-v133-unified-delivery-surcharge';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -49,7 +49,7 @@ const APP_SHELL = [
   './booking-core.js?v=89',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
-  './taxi-pricing.js?v=81',
+  './taxi-pricing.js?v=82',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=81',
   './client-orders.js?v=90',

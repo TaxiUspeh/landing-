@@ -197,7 +197,7 @@ test('manual address selection never keeps a rejected settlement mismatch', () =
   assert.equal(selectManualAddress(mismatch, false), null);
   assert.deepEqual(selectManualAddress(mismatch, true), { address: 'Усть-Каменогорск', city: 'Усть-Каменогорск' });
   const sameCity = resolveManualAddress('Өскемен', 'Усть-Каменогорск', cities);
-  assert.deepEqual(selectManualAddress(sameCity, true), { address: 'Өскемен', city: 'Усть-Каменогорск' });
+  assert.deepEqual(selectManualAddress(sameCity, true), { address: 'Усть-Каменогорск', city: 'Усть-Каменогорск' });
   const street = resolveManualAddress('Киевская', 'Усть-Каменогорск', cities);
   assert.deepEqual(selectManualAddress(street, true), { address: 'Киевская', city: 'Усть-Каменогорск' });
   const ambiguous = resolveManualAddress('Глубокое, Белоусовка', 'Белоусовка', cities);

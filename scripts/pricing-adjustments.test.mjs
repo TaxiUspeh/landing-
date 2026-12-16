@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { selectPriceAdjustment, adjustmentText, deliveryQuote } from '../pricing-adjustments.js';
 import { createDeliveryPricing } from '../delivery-pricing.js';
 import { normalizeCity } from '../booking-core.js';
+import { publishedRouteFare } from '../taxi-pricing.js';
 import { reserveCommission, orderCommission } from '../driver-finance.js';
 
 const factors = { NIGHT:1.3, HIGH_DEMAND:1.2, SCARCE_CARS:1.3, SNOW:1.5, EXTREME_COLD:1.6, HOLIDAY:1.25 };
@@ -48,6 +49,7 @@ const clients=await readFile(new URL('../client-orders.js',import.meta.url),'utf
 const slice=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const config=html.match(/const CONFIG = ([\s\S]*?);/)[0];
 const rates=slice('        const INTERCITY_RATES =','        function selectedTaxiCity(');
+const routeType=slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
 const pricing=slice('        const deliveryPricing = createDeliveryPricing(','        window.updateCargoPrice = function()');
 const submit=clients.slice(clients.indexOf('function containsRestrictedDeliveryItems'),clients.indexOf('async function cancelOnlineOrder()'));
 function harness() {
@@ -55,7 +57,7 @@ function harness() {
   const nodes={deliveryCitySelect:{value:''},deliveryPriceEstimate:{textContent:''},deliveryWaitTime:{},
     deliveryItems:{value:'Хлеб, молоко, стоимость товаров 9999'},deliveryStore:{value:'Магазин'},deliveryAddress:{value:'Мира, 5'}};
   const window={carMarkers:[{lat:50.1,lng:82.5}],bookingScreen:{isPreview:()=>false,modeledCarCity:async()=> 'Белоусовка',deliveryData:()=>({stops:[],wishes:''}),deliveryRoutePoints:()=>[{address:state.from,city:'Белоусовка'},{address:nodes.deliveryAddress.value,city:nodes.deliveryCitySelect.value||'Белоусовка'}]}};
-  const ctx=vm.createContext({window,console,normalizeCity,deliveryQuote,
+  const ctx=vm.createContext({window,console,normalizeCity,deliveryQuote,publishedRouteFare,
     createDeliveryPricing: options => createDeliveryPricing({...options,wait:async()=>{}}),
     getCoordinates: async(address,city)=>city==='Неизвестное село'?null:{lat:50.1,lon:82.5},getRouteDistance:async()=>state.distance,
     document:{getElementById:id=>nodes[id]},ONLINE_ORDERS_ENABLED:true,actionInProgress:false,activeOrderView:'',resumeExistingOrder:()=>false,
@@ -64,33 +66,33 @@ function harness() {
     prepareClientOrderSound:()=>{},setActionBusy:()=>{},ensureSignedIn:()=>state.auth(),db:{},doc:(...a)=>({id:a.at(-1)}),collection:()=> 'orders',createOrderNumber:()=> 'TU-TEST',
     coordinateFields:()=>({}),customerOrderPricing:()=>null,customerOrderReference:()=>({id:'order-1'}),customerOrderBatch:()=>({set:(ref,data)=>state.writes.push(data),commit:async()=>{}}),
     writeBatch:()=>({set:(ref,data)=>state.writes.push(data),commit:async()=>{}}),serverTimestamp:()=> 'now',storeValue:()=>{},startOrderWatch:()=>{},CUSTOMER_NAME_STORAGE_KEY:'name',CUSTOMER_PHONE_STORAGE_KEY:'phone'});
-  vm.runInContext(config+rates+'let pricingAdjustment = null;'+pricing+submit,ctx);
+  vm.runInContext(config+rates+routeType+'let pricingAdjustment = null;'+pricing+submit,ctx);
   return {state,nodes,window,update:()=>window.updateDeliveryPrice(),quote:()=>window.getDeliveryFareForOrder(),status:()=>window.getDeliveryPriceState(),
     adjust:adjustment=>{ctx.nextAdjustment=adjustment;vm.runInContext('pricingAdjustment = nextAdjustment',ctx);},submit:()=>vm.runInContext('createOnlineDeliveryOrder()',ctx)};
 }
 test('actual delivery handler blocks pending/unknown tariffs and does not parse prices from text',async()=>{
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.submit();assert.equal(h.state.writes.length,0);
-  h.adjust(select());h.update();assert.equal(h.quote().priceAmount,1200);
-  h.nodes.deliveryPriceEstimate.textContent='999999 ₸';await h.submit();assert.equal(h.state.writes[0].priceAmount,1200);
+  h.adjust(select());h.update();assert.equal(h.quote().priceAmount,3338);
+  h.nodes.deliveryPriceEstimate.textContent='999999 ₸';await h.submit();assert.equal(h.state.writes[0].priceAmount,3338);
   h.nodes.deliveryCitySelect.value='Неизвестное село';assert.equal(h.quote(),null);await h.update();assert.equal(h.status(),'unavailable');await h.submit();assert.equal(h.state.writes.length,2);
 });
 test('intercity delivery stores the route fee before an authentication delay',async()=>{
   const h=harness();h.nodes.deliveryCitySelect.value='Прогресс';h.adjust(select());await h.update();
-  const displayed=h.quote();assert.equal(displayed.priceAmount,3250);assert.match(displayed.priceText,/3250 ₸/);
+  const displayed=h.quote();assert.equal(displayed.priceAmount,4225);assert.match(displayed.priceText,/4225 ₸/);
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});
   const pending=h.submit();assert.equal(h.state.writes.length,0);
-  h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,5200);
+  h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,6040);
   finishAuth({uid:'client'});await pending;
-  assert.equal(h.state.writes[0].priceAmount,3250);assert.equal(h.state.writes[0].priceText,displayed.priceText);
+  assert.equal(h.state.writes[0].priceAmount,4225);assert.equal(h.state.writes[0].priceText,displayed.priceText);
 });
 test('delivery commission uses saved final fee and individually configured rate including zero, excluding goods',async()=>{
   const h=harness();h.adjust(select({modeledCars:2,holiday:true}));h.update();await h.submit();
-  const order=h.state.writes[0];assert.equal(order.priceAmount,1600);assert.match(order.priceText,/модель/);
+  const order=h.state.writes[0];assert.equal(order.priceAmount,3980);assert.match(order.priceText,/модель/);
   for (const rate of [0,5,20,27,100]) {
     const driver={commissionRate:rate,balance:0,debtMode:'unlimited',debtLimit:0};
     const accepted={...order,...reserveCommission(driver,order.priceAmount)};
     driver.commissionRate=42;
-    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,1600*rate/100);
+    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,3980*rate/100);
   }
 });
 
@@ -101,12 +103,12 @@ test('an order cannot be placed using a car-based preview without a pickup addre
 test('any-store delivery saves the displayed car-based fee before auth and excludes goods from commission',async()=>{
   const h=harness();h.state.from='магазин';h.nodes.deliveryStore.value='Любой магазин — выбирает водитель';
   h.nodes.deliveryCitySelect.value='Прогресс';h.state.distance=10000;h.adjust(select({modeledCars:2}));await h.update();
-  const displayed=h.quote();assert.equal(displayed.anyStore,true);assert.equal(displayed.priceAmount,3400);
+  const displayed=h.quote();assert.equal(displayed.anyStore,true);assert.equal(displayed.priceAmount,4190);
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});const pending=h.submit();
-  h.window.carMarkers[0].lng=83;h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,4200);
+  h.window.carMarkers[0].lng=83;h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,4880);
   finishAuth({uid:'client'});await pending;
-  const order=h.state.writes[0];assert.equal(order.priceAmount,3400);assert.equal(order.priceText,displayed.priceText);
+  const order=h.state.writes[0];assert.equal(order.priceAmount,4190);assert.equal(order.priceText,displayed.priceText);
   assert.equal(order.serviceDetails.store,'Любой магазин — выбирает водитель');assert.match(order.fromAddress,/Любой магазин/);
   const accepted={...order,...reserveCommission({commissionRate:15,balance:0,debtMode:'unlimited',debtLimit:0},order.priceAmount)};
-  assert.equal(orderCommission(accepted).amount,510);
+  assert.equal(orderCommission(accepted).amount,628.5);
 });

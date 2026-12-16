@@ -2452,11 +2452,7 @@
                     HOLIDAY: 1.25     // <--- Праздничный коэффициент (+25%)
                 }
             },
-            DELIVERY: {
-                BASE_PRICE: 1200,
-                BASE_DISTANCE_KM: 3,
-                PRICE_PER_KM: 200
-            },
+            DELIVERY: {\n                SERVICE_FEE: 1200\n            },
             CARGO: {
                 HOURLY_RATE: 6000,
                 MOVER_RATE: 3000
@@ -3699,7 +3695,7 @@
             taxiTariff: CONFIG.TAXI,
             isIntercityRoute: isIntercityTaxiRoute,
             publishedFare: points => publishedRouteFare(points, INTERCITY_RATES),
-            deliveryFee: 1200,
+            deliveryFee: CONFIG.DELIVERY.SERVICE_FEE,
             readInput: () => ({ points: window.bookingScreen?.deliveryRoutePoints?.() || [], adjustment: pricingAdjustment }),
             locate: getCoordinates,
             readCars: () => (window.carMarkers || []).map(car => ({lat:car.lat,lon:car.lng})),

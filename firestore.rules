@@ -2195,7 +2195,7 @@ service cloud.firestore {
           && before.clientUid == request.auth.uid
           && before.serviceType == 'taxi'
           && before.status == 'searching'
-          && before.get('assignedDriverUid', '') == ''
+          && (!before.keys().hasAny(['assignedDriverUid']) || before.assignedDriverUid == '' || before.assignedDriverUid == null)
           && after.status == 'search_paused'
           && after.diff(before).affectedKeys().hasOnly(['status', 'updatedAt'])
           && after.updatedAt == request.time;

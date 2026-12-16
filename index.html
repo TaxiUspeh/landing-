@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="./styles/tailwind.css">
     <link rel="stylesheet" href="./styles/vehicle-categories.css?v=69">
     <link rel="stylesheet" href="./styles/auction.css?v=51">
-    <link rel="stylesheet" href="./styles/booking-screen.css?v=75">
+    <link rel="stylesheet" href="./styles/booking-screen.css?v=77">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     
     <!-- Leaflet Map (Для карты с машинками) -->
@@ -2419,13 +2419,13 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=100";
+        import { initBookingScreen } from "./booking-screen.js?v=106";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
-        import { normalizeCity } from "./booking-core.js?v=88";
+        import { normalizeCity } from "./booking-core.js?v=90";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=79";
-        import { distanceFare, formatTaxiFare } from "./taxi-pricing.js?v=79";
+        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=80";
         import { initClientHome } from "./client-home.js?v=85";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2508,7 +2508,7 @@
         const LOCAL_STORAGE_HISTORY_KEY = 'taxi_address_history_v1';
         const FULL_HISTORY_KEY = 'taxi_full_orders_history';
 
-        // Справочные цены для ручной сверки. Автоматический расчёт заказа их не использует.
+        // Справочные цены для ручной сверки. При сбое маршрута межгород использует диапазон «От — До».
         const INTERCITY_RATES = [
             { name: "Усть-Каменогорск", keys: ["усть-каменогорск", "устькаменогорск", "ука", "oskemen", "усть каменогорск", "усть-камен"], min: 4800, max: 6210 },
             { name: "Кшт", keys: ["кшт", "кшд", "на кшт"], min: 8600, max: 10000 },
@@ -3067,6 +3067,21 @@
                 && taxiFareSnapshot.key === currentTaxiPriceKey() ? { ...taxiFareSnapshot } : null;
         };
 
+        function publishIntercityReferenceFare(points, multiplier = priceMultiplier) {
+            const referenceFare = publishedRouteFare(points, INTERCITY_RATES);
+            if (!referenceFare) return false;
+            let priceMin = Math.ceil((referenceFare.min * multiplier) / 50) * 50;
+            let priceMax = Math.ceil((referenceFare.max * multiplier) / 50) * 50;
+            if (isLuckyDiscount) {
+                priceMin = Math.max(500, priceMin - CONFIG.LUCKY_DISCOUNT.AMOUNT);
+                priceMax = Math.max(priceMin, priceMax - CONFIG.LUCKY_DISCOUNT.AMOUNT);
+            }
+            publishTaxiEstimate(priceMin, priceMax, multiplier > 1 ? ' (Тариф повышен)' : '', null, 'published');
+            if (taxiFareState !== 'ready') return false;
+            setTaxiRouteHint(`Маршрут не построен. Справочный тариф: ${referenceFare.routeLabel}.`, 'fallback');
+            return true;
+        }
+
         async function calculateTaxiPriceOSRM() {
             const requestId = taxiRouteCalculationId;
             const routePoints = getTaxiRoutePoints();
@@ -3095,6 +3110,7 @@
                 console.warn('Не удалось рассчитать маршрут:', error.message);
             }
             if (requestId !== taxiRouteCalculationId) return;
+            if (isIntercity && publishIntercityReferenceFare(routePoints, multiplier)) return;
             setTaxiPriceState('unavailable', 'Не удалось рассчитать стоимость');
             setTaxiRouteHint('Повторите расчёт или предложите свою цену.', 'fallback');
         }
@@ -3670,6 +3686,8 @@
             taxiFareTimeout = setTimeout(() => {
                 if (timeoutRequestId !== taxiRouteCalculationId || taxiFareState !== 'pending') return;
                 taxiRouteCalculationId += 1;
+                const routePoints = getTaxiRoutePoints();
+                if (isIntercityTaxiRoute(routePoints) && publishIntercityReferenceFare(routePoints, priceMultiplier)) return;
                 setTaxiPriceState('unavailable', 'Не удалось рассчитать стоимость');
                 setTaxiRouteHint('Расчёт занял больше 10 секунд. Повторите попытку или предложите свою цену.', 'fallback');
             }, 10000);

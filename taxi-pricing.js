@@ -1,18 +1,30 @@
 import { normalizeCity } from './booking-core.js?v=78';
 
-// The published list contains hub ↔ settlement prices. Never invent a trip
-// through the hub or silently omit an unknown leg of a multi-stop route.
+// Published rates are additive route components. Each non-hub settlement
+// listed along the route contributes its own От—До range, in either direction.
+// Consecutive points inside the same settlement count once; unknown settlements
+// invalidate the whole fallback rather than producing a misleading partial fare.
 export function publishedRouteFare(points, rates, hub = 'Белоусовка') {
-  let min = 0, max = 0, legs = 0;
-  for (let index = 1; index < points.length; index++) {
-    const from = normalizeCity(points[index - 1].city), to = normalizeCity(points[index].city);
-    if (from === to) continue;
-    if (from !== hub && to !== hub) return null;
-    const rate = rates.find(item => normalizeCity(item.name) === (from === hub ? to : from));
-    if (!rate || !Number.isInteger(rate.min) || rate.min <= 0 || rate.max < rate.min) return null;
-    min += rate.min; max += rate.max; legs++;
+  if (!Array.isArray(points) || points.length < 2 || !Array.isArray(rates)) return null;
+  let min = 0, max = 0, legs = 0, previousCity = null;
+  for (const point of points) {
+    const city = normalizeCity(point?.city);
+    if (!city) return null;
+    if (city === previousCity) continue;
+    previousCity = city;
+    if (city === normalizeCity(hub)) continue;
+    const rate = rates.find(item => normalizeCity(item.name) === city
+      || (Array.isArray(item.keys) && item.keys.some(key => normalizeCity(key) === city)));
+    if (!rate || !Number.isInteger(rate.min) || rate.min <= 0
+        || !Number.isInteger(rate.max) || rate.max < rate.min) return null;
+    min += rate.min;
+    max += rate.max;
+    legs++;
   }
-  return legs ? { min, max, usesSeveralBaseRates: legs > 1, routeLabel: points.map(point => normalizeCity(point.city)).join(' → ') } : null;
+  return legs ? {
+    min, max, usesSeveralBaseRates: legs > 1,
+    routeLabel: points.map(point => normalizeCity(point.city)).join(' → ')
+  } : null;
 }
 
 export function distanceFare(meters, tariff, multiplier, intercity) {

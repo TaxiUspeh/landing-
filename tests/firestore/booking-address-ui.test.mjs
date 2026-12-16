@@ -85,7 +85,40 @@ try {
  get('bookingSearchButton').click();await flush();await flush();
  assert.ok(calls.includes('Перекрёсток, Белоусовка'),'selected local name is resolved by the existing Photon search');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
+ // Settlement autocomplete is attached to the active address field and shared by origin/destination.
+ const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
+ const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});
+ const oskemen = photonPoint({geometry:{coordinates:[82.0,49.9]},properties:{osm_key:'place',osm_value:'city',name:'Өскемен',countrycode:'KZ'}});
+ search=async query=>query.startsWith('Глу')?[glubokoe,glubokoeStreet]
+   :query.startsWith('Өск')?[oskemen]
+   :[];
+ get('bookingFrom').click();
+ get('bookingSearchCity').value='Белоусовка';
+ get('bookingSearchInput').value='Глу';
+ get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
+ await new Promise(resolve=>setTimeout(resolve,900));
+ assert.ok(calls.includes('Глу, Белоусовка'),'address search must run independently; queries: '+calls.join(' | '));
+ assert.equal(get('bookingCitySuggestions').hidden,false,'settlement hints appear under the active Откуда field');
+ assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Глубокое');
+ assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion small').textContent,'Населённый пункт');
+ assert.equal(get('bookingSearchResults').hidden,false,'street search runs at the same time as settlement suggestions');
+ assert.match(get('bookingSearchResults').textContent,/Глухая/,'the matching street result remains visible alongside the settlement hint');
+ assert.equal(get('bookingSuggestionsPanel').hidden,false,'both result types share one dropdown panel');
+ assert.ok(calls.includes('Глу, Белоусовка'),'address lookup is not suppressed by settlement matches');
+ get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));
+ assert.equal(get('bookingPicker').hidden,true);
+ assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Глубокое');
+ assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1);
+ get('bookingTo').click();
+ get('bookingSearchInput').value='Өск';
+ get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
+ await new Promise(resolve=>setTimeout(resolve,650));
+ assert.equal(get('bookingCitySuggestions').hidden,false,'the same hints appear under the active Куда field');
+ assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Усть-Каменогорск','Kazakh alias resolves to the canonical settlement');
+ get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.city,'Усть-Каменогорск');
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,49.9);
  get('bookingPickerBack').click();
  await new Promise(resolve=>setTimeout(resolve,600)); // Let the debounced search observe the closed picker before jsdom teardown.
- console.log('PASS: slow geocoder, settlement labels, exact GPS/map points, no-address fallback, partial search results, Kazakh search and manual input races');
+ console.log('PASS: slow geocoder, concurrent settlement/street autocomplete, shared dropdown, exact GPS/map points, no-address fallback, partial search results, Kazakh search and manual input races');
 } finally {dom.window.close();}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v121-countdown-card-only';
+const CACHE_NAME = 'taxi-uspeh-v128-unified-address-autocomplete';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -41,12 +41,12 @@ const APP_SHELL = [
   './auction-core.js?v=79',
   './styles/auction.css?v=51',
   './styles/tailwind.css',
-  './styles/booking-screen.css?v=75',
-  './booking-screen.js?v=100',
+  './styles/booking-screen.css?v=77',
+  './booking-screen.js?v=106',
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
-  './booking-core.js?v=88',
+  './booking-core.js?v=89',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
   './taxi-pricing.js?v=78',

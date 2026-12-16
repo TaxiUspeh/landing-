@@ -19,6 +19,44 @@ const cityKey = value => String(value || '')
   .replace(/ё/g, 'е')
   .replace(/[^a-zа-яәіңғүұқөһö0-9]+/giu, '');
 
+// Recognizes a settlement only when a complete comma-separated address part
+// exactly matches an existing city option. Ambiguous multi-settlement input is
+// deliberately left for the customer to clarify.
+export function resolveManualAddress(address = '', selectedCity = '', knownCities = []) {
+  const original = String(address || '').trim();
+  const parts = original.split(',').map(part => part.trim()).filter(Boolean);
+  if (!original || !parts.length || !Array.isArray(knownCities)) return { status: 'unchanged', address: original, city: normalizeCity(selectedCity) };
+  const known = new Map();
+  for (const name of knownCities) {
+    const canonical = normalizeCity(name);
+    if (canonical) known.set(cityKey(canonical), canonical);
+  }
+  const matches = parts.map((part, index) => ({ index, city: known.get(cityKey(normalizeCity(part))) }))
+    .filter(item => item.city);
+  const cities = [...new Map(matches.map(item => [cityKey(item.city), item.city])).values()];
+  if (cities.length > 1) return { status: 'ambiguous', address: original, city: normalizeCity(selectedCity), cities };
+  if (!cities.length) return { status: 'unchanged', address: original, city: normalizeCity(selectedCity) };
+  const city = cities[0];
+  const remaining = parts.filter((part, index) => !matches.some(match => match.index === index));
+  return {
+    status: 'matched',
+    address: remaining.join(', ') || city,
+    city,
+    selectedCity: normalizeCity(selectedCity),
+    requiresConfirmation: cityKey(city) !== cityKey(normalizeCity(selectedCity))
+  };
+}
+
+export function selectManualAddress(resolution, accepted = true) {
+  if (!resolution || resolution.status === 'ambiguous') return null;
+  if (resolution.status === 'matched' && resolution.requiresConfirmation && !accepted) return null;
+  if (!['matched', 'unchanged'].includes(resolution.status)) return null;
+  return {
+    address: String(resolution.address || '').trim(),
+    city: normalizeCity(resolution.city || resolution.selectedCity || '')
+  };
+}
+
 export function normalizeCity(city = '') {
   const value = String(city).trim();
   const key = cityKey(value.replace(/^(пос[её]лок|п\.|город|г\.)\s+/iu, ''));

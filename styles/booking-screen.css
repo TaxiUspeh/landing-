@@ -193,3 +193,36 @@ body.booking-open { overflow: hidden; }
 @media (max-width:360px) {
   #mapModal .booking-price.is-calculating { margin-top:4px; padding:5px 7px; font-size:12px; }
 }
+
+/* Settlement autocomplete is anchored to the active From/To address input. */
+.booking-settlement-autocomplete { position: relative; }
+.booking-settlement-autocomplete .booking-city-suggestions { top: calc(100% + 4px); }
+
+
+/* Unified address autocomplete: settlements, Photon addresses and local catalogue share one dropdown. */
+#mapModal .booking-settlement-autocomplete { position:relative; }
+#mapModal .booking-suggestions-panel {
+  position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:1350;
+  max-height:min(52vh, 420px); overflow-y:auto; overscroll-behavior:contain;
+  background:#fff; border:1px solid #cbd5e1; border-radius:12px;
+  box-shadow:0 8px 24px #0f172a24;
+}
+#mapModal .booking-suggestions-panel[hidden] { display:none; }
+#mapModal .booking-suggestions-panel .booking-city-suggestions {
+  position:static; max-height:none; overflow:visible; border:0; border-radius:0;
+  box-shadow:none; background:transparent;
+}
+#mapModal .booking-suggestions-panel .booking-city-suggestion {
+  display:flex; flex-direction:column; align-items:flex-start; gap:2px;
+  min-height:48px; padding:10px 14px; border-radius:0;
+}
+#mapModal .booking-city-suggestion small { color:#64748b; font-size:12px; }
+#mapModal .booking-suggestions-panel .booking-catalog-suggestions {
+  margin:0; padding:0 10px; border:0; border-radius:0; background:transparent;
+}
+#mapModal .booking-suggestions-panel .booking-result { padding:11px 12px; }
+#mapModal .booking-suggestions-panel .booking-result:last-child { border-bottom:0; }
+#mapModal .booking-suggestion-group-label {
+  padding:8px 12px 5px; color:#64748b; background:#f8fafc;
+  font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase;
+}

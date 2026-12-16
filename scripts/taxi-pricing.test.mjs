@@ -11,6 +11,9 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const slice = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 const source = slice('        const CONFIG =', '        window.initLuckyMode')
   .match(/const CONFIG = ([\s\S]*?);/)[0];
+const ratesSource = html.match(/const INTERCITY_RATES = (\[[\s\S]*?\]);/)?.[1];
+assert.ok(ratesSource, 'INTERCITY_RATES must be available');
+const intercityRates = vm.runInNewContext(ratesSource);
 const routeTypeSource = slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');
 const pricingSource = slice('        let taxiFareSnapshot = null;', '        const debouncedOSRM = debounce(')
   + slice('        window.updateTaxiPrice = function()', '        const deliveryPricing = createDeliveryPricing(');
@@ -22,7 +25,7 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   const nodes = { taxiPriceEstimate:state, taxiHouse:{value:'12'}, taxiTo:{value:'Панфилова, 8'}, taxiFromCitySelect:{value:normalizeCity(from)}, taxiCitySelect:{value:normalizeCity(to)}, taxiDateTime:{value:''}, taxiWishes:{value:''} };
   const window = { bookingScreen:{vehicleRequest:()=>({vehicleCategory:state.category,passengerCount:1}),isPreview:()=>false} };
   const timers = new Map(); let timerId = 0;
-  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,calculateCategoryFare,
+  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,publishedRouteFare,INTERCITY_RATES:intercityRates,calculateCategoryFare,
     setTimeout:(callback,ms)=>{const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id),
     document:{getElementById:id=>nodes[id]}, getTaxiRatePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     getTaxiRoutePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
@@ -69,6 +72,47 @@ test('pending and unavailable routes cannot create zero-price orders',async()=>{
   assert.equal(h.state.writes.length,0);await h.route();assert.equal(h.status(),'unavailable');await h.submit();
   assert.equal(h.state.writes.length,0);assert.match(h.state.messages.at(-1),/свою цену/);
 });
+test('known intercity settlement falls back to its published range when road routing fails',async()=>{
+  const h=harness('Белоусовка','Белокаменка');h.state.distance=null;h.update();await h.route();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,4550);
+  assert.equal(h.quote().priceMax,4550);
+  assert.equal(h.quote().calculationType,'published');
+  await h.submit();
+  assert.equal(h.state.writes[0].priceAmount,4550);
+  assert.match(h.state.writes[0].priceText,/4550/);
+});
+test('known intercity route preserves both published bounds and vehicle surcharge',async()=>{
+  const h=harness('Белоусовка','Усть-Каменогорск');
+  h.state.category='wagon';h.state.distance=null;h.update();await h.route();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,7500);
+  assert.equal(h.quote().priceMax,9800);
+  assert.equal(h.quote().vehicleCategory,'wagon');
+});
+test('a road route always wins over a published settlement range',async()=>{
+  const h=harness('Белоусовка','Усть-Каменогорск');h.state.distance=10000;h.update();await h.route();
+  assert.equal(h.quote().calculationType,'distance');
+  assert.equal(h.quote().priceMin,2990);
+});
+test('published fare fallback also works in the reverse direction',async()=>{
+  const h=harness('Белокаменка','Белоусовка');h.state.distance=null;h.update();await h.route();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,4550);
+  assert.equal(h.quote().priceMax,4550);
+  assert.equal(h.quote().calculationType,'published');
+});
+test('the 10-second route timeout uses a known published intercity range',()=>{
+  const h=harness('Белоусовка','Усть-Каменогорск');h.update();h.expire();
+  assert.equal(h.status(),'ready');
+  assert.equal(h.quote().priceMin,6250);
+  assert.equal(h.quote().priceMax,8100);
+  assert.equal(h.quote().calculationType,'published');
+});
+test('unknown intercity settlement still has no invented automatic price',async()=>{
+  const h=harness('Белоусовка','Неизвестный посёлок');h.state.distance=null;h.update();await h.route();
+  assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);
+});
 test('230 per road km has an 800 minimum; route failure never invents a local price',async()=>{
   const h=harness('Неизвестный посёлок');h.state.distance=10000;h.update();await h.route();
   assert.equal(h.quote().priceMax,2990);
@@ -79,13 +123,32 @@ test('changing a house invalidates the old quote; non-price sync does not',async
   const h=harness();h.update();await h.route();h.nodes.taxiHouse.value='18';assert.equal(h.quote(),null);
   h.update();assert.equal(h.status(),'pending');await h.route();h.nodes.taxiWishes.value='Позвоните';h.update();assert.ok(h.quote());
 });
-test('tariff legs cannot omit an unknown town or invent a detour via Belousovka',()=>{
+test('published fallback adds known settlement components in either direction',()=>{
   const rates=[{name:'Белокаменка',min:3500,max:3500},{name:'Глубокое',min:2000,max:2500}];
   const points=(...cities)=>cities.map(city=>({city}));
-  assert.equal(publishedRouteFare(points('Белокаменка','Глубокое'),rates),null);
+  const direct=publishedRouteFare(points('Белокаменка','Глубокое'),rates);
+  assert.deepEqual({min:direct.min,max:direct.max},{min:5500,max:6000});
+  const reverse=publishedRouteFare(points('Глубокое','Белокаменка'),rates);
+  assert.deepEqual({min:reverse.min,max:reverse.max},{min:5500,max:6000});
+  assert.equal(publishedRouteFare(points('Белокаменка','Неизвестный'),rates),null);
   assert.equal(publishedRouteFare(points('Белокаменка','Белоусовка','Неизвестный'),rates),null);
-  assert.equal(publishedRouteFare(points('Белокаменка','Белокаменка'),rates),null);
+  assert.equal(publishedRouteFare(points('Белокаменка','Белокаменка'),rates).max,3500);
   assert.equal(publishedRouteFare(points('Белокаменка','Белоусовка','Глубокое'),rates).max,6000);
+});
+test('multi-stop fallback sums every known non-hub settlement range and preserves both bounds',()=>{
+  const rates=[
+    {name:'Усть-Каменогорск',keys:['ука'],min:4800,max:6210},
+    {name:'Прапорщиково',min:3800,max:5100},
+    {name:'Прогресс',min:2990,max:3500},
+    {name:'Черногорка',min:2100,max:3000}
+  ];
+  const points=(...cities)=>cities.map(city=>({city}));
+  const fare=publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Белоусовка'),rates);
+  assert.deepEqual({min:fare.min,max:fare.max},{min:8600,max:11310});
+  const withMoreStops=publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Прогресс','Черногорка','Белоусовка'),rates);
+  assert.deepEqual({min:withMoreStops.min,max:withMoreStops.max},{min:13690,max:17810});
+  assert.equal(publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Неизвестный','Белоусовка'),rates),null);
+  assert.equal(publishedRouteFare(points('Усть-Каменогорск','Усть-Каменогорск','Белоусовка'),rates).min,4800);
 });
 test('configured percentages including 0% apply to the stored price and remain frozen',()=>{
   for(const rate of [0,5,15,27,100]){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOOKING_SERVICES, photonPoint, parseHouseDetails, mergeHouseDetails, normalizeCity, serviceWishes, createGeocoder, addressWithCity } from '../booking-core.js';
+import { BOOKING_SERVICES, photonPoint, parseHouseDetails, mergeHouseDetails, normalizeCity, resolveManualAddress, selectManualAddress, serviceWishes, createGeocoder, addressWithCity } from '../booking-core.js';
 
 const feature = (city = 'Белоусовка', street = 'Юбилейная улица') => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [82.533, 50.132] }, properties: { city, street, housenumber: '8', countrycode: 'KZ' } });
 
@@ -159,4 +159,47 @@ test('house updates preserve entrance on the same street', () => {
 test('house details do not carry over to another street', () => {
   assert.equal(mergeHouseDetails('8, подъезд 2', '', false), '');
   assert.equal(mergeHouseDetails('8, подъезд 2', '10', false), '10');
+});
+
+
+test('manual address recognizes an exact known settlement and separates it from the selected city', () => {
+  const cities = ['Белоусовка', 'Усть-Каменогорск', 'Глубокое', 'Прапорщиково'];
+  const exact = resolveManualAddress('Глубокое', 'Белоусовка', cities);
+  assert.deepEqual(exact, {
+    status: 'matched', address: 'Глубокое', city: 'Глубокое',
+    selectedCity: 'Белоусовка', requiresConfirmation: true
+  });
+  const suffix = resolveManualAddress('Киевская, Усть-Каменогорск', 'Белоусовка', cities);
+  assert.equal(suffix.status, 'matched');
+  assert.equal(suffix.address, 'Киевская');
+  assert.equal(suffix.city, 'Усть-Каменогорск');
+  assert.equal(suffix.requiresConfirmation, true);
+  const prefix = resolveManualAddress('Өскемен, Киевская', 'Усть-Каменогорск', cities);
+  assert.equal(prefix.address, 'Киевская');
+  assert.equal(prefix.city, 'Усть-Каменогорск');
+  assert.equal(prefix.requiresConfirmation, false);
+});
+
+test('manual address refuses to guess when multiple known settlements are entered', () => {
+  const result = resolveManualAddress('Глубокое, Белоусовка', 'Белоусовка', ['Белоусовка', 'Глубокое']);
+  assert.equal(result.status, 'ambiguous');
+  assert.deepEqual(result.cities, ['Глубокое', 'Белоусовка']);
+});
+
+test('manual street names remain unchanged when they do not exactly match a known settlement', () => {
+  const result = resolveManualAddress('Киевская', 'Усть-Каменогорск', ['Белоусовка', 'Усть-Каменогорск', 'Глубокое']);
+  assert.deepEqual(result, { status: 'unchanged', address: 'Киевская', city: 'Усть-Каменогорск' });
+});
+
+test('manual address selection never keeps a rejected settlement mismatch', () => {
+  const cities = ['Белоусовка', 'Усть-Каменогорск', 'Глубокое'];
+  const mismatch = resolveManualAddress('Усть-Каменогорск', 'Белоусовка', cities);
+  assert.equal(selectManualAddress(mismatch, false), null);
+  assert.deepEqual(selectManualAddress(mismatch, true), { address: 'Усть-Каменогорск', city: 'Усть-Каменогорск' });
+  const sameCity = resolveManualAddress('Өскемен', 'Усть-Каменогорск', cities);
+  assert.deepEqual(selectManualAddress(sameCity, true), { address: 'Усть-Каменогорск', city: 'Усть-Каменогорск' });
+  const street = resolveManualAddress('Киевская', 'Усть-Каменогорск', cities);
+  assert.deepEqual(selectManualAddress(street, true), { address: 'Киевская', city: 'Усть-Каменогорск' });
+  const ambiguous = resolveManualAddress('Глубокое, Белоусовка', 'Белоусовка', cities);
+  assert.equal(selectManualAddress(ambiguous, true), null);
 });

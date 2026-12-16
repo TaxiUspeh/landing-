@@ -1145,7 +1145,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeCitySuggestion)));
     } else if (event.key === 'Enter' && !box.hidden && activeCitySuggestion >= 0) {
       event.preventDefault();
-      chooseCitySuggestion(options[activeCitySuggestion].textContent);
+      chooseCitySuggestion(options[activeCitySuggestion].querySelector('strong')?.textContent || options[activeCitySuggestion].textContent);
     } else if (event.key === 'Escape' && !box.hidden) {
       event.preventDefault();
       hideCitySuggestions();

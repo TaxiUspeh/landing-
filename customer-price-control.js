@@ -1,4 +1,4 @@
-import { minimumOffer, validOffer, priceLabel } from './customer-pricing.js?v=78';
+import { minimumOffer, validOffer, priceLabel } from './customer-pricing.js?v=79';
 export function createPriceControl({ host, id, onChange = () => {}, onConfirm = null }) {
   host.classList.add('customer-price-control');
   host.innerHTML = `<button type="button" class="customer-price-toggle" aria-expanded="false" aria-controls="${id}-editor">Предложить свою цену</button>

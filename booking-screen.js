@@ -718,7 +718,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchCity').value = city;
     $('bookingSearchInput').value = city;
     applyPoint(point
-      ? { ...point, address: point.address || city, city }
+      ? { ...point, address: city, city }
       : { address: city, city, lat: null, lon: null });
   }
 

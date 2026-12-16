@@ -41,13 +41,13 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
 
   if (Number.isFinite(meters) && meters > 0) {
     const routeBaseAmount = distanceFare(meters, taxiTariff, 1, !local);
-    if (routeBaseAmount === null) return null;
+    const priceAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local, deliveryFee);
+    if (routeBaseAmount === null || priceAmount === null) return null;
     const baseAmount = routeBaseAmount + deliveryFee;
-    const priceAmount = Math.round(baseAmount * adjustment.multiplier);
     if (!Number.isSafeInteger(priceAmount) || priceAmount <= 0 || priceAmount > 10000000) return null;
     const distanceText = `≈ ${number(meters / 1000)} км по дороге`;
     const reason = adjustmentText(adjustment);
-    const routeAmount = Math.round(routeBaseAmount * adjustment.multiplier);
+    const routeAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local);
     return {
       priceAmount, priceMin: priceAmount, priceMax: priceAmount,
       amountText: `${priceAmount.toLocaleString('ru-RU')} ₸`,

@@ -2424,8 +2424,8 @@
         import { normalizeCity } from "./booking-core.js?v=90";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
-        import { createDeliveryPricing } from "./delivery-pricing.js?v=79";
-        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=80";
+        import { createDeliveryPricing } from "./delivery-pricing.js?v=80";
+        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=81";
         import { initClientHome } from "./client-home.js?v=85";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -3696,7 +3696,10 @@
         }
 
         const deliveryPricing = createDeliveryPricing({
-            tariff: CONFIG.DELIVERY,
+            taxiTariff: CONFIG.TAXI,
+            isIntercityRoute: isIntercityTaxiRoute,
+            publishedFare: points => publishedRouteFare(points, INTERCITY_RATES),
+            deliveryFee: 1200,
             readInput: () => ({ points: window.bookingScreen?.deliveryRoutePoints?.() || [], adjustment: pricingAdjustment }),
             locate: getCoordinates,
             readCars: () => (window.carMarkers || []).map(car => ({lat:car.lat,lon:car.lng})),

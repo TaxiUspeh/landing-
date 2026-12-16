@@ -1752,3 +1752,13 @@
 
 - Первый запуск root CI показал, что новый тест не мог загрузить helper из-за того, что Node CommonJS auto-resolution не подхватывает расширение `.cjs`. Путь импорта исправлен на явный `./taxi-search-expiry.cjs`.
 - Повторный CI запущен после исправления правила через безопасный `Map.get` и добавления нового теста в workflow. Проверить оба job на последнем HEAD перед Preview.
+
+
+### Дополнительная проверка интеграции — 2026-12-16
+
+- Повторная проверка выявила ошибку подключения нового обработчика: файл называется `taxi-search-expiry.cjs`, а `functions/index.js` импортировал его без расширения. В CommonJS Node.js не перебирает расширение `.cjs` автоматически. Импорт исправлен на явный `require('./taxi-search-expiry.cjs')`.
+- Дополнено правило возобновления: если `assignedDriverUid` хранится как `null`, клиент может не только получить `search_paused`, но и корректно возобновить поиск. Добавлен соответствующий Emulator regression case в `tests/firestore/customer-pricing.test.mjs`.
+- Коммиты исправлений: `22ab1280b6c2a8a3fdf09ebe6160b6b52b57d55f` (явный импорт .cjs), `3acf182a988f2db6246ea12e0781ba0c57578ee2` (resume rule), `552136d47e48b71362355f835733f03be6dabe94` (тест resume с null).
+- Структурно проверено: scheduled function подключена через Firebase Functions v2 Scheduler, расписание — раз в минуту в `Asia/Almaty`; сервер повторно проверяет статус, тип услуги, срок поиска и отсутствие водителя внутри транзакции.
+- GitHub Actions run для новых commit SHA пока не возвращён доступным GitHub Actions интерфейсом; CI и Emulator suite нельзя считать пройденными. Необходимо получить подтверждение обоих jobs на финальном HEAD до Preview.
+- PR #146 остаётся draft/open. Merge, Preview deploy, Firestore Rules LIVE, Cloud Functions LIVE, Hosting LIVE и GitHub Pages не выполнялись.

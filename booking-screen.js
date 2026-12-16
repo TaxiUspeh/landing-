@@ -414,7 +414,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const unknownFare = fareState === 'unavailable' || (fareState === 'incomplete' && !missingRoute());
     const calculated = service.form === 'taxi' ? window.getTaxiFareForOrder?.()?.priceMax ?? null : service.form === 'delivery' ? window.getDeliveryFareForOrder?.()?.priceAmount ?? null : service.form === 'soberDriver' ? window.getSoberFareForOrder?.()?.priceAmount ?? null : null;
     const offerAvailable = window.customerPricingReady && window.customerPriceSettings?.enabled && ['taxi', 'delivery', 'soberDriver', 'assistance'].includes(service.form) && !missingRoute();
-    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
+    const baseCustomerPriceSettings = window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING;
+    const fallbackDeliveryMultiplier = service.form === 'delivery' && calculated === null
+      ? Math.max(1, window.getCurrentPriceAdjustment?.()?.multiplier || 1) : 1;
+    const customerPriceConfig = fallbackDeliveryMultiplier > 1
+      ? { ...baseCustomerPriceSettings, deliveryMinimum: Math.ceil(baseCustomerPriceSettings.deliveryMinimum * fallbackDeliveryMultiplier / 50) * 50 }
+      : baseCustomerPriceSettings;
+    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: customerPriceConfig, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;
     const selectedPrice = hasOffer ? customerPrice.value() : calculated;

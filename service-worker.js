@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v124-auto-settlement-search';
+const CACHE_NAME = 'taxi-uspeh-v125-address-confirmation-consistency';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',

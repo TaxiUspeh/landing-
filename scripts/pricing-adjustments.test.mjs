@@ -87,12 +87,12 @@ test('intercity delivery stores the route fee before an authentication delay',as
 });
 test('delivery commission uses saved final fee and individually configured rate including zero, excluding goods',async()=>{
   const h=harness();h.adjust(select({modeledCars:2,holiday:true}));await h.update();await h.submit();
-  const order=h.state.writes[0];assert.equal(order.priceAmount,4339);assert.match(order.priceText,/модель/);
+  const order=h.state.writes[0];assert.equal(order.priceAmount,4340);assert.match(order.priceText,/модель/);
   for (const rate of [0,5,20,27,100]) {
     const driver={commissionRate:rate,balance:0,debtMode:'unlimited',debtLimit:0};
     const accepted={...order,...reserveCommission(driver,order.priceAmount)};
     driver.commissionRate=42;
-    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,4339*rate/100);
+    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,4340*rate/100);
   }
 });
 

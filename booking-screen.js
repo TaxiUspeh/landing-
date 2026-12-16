@@ -570,14 +570,38 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     changed(); closePicker();
   }
   async function search() {
-    const query = $('bookingSearchInput').value.trim();
-    const city = normalizeCity($('bookingSearchCity').value);
+    let query = $('bookingSearchInput').value.trim();
+    let city = normalizeCity($('bookingSearchCity').value);
     if (query.length < 2) { $('bookingSearchStatus').textContent = 'Введите хотя бы две буквы.'; return; }
+
+    // Resolve a settlement typed into the address field before geocoding.
+    // This path also runs for the automatic search, not only the manual-address button.
+    const knownCities = Array.from($('bookingCityList').options).map(option => option.value).filter(Boolean);
+    const resolved = resolveManualAddress(query, city, knownCities);
+    if (resolved.status === 'ambiguous') {
+      $('bookingSearchStatus').textContent = 'В адресе указано несколько населённых пунктов: ' + resolved.cities.join(', ') + '. Укажите один населённый пункт отдельно, а в адресе оставьте улицу или объект.';
+      $('bookingSearchResults').replaceChildren();
+      return;
+    }
+    if (resolved.status === 'matched') {
+      if (resolved.requiresConfirmation) {
+        const accepted = window.confirm('В адресе найден населённый пункт «' + resolved.city + '», но выбран «' + (city || 'не указан') + '». Использовать «' + resolved.city + '»?');
+        if (!accepted) {
+          $('bookingSearchStatus').textContent = 'Оставлен выбранный населённый пункт «' + (city || 'не указан') + '». Укажите улицу или подтвердите другой населённый пункт.';
+          return;
+        }
+      }
+      city = resolved.city;
+      query = resolved.address;
+      $('bookingSearchCity').value = city;
+      $('bookingSearchInput').value = query;
+    }
+
     const revision = ++searchRevision;
     $('bookingSearchStatus').textContent = 'Ищем адрес…';
     $('bookingSearchResults').replaceChildren();
     const center = Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? `${query}, ${city}` : `${query}, Казахстан`;
+    const localQuery = city ? (cityKey(query) === cityKey(city) ? `${city}, Казахстан` : `${query}, ${city}`) : `${query}, Казахстан`;
     const broadQuery = `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;

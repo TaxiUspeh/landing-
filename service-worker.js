@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v131-delivery-fee-surge';
+const CACHE_NAME = 'taxi-uspeh-v132-unified-delivery-surcharge';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -29,7 +29,7 @@ const APP_SHELL = [
   './bus-schedule.js?v=76',
   './local-bus-schedule.js?v=76',
   './styles/bus-schedule.css?v=76',
-  './customer-pricing.js?v=78',
+  './customer-pricing.js?v=79',
   './customer-price-control.js?v=78',
   './customer-pricing-settings.js?v=78',
   './styles/customer-pricing.css?v=67',
@@ -42,7 +42,7 @@ const APP_SHELL = [
   './styles/auction.css?v=51',
   './styles/tailwind.css',
   './styles/booking-screen.css?v=77',
-  './booking-screen.js?v=106',
+  './booking-screen.js?v=107',
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',

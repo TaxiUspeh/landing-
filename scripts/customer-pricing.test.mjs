@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { priceSettings, offerFields, minimumOffer, validOffer, priceDescription } from '../customer-pricing.js';
+import { priceSettings, offerFields, minimumOffer, validOffer, priceDescription, adjustedDeliveryMinimum } from '../customer-pricing.js';
 import { distanceFare } from '../taxi-pricing.js';
 import { reserveCommission, orderCommission } from '../driver-finance.js';
 const config = priceSettings();
@@ -10,6 +10,13 @@ test('standard, increased and unavailable quotes retain distinct source values',
   assert.equal(fallback.calculatedPrice,null);assert.equal(fallback.pricingType,'customer_offer_unavailable');assert.equal(fallback.priceAmount,1200);
   assert.match(priceDescription(fallback),/Расстояние не рассчитано/);
   assert.throws(()=>offerFields(null,1199,'delivery',config));assert.throws(()=>offerFields(4232,4000,'taxi',config));
+});
+test('delivery fallback minimum receives the active shared surcharge and rounds up to 50 tenge', () => {
+  assert.equal(adjustedDeliveryMinimum(config, 1), 1200);
+  assert.equal(adjustedDeliveryMinimum(config, 1.2), 1450);
+  assert.equal(adjustedDeliveryMinimum(config, 1.3), 1600);
+  assert.equal(adjustedDeliveryMinimum(config, 1.6), 1950);
+  assert.equal(adjustedDeliveryMinimum(config, 0.9), null);
 });
 test('manual amounts are exact, never surged or rounded again; commission uses accepted offer', () => {
   const order=offerFields(3496,3701,'taxi',config);Object.assign(order,reserveCommission({commissionRate:15,balance:0,debtMode:'unlimited',debtLimit:0},order.priceAmount));

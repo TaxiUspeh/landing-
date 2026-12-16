@@ -41,11 +41,11 @@ test('intercity delivery uses the existing intercity road fare plus exactly 1200
   assert.equal(quote.priceAmount,3500);
   assert.equal(quote.priceAmount,3500);
 });
-test('the fixed delivery fee is not multiplied; the existing route coefficient is applied only to the route',()=>{
+test('the route coefficient applies to the route and the fixed driver service fee',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,scarcity,{isIntercityRoute:intercity,publishedFare:published});
   assert.equal(quote.routeAmount,2990);
   assert.equal(quote.deliveryFee,1200);
-  assert.equal(quote.priceAmount,4190);
+  assert.equal(quote.priceAmount,4550);
 });
 test('when road routing fails, the same published settlement table is used and 1200 is added once to both bounds',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),null,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
@@ -82,7 +82,7 @@ test('late routing results cannot overwrite a newer destination or tariff',async
   await h.update();assert.equal(h.getQuote().priceAmount,3960);
   slow.resolve(40000);await old;assert.equal(h.getQuote().priceAmount,3960);
   h.state.adjustment=scarcity;assert.equal(h.getQuote(),null);await h.update();
-  assert.equal(h.getQuote().priceAmount,4788);
+  assert.equal(h.getQuote().priceAmount,5148);
 });
 test('route timeout remains unavailable and an explicit retry can recover',async()=>{
   const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;
@@ -99,10 +99,10 @@ test('car-based previews preserve the selected map point and add the same delive
   assert.equal(h.getEstimate().priceAmount,3500);
   assert.equal(h.getEstimate().origin.lon,82.7);
   assert.match(h.getEstimate().calculation,/движение смоделировано/);
-  h.state.adjustment=scarcity;await h.update();assert.equal(h.getEstimate().priceAmount,4190);
+  h.state.adjustment=scarcity;await h.update();assert.equal(h.getEstimate().priceAmount,4550);
   h.state.points[0].address='Магазин';await h.update();
   assert.equal(h.getState(),'ready');assert.equal(h.getQuote().anyStore,true);
-  assert.equal(h.getQuote().priceAmount,4190);assert.equal(h.state.randomCalls,1);
+  assert.equal(h.getQuote().priceAmount,4550);assert.equal(h.state.randomCalls,1);
 });
 test('only generic shop names use random origin; real addresses and map points keep their location',()=>{
   for(const address of ['магазин','Любой магазин','из любого магазина','в любом магазине']) assert.equal(deliveryPickupMode({address}),'anyStore');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v129-pending-submission-recovery';
+const CACHE_NAME = 'taxi-uspeh-v130-delivery-route-plus-fee';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -49,9 +49,9 @@ const APP_SHELL = [
   './booking-core.js?v=89',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
-  './taxi-pricing.js?v=78',
+  './taxi-pricing.js?v=81',
   './pricing-adjustments.js?v=63',
-  './delivery-pricing.js?v=79',
+  './delivery-pricing.js?v=80',
   './client-orders.js?v=90',
   './pending-submission.js?v=1',
   './taxi-search-retry.js?v=1',

@@ -1721,3 +1721,114 @@
 - GitHub Actions push run `49810111414` на HEAD `471f4ef9...`: оба job `check` и `customer-price-rules` завершились успешно. В `check` прошёл `booking-address-ui.test.mjs`, включая сценарий одновременного отображения населённого пункта и улицы; Firestore security regression suite также прошёл в push run.
 - Pull request run `49810129213`: `check` завершился успешно; `customer-price-rules` на момент записи ещё выполнялся.
 - Следующий шаг: дождаться завершения PR workflow на актуальном HEAD, затем обновить журнал итоговым коммитом и повторно проверить CI на новом HEAD. После этого развернуть новый Firebase Hosting Preview (r5) и провести ручную проверку адресного поиска. Merge и LIVE — только после проверки Preview и отдельного согласия пользователя.
+
+
+## Диагностика пятиминутной паузы поиска такси — 2026-12-16
+
+- По обращению по заказу `TU-261216-035Y` уточнено: статус «Отменён» выставил диспетчер вручную, поскольку заказ продолжал оставаться в поиске после истечения пяти минут. Это не результат автоматического таймера.
+- В `client-orders.js` подтверждено: при `00:00` клиент вызывает `pauseTaxiSearch()`, которая транзакционно переводит `searching` → `search_paused`. Интервал останавливается до подтверждения успешного изменения статуса. При отказе транзакции статус заказа остаётся `searching`; повтор предусмотрен только для перечисленных временных сетевых ошибок.
+- В `firestore.rules`, `validClientPausesTaxiSearch()`, обнаружено потенциальное несоответствие: `before.get('assignedDriverUid', '') == ''` принимает отсутствующее поле и пустую строку, но отвергает существующее поле со значением `null`. Это может блокировать паузу при отсутствии назначенного водителя, если документ заказа содержит `assignedDriverUid: null`. Фактическое значение этого поля в production-документе `TU-261216-035Y` пока недоступно, поэтому это подтверждённый дефект совместимости правила, но ещё не доказанная причина конкретной записи.
+- Создана изолированная ветка `fix/taxi-search-timeout-reliability` и PR #146: https://github.com/TaxiUspeh/landing-/pull/146 . В правилах разрешено отсутствие `assignedDriverUid`, пустая строка или `null`, при сохранении проверок владельца, типа taxi, статуса searching и отсутствия назначенного водителя. Добавлен Emulator regression test для `assignedDriverUid: null`.
+- На момент записи CI ещё не вернул результат. PR не объединён. Firestore Rules LIVE, Hosting LIVE, GitHub Pages, Functions и production-заказы не изменялись.
+- Следующий шаг: дождаться CI и проверить Emulator regression. Для окончательного доказательства причины заказа `TU-261216-035Y` необходимо получить его исходное значение `assignedDriverUid` и код отказа транзакции из production-логов/сессии; если поле было `null`, найденное условие является непосредственной причиной отказа.
+
+## Серверная надёжность пятиминутной паузы такси — 2026-12-16
+
+- Продолжена задача PR #146 в изолированной ветке `fix/taxi-search-timeout-reliability`; production/LIVE не затрагивались.
+- Сохранено исправление Firestore Rules: для клиентской паузы обычного taxi-заказа отсутствие `assignedDriverUid`, пустая строка и `null` считаются отсутствием назначенного водителя. Ограничения владельца, serviceType и исходного статуса сохранены.
+- Добавлен серверный обработчик `functions/taxi-search-expiry.cjs`: периодическая проверка активных заказов со статусом `searching`; только обычное такси; срок берётся из `searchPeriodStartedAt` или, для старых заказов, из `createdAt`; перед записью выполняется транзакционная повторная проверка статуса, услуги, срока и назначения водителя.
+- Добавлена scheduled Cloud Function `pauseExpiredTaxiSearchOrders`, запускаемая раз в минуту в часовом поясе Asia/Almaty. Она не зависит от открытой вкладки клиента и использует Admin SDK, поэтому клиентские Firestore Rules не блокируют системную паузу. Ожидаемая задержка после отметки 5 минут — до следующего минутного запуска.
+- Гонка с назначением водителя защищена транзакцией: если заказ уже принят/перешёл из searching или водитель назначен, серверная функция не приостанавливает его.
+- Добавлен unit regression test для истёкшего периода, возобновлённого периода, назначенного водителя, null UID, другой услуги и уже принятого заказа; тест включён в root `npm run check`.
+- Требуется выполнить CI и Firebase Emulator/security tests, затем развернуть только отдельный Preview/тестовый контур и проверить сценарии. До успешной проверки и отдельного разрешения LIVE deploy Firestore Rules/Functions/Hosting запрещён.
+
+### Корректировка по результату первого CI — 2026-12-16
+
+- Первый Emulator CI выявил отказ в сценарии клиентской паузы: обращение к nullable-полю через прямой доступ в выражении Firestore Rules давало evaluation error в Emulator v1.22. Условие переписано через безопасный `before.get('assignedDriverUid', null)`, который одинаково обрабатывает отсутствующее поле и `null`.
+- Выяснено, что workflow `.github/workflows/check-site.yml` использует явный список unit-тестов, а не root npm script. Новый тест серверного expiry добавлен непосредственно в список CI; он также включён в root `npm run check`.
+- Первый push run: UI/site job прошёл основные проверки до шага браузерных тестов; Firestore Emulator job завершился failure на регрессионном наборе. Причина локализована по Emulator log; исправление внесено, повторный CI на актуальном HEAD ожидается.
+
+### Исправление CI unit-test — 2026-12-16
+
+- Первый запуск root CI показал, что новый тест не мог загрузить helper из-за того, что Node CommonJS auto-resolution не подхватывает расширение `.cjs`. Путь импорта исправлен на явный `./taxi-search-expiry.cjs`.
+- Повторный CI запущен после исправления правила через безопасный `Map.get` и добавления нового теста в workflow. Проверить оба job на последнем HEAD перед Preview.
+
+
+### Дополнительная проверка интеграции — 2026-12-16
+
+- Повторная проверка выявила ошибку подключения нового обработчика: файл называется `taxi-search-expiry.cjs`, а `functions/index.js` импортировал его без расширения. В CommonJS Node.js не перебирает расширение `.cjs` автоматически. Импорт исправлен на явный `require('./taxi-search-expiry.cjs')`.
+- Дополнено правило возобновления: если `assignedDriverUid` хранится как `null`, клиент может не только получить `search_paused`, но и корректно возобновить поиск. Добавлен соответствующий Emulator regression case в `tests/firestore/customer-pricing.test.mjs`.
+- Коммиты исправлений: `22ab1280b6c2a8a3fdf09ebe6160b6b52b57d55f` (явный импорт .cjs), `3acf182a988f2db6246ea12e0781ba0c57578ee2` (resume rule), `552136d47e48b71362355f835733f03be6dabe94` (тест resume с null).
+- Структурно проверено: scheduled function подключена через Firebase Functions v2 Scheduler, расписание — раз в минуту в `Asia/Almaty`; сервер повторно проверяет статус, тип услуги, срок поиска и отсутствие водителя внутри транзакции.
+- GitHub Actions run для новых commit SHA пока не возвращён доступным GitHub Actions интерфейсом; CI и Emulator suite нельзя считать пройденными. Необходимо получить подтверждение обоих jobs на финальном HEAD до Preview.
+- PR #146 остаётся draft/open. Merge, Preview deploy, Firestore Rules LIVE, Cloud Functions LIVE, Hosting LIVE и GitHub Pages не выполнялись.
+
+
+### Изолированная проверка обработчика — 2026-12-16
+
+- Node.js v22.16.0: выполнен изолированный unit-прогон логики `createTaxiSearchExpiryHandler` с тестовыми документами. Результат: 1 тест passed, 0 failed; проверены просроченный taxi, возобновлённый период, назначенный водитель, `assignedDriverUid: null`, другая услуга и уже принятый заказ.
+- Это локальная изолированная проверка скопированного из ветки обработчика и его тестового сценария, а не официальный GitHub Actions run и не Firestore Emulator test.
+- Официальные jobs `check` и `customer-price-rules` для финального HEAD остаются неподтверждёнными. До Preview требуется получить зелёный CI, особенно Firestore Emulator v1.22.
+
+
+### Продолжение проверки — 2026-12-16
+
+- Повторно сверены PR #146, финальный код scheduled handler, functions/index.js, functions/package.json, firebase.json, Firestore Rules и CI workflow.
+- Scheduled handler подключён в существующий Firebase Functions codebase driver_push; глобальный регион Functions — us-central1, расписание задано every 1 minutes с Asia/Almaty. Импорт .cjs теперь явный.
+- Root CI workflow включает functions/taxi-search-expiry.test.cjs в Node test suite; отдельный customer-price-rules job запускает tests/firestore/customer-pricing.test.mjs на Firestore Emulator v1.22.0.
+- Проверка GitHub combined commit status для SHA 703fdc2257791eccc58ab541470caaffecbfaa73 вернула пустой список статусов; fetch_commit_workflow_runs также не вернул runs для доступных SHA. Следовательно, официальный CI сейчас не подтверждён, зелёным его не объявлять.
+- Попытка клонировать ветку из текущего контейнера не удалась из-за недоступности DNS/сети к github.com; локальный запуск полного репозитория из этого окружения невозможен.
+- Preview deployment пока заблокирован до подтверждения CI и проверки Firestore Emulator. LIVE по-прежнему не менялся.
+
+
+## Сессия 2026-12-16 — надёжность пятиминутного таймера такси (PR #146, продолжение проверок)
+
+### Результаты проверки CI
+- Ветка: `fix/taxi-search-timeout-reliability`.
+- PR: https://github.com/TaxiUspeh/landing-/pull/146.
+- Node.js check job прошёл: проверка сайта, полный список Node.js unit-тестов, включая `functions/taxi-search-expiry.test.cjs`, и DOM/client navigation check.
+- Firestore Emulator job выявил ошибку в тестовой фикстуре `customer-pricing.test.mjs`: тест пытался создать через обычные клиентские правила новый заказ с `assignedDriverUid: null`, хотя клиентская схема создания не разрешает это поле в whitelist.
+- Проверка pause/resume для заказа без поля `assignedDriverUid` уже проходила. Ошибка возникала при создании тестового legacy-документа с явным null, а не при самой проверке паузы/возобновления.
+- Исправление: legacy-заказ с `assignedDriverUid: null` теперь подготавливается через `withSecurityRulesDisabled` как серверная тестовая фикстура; последующие операции pause/resume по-прежнему проверяются с реальными Firestore Rules.
+- Коммит с исправлением тестовой фикстуры: `f6b1da1b4cf9e4e34a2f48903671b70226db6504`.
+- Это изменение касается только теста; правила создания заказов и production данные не ослабляются и не изменяются.
+
+### Ограничения
+- После исправления требуется дождаться нового GitHub Actions run и проверить полный результат Firestore Emulator suite.
+- До успешного полного CI не публиковать Firebase Preview и не выполнять merge/deploy.
+- Firebase LIVE, Firestore Rules и Functions не изменялись.
+
+
+## Итог CI по PR #146 — 2026-12-16
+
+- Проверен кодовый commit `1eb412bfe0d42b5c98568980d2a80bc405e05f68`; оба CI job прошли на нём. После проверки добавлен только журнал `PROJECT_STATE.md` отдельным docs-only commit `fde4ddf96ef4c491949141183715106618885e9e`; diff этого commit содержит только `PROJECT_STATE.md`, код не менялся. PR #146 остаётся открытым, draft, mergeable=true, merged=false; текущий PR HEAD — docs-only commit.
+- GitHub Actions run #1823 (`49846720095`) завершился успешно: оба job — `check` и `customer-price-rules` — имеют conclusion=success.
+- В `check` успешно прошли `scripts/check-site.mjs` (5 HTML страниц), полный Node.js набор с `functions/taxi-search-expiry.test.cjs`, DOM/client navigation tests, включая `taxi-search-timer-ui.test.mjs`.
+- В `customer-price-rules` успешно завершился полный Firestore Emulator v1.22.0 security regression suite: диагностические проверки, `customer-pricing.test.mjs` (включая pause/resume с отсутствующим и null assignedDriverUid), auction, completion, vehicle categories, driver finance, driver push, carpool и coverage assertion.
+- В Emulator логах присутствуют PERMISSION_DENIED/evaluation diagnostics от отрицательных security-тестов, которые намеренно проверяют запрет неразрешённых операций; job завершился success, весь скрипт regression suite прошёл. Не трактовать отдельные ожидаемые отказы как падение CI.
+- PR diff: 8 файлов, 250 additions / 8 deletions; review threads отсутствуют. PR ещё draft и не объединён.
+- Следующий этап — безопасный Preview/тестовый контур. Текущий `.firebaserc` указывает default project `taxiuspeh-76d55`, поэтому нельзя запускать Functions или Firestore Rules deploy в этом проекте ради проверки: это затронет LIVE. Hosting Preview может проверить клиентскую часть, но не исполняет scheduled Cloud Function; для полноценного server-side runtime test нужен отдельный staging Firebase project либо локальный Functions Emulator.
+- На дату записи Preview не развёрнут. Merge, Firestore Rules LIVE, Cloud Functions LIVE, Hosting LIVE, GitHub Pages и production-заказы не изменялись.
+- LIVE deploy остаётся только после отдельного явного согласия пользователя.
+
+## Усиление надёжности пятиминутной паузы — 2026-12-16
+
+- В PR #146 серверный sweep изменён так, чтобы транзакционная ошибка одного заказа не останавливала обработку остальных заказов. Ошибка конкретного документа логируется; после полного прохода обработчик возвращает ошибку, чтобы Cloud Scheduler повторил неудачный запуск.
+- Для scheduled function задана явная политика повторов: до 3 попыток с ограниченным backoff. Транзакционная проверка статуса/назначения водителя сохраняет идемпотентность при повторном или параллельном запуске.
+- Unit regression suite расширен: обработка после единичной ошибки и обход более 500 документов.
+- Добавлен интеграционный тест реального Firestore Emulator с Admin SDK: параллельные sweep-запуски, транзакции и защита от паузы возобновлённого поиска, заказа с назначенным водителем, доставки и уже принятого заказа. Тест жёстко отказывается запускаться без FIRESTORE_EMULATOR_HOST или вне demo-* проекта.
+- CI workflow запускает этот integration test в уже поднятом Firestore Emulator; он не использует production Firebase.
+- Код остаётся в ветке fix/taxi-search-timeout-reliability / PR #146. Merge и LIVE deployment не выполнялись. Для проверки scheduled runtime в production после CI потребуется отдельное согласованное развёртывание функции; Hosting Preview сам по себе расписание не исполняет.
+
+### Результат усиленного CI — 2026-12-16
+
+- Последний проверенный PR HEAD: `2cd74bd876ab529e2d12538547680cbf56d1cad0`.
+- GitHub Actions run #1835 (`49849276402`) завершился `success`; оба job прошли:
+  - `check`: проверка сайта, полный Node.js unit suite (включая новые тесты обработки сбоя одного документа и обхода 501 заказа), DOM/client navigation suite.
+  - `customer-price-rules`: Firestore Emulator v1.22.0 regression suite, затем новый Admin SDK integration test.
+- В логе подтверждено: `Firestore Emulator taxi search expiry integration: PASS (concurrent runs, transactions, service/status guards)`. Проверены два параллельных запуска и защита от изменения доставки, принятого заказа, заказа с назначенным водителем и возобновлённого поиска.
+- Ожидаемые PERMISSION_DENIED/evaluation warnings в старых отрицательных security-тестах не означают падение: Emulator job завершился success, а весь security suite и новый integration test прошли.
+- PR #146 обновлён с описанием устойчивости, тестов и ограничений. Статус остаётся open/draft, не merged.
+- Hosting Preview `taxi-search-timeout-20261216` ранее успешно опубликован, но он не исполняет scheduled Cloud Function и не включает новые изменения серверной функции. Новые изменения проверены в GitHub Actions/Firestore Emulator.
+- LIVE Firestore Rules, Cloud Functions, Hosting и GitHub Pages не изменялись; production-заказы не затрагивались.
+- Следующий технический этап перед выпуском: отдельное согласованное развёртывание только нужной scheduled function и обновлённых Firestore Rules в LIVE, затем проверка фактического Scheduler job, Function logs и контрольного тестового заказа. Не выполнять этот этап без отдельного разрешения пользователя.

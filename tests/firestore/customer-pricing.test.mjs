@@ -14,15 +14,20 @@ async function make(id='order',fields={}) {await setDoc(doc(client,'orders',id),
 async function raise(amount=5000,operationId='increase-1',database=client,uid='client') {return increaseOrderPrice(database,sdk,{orderId:'order',uid,amount,operationId});}
 async function accept() {return retryPriceConflict(()=>runTransaction(driver,async t=>{const ref=doc(driver,'orders','order'),snap=await t.get(ref);const d=await t.get(doc(driver,'drivers','d'));const state=await t.get(doc(driver,'driverStates','driver'));assert.equal(snap.data().status,'searching');assert.equal(state.data().status,'available');t.update(ref,{status:'accepted',assignedDriverUid:'driver',assignedDriverId:'d',driverName:'Test',driverCar:'',driverPhone:'',driverColor:'',acceptedAt:serverTimestamp(),updatedAt:serverTimestamp(),...reserveCommission(d.data(),snap.data().priceAmount)});t.update(doc(driver,'driverStates','driver'),{status:'busy',activeOrderId:'order',lastSeen:serverTimestamp(),updatedAt:serverTimestamp()});}));}
 async function seed(){await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{const d=ctx.firestore();await setDoc(doc(d,'admins','admin'),{active:true});for(const [uid,id,status] of [['driver','d','active'],['blocked','b','blocked']]){await setDoc(doc(d,'drivers',id),{status,name:'Test',authUid:uid,balance:0,commissionRate:15,debtMode:'unlimited',debtLimit:0});await setDoc(doc(d,'driverAccounts',uid),{active:true,driverId:id});await setDoc(doc(d,'driverStates',uid),{driverId:id,status:'available',activeOrderId:'',lastSeen:serverTimestamp(),updatedAt:serverTimestamp()});}});}
-let passed=0;async function test(name,fn){await seed();await fn();passed++;console.log('PASS:',name);}
+let passed=0;async function test(name,fn){await seed();console.log('START:',name);await fn();passed++;console.log('PASS:',name);}
 try {
  await test('client can pause and resume only their unassigned taxi search',async()=>{
-  await make();
-  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make(); console.log('STEP: created order without assignedDriverUid');
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()})); console.log('STEP: paused order without assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'search_paused');
-  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order without assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'searching');
   await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'orders','null-driver'),base({assignedDriverUid:null}));}); console.log('STEP: seeded legacy order with null assignedDriverUid');
+  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'search_paused',updatedAt:serverTimestamp()})); console.log('STEP: paused order with null assignedDriverUid');
+  assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'search_paused');
+  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order with null assignedDriverUid');
+  assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'searching');
   await make('delivery',{serviceType:'delivery',serviceDetails:{store:'Магазин',items:'Продукты'},...offerFields(2200,null,'delivery',priceSettings(),'delivery_local'),priceUpdatedAt:serverTimestamp(),routeDistanceMeters:null});
   await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));
   await make('cancel-paused');

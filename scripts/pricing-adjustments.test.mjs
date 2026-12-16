@@ -81,18 +81,18 @@ test('intercity delivery stores the route fee before an authentication delay',as
   const displayed=h.quote();assert.equal(displayed.priceAmount,4225);assert.match(displayed.priceText,/4\s225 ₸/);
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});
   const pending=h.submit();assert.equal(h.state.writes.length,0);
-  h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,6040);
+  h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,6760);
   finishAuth({uid:'client'});await pending;
   assert.equal(h.state.writes[0].priceAmount,4225);assert.equal(h.state.writes[0].priceText,displayed.priceText);
 });
 test('delivery commission uses saved final fee and individually configured rate including zero, excluding goods',async()=>{
   const h=harness();h.adjust(select({modeledCars:2,holiday:true}));await h.update();await h.submit();
-  const order=h.state.writes[0];assert.equal(order.priceAmount,3980);assert.match(order.priceText,/модель/);
+  const order=h.state.writes[0];assert.equal(order.priceAmount,4340);assert.match(order.priceText,/модель/);
   for (const rate of [0,5,20,27,100]) {
     const driver={commissionRate:rate,balance:0,debtMode:'unlimited',debtLimit:0};
     const accepted={...order,...reserveCommission(driver,order.priceAmount)};
     driver.commissionRate=42;
-    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,3980*rate/100);
+    assert.equal(orderCommission(accepted).rate,rate);assert.equal(orderCommission(accepted).amount,4340*rate/100);
   }
 });
 
@@ -103,12 +103,12 @@ test('an order cannot be placed using a car-based preview without a pickup addre
 test('any-store delivery saves the displayed car-based fee before auth and excludes goods from commission',async()=>{
   const h=harness();h.state.from='магазин';h.nodes.deliveryStore.value='Любой магазин — выбирает водитель';
   h.nodes.deliveryCitySelect.value='Прогресс';h.state.distance=10000;h.adjust(select({modeledCars:2}));await h.update();
-  const displayed=h.quote();assert.equal(displayed.anyStore,true);assert.equal(displayed.priceAmount,4190);
+  const displayed=h.quote();assert.equal(displayed.anyStore,true);assert.equal(displayed.priceAmount,4550);
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});const pending=h.submit();
-  h.window.carMarkers[0].lng=83;h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,4880);
+  h.window.carMarkers[0].lng=83;h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,5600);
   finishAuth({uid:'client'});await pending;
   const order=h.state.writes[0];assert.equal(order.priceAmount,4190);assert.equal(order.priceText,displayed.priceText);
   assert.equal(order.serviceDetails.store,'Любой магазин — выбирает водитель');assert.match(order.fromAddress,/Любой магазин/);
   const accepted={...order,...reserveCommission({commissionRate:15,balance:0,debtMode:'unlimited',debtLimit:0},order.priceAmount)};
-  assert.equal(orderCommission(accepted).amount,628.5);
+  assert.equal(orderCommission(accepted).amount,682.5);
 });

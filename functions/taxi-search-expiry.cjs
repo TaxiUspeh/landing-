@@ -20,6 +20,8 @@ function createTaxiSearchExpiryHandler({ db, Timestamp, logger = console, now = 
     let scanned = 0;
     let paused = 0;
     let skipped = 0;
+    let failed = 0;
+    let firstFailure = null;
     let cursor = null;
 
     while (true) {
@@ -41,29 +43,45 @@ function createTaxiSearchExpiryHandler({ db, Timestamp, logger = console, now = 
           continue;
         }
 
-        const changed = await db.runTransaction(async transaction => {
-          const freshSnapshot = await transaction.get(snapshot.ref);
-          if (!freshSnapshot.exists) return false;
-          const fresh = freshSnapshot.data();
-          if (fresh.status !== 'searching' || fresh.serviceType !== 'taxi' || hasAssignedDriver(fresh)) return false;
-          const freshStartedAt = timestampMillis(fresh.searchPeriodStartedAt || fresh.createdAt);
-          if (!freshStartedAt || freshStartedAt > cutoff) return false;
+        try {
+          const changed = await db.runTransaction(async transaction => {
+            const freshSnapshot = await transaction.get(snapshot.ref);
+            if (!freshSnapshot.exists) return false;
+            const fresh = freshSnapshot.data();
+            if (fresh.status !== 'searching' || fresh.serviceType !== 'taxi' || hasAssignedDriver(fresh)) return false;
+            const freshStartedAt = timestampMillis(fresh.searchPeriodStartedAt || fresh.createdAt);
+            if (!freshStartedAt || freshStartedAt > cutoff) return false;
 
-          transaction.update(snapshot.ref, {
-            status: 'search_paused',
-            updatedAt: Timestamp.fromMillis(now())
+            transaction.update(snapshot.ref, {
+              status: 'search_paused',
+              updatedAt: Timestamp.fromMillis(now())
+            });
+            return true;
           });
-          return true;
-        });
-        if (changed) paused += 1;
-        else skipped += 1;
+          if (changed) paused += 1;
+          else skipped += 1;
+        } catch (error) {
+          failed += 1;
+          if (!firstFailure) firstFailure = error;
+          logger.error?.('Taxi search expiry failed for one order', {
+            orderId: snapshot.id,
+            errorCode: error?.code || null,
+            errorMessage: error?.message || String(error)
+          });
+        }
       }
 
       cursor = page.docs[page.docs.length - 1];
       if (page.docs.length < PAGE_SIZE) break;
     }
 
-    logger.info?.('Taxi search expiry sweep completed', { scanned, paused, skipped });
+    const summary = { scanned, paused, skipped, failed };
+    logger.info?.('Taxi search expiry sweep completed', summary);
+    if (failed > 0) {
+      const error = new Error(`Taxi search expiry sweep had ${failed} failed order(s); first error: ${firstFailure?.message || firstFailure}`);
+      error.cause = firstFailure;
+      throw error;
+    }
     return { scanned, paused, skipped };
   };
 }

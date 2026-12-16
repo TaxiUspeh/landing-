@@ -26,6 +26,8 @@ try {
   await make('null-driver',{assignedDriverUid:null});
   await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'search_paused',updatedAt:serverTimestamp()}));
   assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'search_paused');
+  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'searching');
   await make('delivery',{serviceType:'delivery',serviceDetails:{store:'Магазин',items:'Продукты'},...offerFields(2200,null,'delivery',priceSettings(),'delivery_local'),priceUpdatedAt:serverTimestamp(),routeDistanceMeters:null});
   await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));
   await make('cancel-paused');

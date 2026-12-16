@@ -123,13 +123,32 @@ test('changing a house invalidates the old quote; non-price sync does not',async
   const h=harness();h.update();await h.route();h.nodes.taxiHouse.value='18';assert.equal(h.quote(),null);
   h.update();assert.equal(h.status(),'pending');await h.route();h.nodes.taxiWishes.value='Позвоните';h.update();assert.ok(h.quote());
 });
-test('tariff legs cannot omit an unknown town or invent a detour via Belousovka',()=>{
+test('published fallback adds known settlement components in either direction',()=>{
   const rates=[{name:'Белокаменка',min:3500,max:3500},{name:'Глубокое',min:2000,max:2500}];
   const points=(...cities)=>cities.map(city=>({city}));
-  assert.equal(publishedRouteFare(points('Белокаменка','Глубокое'),rates),null);
+  const direct=publishedRouteFare(points('Белокаменка','Глубокое'),rates);
+  assert.deepEqual({min:direct.min,max:direct.max},{min:5500,max:6000});
+  const reverse=publishedRouteFare(points('Глубокое','Белокаменка'),rates);
+  assert.deepEqual({min:reverse.min,max:reverse.max},{min:5500,max:6000});
+  assert.equal(publishedRouteFare(points('Белокаменка','Неизвестный'),rates),null);
   assert.equal(publishedRouteFare(points('Белокаменка','Белоусовка','Неизвестный'),rates),null);
-  assert.equal(publishedRouteFare(points('Белокаменка','Белокаменка'),rates),null);
+  assert.equal(publishedRouteFare(points('Белокаменка','Белокаменка'),rates).max,3500);
   assert.equal(publishedRouteFare(points('Белокаменка','Белоусовка','Глубокое'),rates).max,6000);
+});
+test('multi-stop fallback sums every known non-hub settlement range and preserves both bounds',()=>{
+  const rates=[
+    {name:'Усть-Каменогорск',keys:['ука'],min:4800,max:6210},
+    {name:'Прапорщиково',min:3800,max:5100},
+    {name:'Прогресс',min:2990,max:3500},
+    {name:'Черногорка',min:2100,max:3000}
+  ];
+  const points=(...cities)=>cities.map(city=>({city}));
+  const fare=publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Белоусовка'),rates);
+  assert.deepEqual({min:fare.min,max:fare.max},{min:8600,max:11310});
+  const withMoreStops=publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Прогресс','Черногорка','Белоусовка'),rates);
+  assert.deepEqual({min:withMoreStops.min,max:withMoreStops.max},{min:13690,max:17810});
+  assert.equal(publishedRouteFare(points('Усть-Каменогорск','Прапорщиково','Неизвестный','Белоусовка'),rates),null);
+  assert.equal(publishedRouteFare(points('Усть-Каменогорск','Усть-Каменогорск','Белоусовка'),rates).min,4800);
 });
 test('configured percentages including 0% apply to the stored price and remain frozen',()=>{
   for(const rate of [0,5,15,27,100]){

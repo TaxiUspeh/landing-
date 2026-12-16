@@ -1740,3 +1740,18 @@
 - CI PR #148: актуальный HEAD `98ab7244fb409267099e1c6f62a4fef88612c683`; оба workflow job завершились успешно: `check` (site integrity, unit tests, booking/client navigation tests) и `customer-price-rules` (Firestore Emulator v1.22.0 regression suite). PR остаётся Draft/open, не merged.
 - Preview ещё не развернут: доступ к авторизованной Firebase CLI сессии Cloud Shell отсутствует в текущем рабочем окружении. Для проверки требуется только Hosting Preview, не production deploy.
 - Следующий обязательный шаг: развернуть ветку в Hosting Preview и вручную проверить: (1) существующий заказ восстанавливается, (2) отсутствующий заказ можно безопасно удалить, (3) при недоступности Firebase локальные данные сохраняются и остаётся связь с диспетчером.
+
+
+## Завершение исправления неподтверждённых онлайн-заявок — 2026-12-16
+
+- Пользователь дал прямое разрешение исправить проблему на обоих сайтах: Firebase Hosting и GitHub Pages.
+- PR #148 `fix/pending-submission-recovery` переведён из Draft в Ready и объединён в `main`.
+- Merge commit: `f10d3242f8ad2358e3ad26af06dcb97819297abf`.
+- Проверенный PR HEAD: `1b9c5f9b63a9d22ed58ccbeb65fad7d4b7865a0a`; PR workflow run `49854801380` завершился успешно. Оба job успешны: `check` (проверка сайта, unit tests, DOM/navigation tests) и `customer-price-rules` (Firestore Emulator v1.22.0 security regression suite).
+- Firebase Hosting Preview развернут пользователем: channel `pending-recovery-20261216`, version `b95b1d0082869509`, URL `https://taxiuspeh-76d55--pending-recovery-20261216-juy39z36.web.app`, expires 2026-12-23.
+- Проверено содержимое `main` после merge: `index.html` подключает `client-orders.js?v=90`; Service Worker cache `taxi-uspeh-v129-pending-submission-recovery` precache-ит `pending-submission.js?v=1`; новый модуль и три pending-действия присутствуют.
+- Функциональный код восстанавливает существующий заказ того же клиента; если сервер достоверно подтверждает отсутствие документа — позволяет повторить запись с прежним ID или удалить только локальный черновик после подтверждения; сетевые/permission ошибки не считаются отсутствием заказа; контакт диспетчера остаётся доступным.
+- Ограничение проверки: автоматические тесты и статическая проверка прошли, но реальный браузерный сценарий на устройстве и проблемная заявка `TU-261216-033P` не проверены напрямую. Preview использует production Firebase backend; тестовые реальные заказы не создавать.
+- Production status на момент записи: Firebase Hosting LIVE ещё не развёрнут. GitHub Pages обновление после merge требует отдельной проверки фактической публикации; не считать обе площадки проверенными до HTTP/version verification.
+- Не менялись Firestore Rules, Cloud Functions, Cloud Run и production documents.
+- Следующий шаг: выполнить только `firebase deploy --only hosting --project taxiuspeh-76d55` из чистого checkout `main`, затем проверить Firebase LIVE и GitHub Pages по версиям `client-orders.js?v=90`, Service Worker v129 и доступности `pending-submission.js`. После этого проверить проблемный клиентский сценарий без создания дубликатов и обновить этот журнал фактическими результатами.

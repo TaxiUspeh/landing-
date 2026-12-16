@@ -40,19 +40,21 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
   const number = value => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
   if (Number.isFinite(meters) && meters > 0) {
-    const routeAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local);
-    if (routeAmount === null) return null;
-    const priceAmount = routeAmount + deliveryFee;
+    const routeBaseAmount = distanceFare(meters, taxiTariff, 1, !local);
+    if (routeBaseAmount === null) return null;
+    const baseAmount = routeBaseAmount + deliveryFee;
+    const priceAmount = Math.round(baseAmount * adjustment.multiplier);
     if (!Number.isSafeInteger(priceAmount) || priceAmount <= 0 || priceAmount > 10000000) return null;
     const distanceText = `≈ ${number(meters / 1000)} км по дороге`;
     const reason = adjustmentText(adjustment);
+    const routeAmount = Math.round(routeBaseAmount * adjustment.multiplier);
     return {
       priceAmount, priceMin: priceAmount, priceMax: priceAmount,
       amountText: `${priceAmount.toLocaleString('ru-RU')} ₸`,
       priceText: `${priceAmount.toLocaleString('ru-RU')} ₸ · ${reason}`,
-      reason, local, distanceMeters: meters, baseAmount: routeAmount, routeAmount, deliveryFee,
+      reason, local, distanceMeters: meters, baseAmount, routeAmount, deliveryFee,
       distanceText,
-      calculation: `${distanceText}. Стоимость маршрута по тарифу ${local ? 'такси' : 'межгорода'}: ${routeAmount.toLocaleString('ru-RU')} ₸ + доставка ${deliveryFee.toLocaleString('ru-RU')} ₸. Доплата добавлена один раз.`
+      calculation: `${distanceText}. Базовая стоимость маршрута: ${routeBaseAmount.toLocaleString('ru-RU')} ₸ + работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸ = ${baseAmount.toLocaleString('ru-RU')} ₸. Коэффициент ${adjustment.multiplier} применён ко всей сумме.`
     };
   }
 
@@ -60,10 +62,10 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
     const referenceFare = publishedFare(points);
     if (!referenceFare || !Number.isInteger(referenceFare.min) || referenceFare.min <= 0
         || !Number.isInteger(referenceFare.max) || referenceFare.max < referenceFare.min) return null;
-    const routeMin = Math.ceil(referenceFare.min * adjustment.multiplier / 50) * 50;
-    const routeMax = Math.ceil(referenceFare.max * adjustment.multiplier / 50) * 50;
-    const priceMin = routeMin + deliveryFee;
-    const priceMax = routeMax + deliveryFee;
+    const routeMin = referenceFare.min;
+    const routeMax = referenceFare.max;
+    const priceMin = Math.ceil((routeMin + deliveryFee) * adjustment.multiplier / 50) * 50;
+    const priceMax = Math.ceil((routeMax + deliveryFee) * adjustment.multiplier / 50) * 50;
     if (!Number.isSafeInteger(priceMax) || priceMax > 10000000) return null;
     const amountText = priceMin === priceMax
       ? `${priceMax.toLocaleString('ru-RU')} ₸`
@@ -72,9 +74,9 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
     return {
       priceAmount: priceMax, priceMin, priceMax, amountText,
       priceText: `${amountText} · ${reason}`, reason, local: false,
-      distanceMeters: null, baseAmount: routeMax, routeAmount: routeMax, deliveryFee,
+      distanceMeters: null, baseAmount: routeMax + deliveryFee, routeAmount: routeMax, deliveryFee,
       distanceText: '',
-      calculation: `Маршрут не построен. Использован справочник междугородних тарифов: ${referenceFare.routeLabel}. К верхней границе тарифа маршрута добавлено ${deliveryFee.toLocaleString('ru-RU')} ₸ за доставку.`,
+      calculation: `Маршрут не построен. Использован справочник междугородних тарифов: ${referenceFare.routeLabel}. К стоимости маршрута добавлена работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸; коэффициент применён ко всей сумме.`,
       calculationType: 'published'
     };
   }

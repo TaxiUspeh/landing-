@@ -87,8 +87,9 @@ try {
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
+ const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});
  const oskemen = photonPoint({geometry:{coordinates:[82.0,49.9]},properties:{osm_key:'place',osm_value:'city',name:'Өскемен',countrycode:'KZ'}});
- search=async query=>query.startsWith('Глу')?[glubokoe,street]
+ search=async query=>query.startsWith('Глу')?[glubokoe,glubokoeStreet]
    :query.startsWith('Өск')?[oskemen]
    :[];
  get('bookingFrom').click();
@@ -101,7 +102,7 @@ try {
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Глубокое');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion small').textContent,'Населённый пункт');
  assert.equal(get('bookingSearchResults').hidden,false,'street search runs at the same time as settlement suggestions');
- assert.match(get('bookingSearchResults').textContent,/Жукова/);
+ assert.match(get('bookingSearchResults').textContent,/Глухая/,'the matching street result remains visible alongside the settlement hint');
  assert.equal(get('bookingSuggestionsPanel').hidden,false,'both result types share one dropdown panel');
  assert.ok(calls.includes('Глу, Белоусовка'),'address lookup is not suppressed by settlement matches');
  get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));

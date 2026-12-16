@@ -1674,3 +1674,11 @@
 - Исправление теста: commit 986c68672fdc888e16d4132b942489c4a460c5e6. Требуется новый CI на актуальном HEAD.
 - Preview r3 не развёрнута; LIVE, main, GitHub Pages, Firestore Rules, Functions, Cloud Run и production data не изменялись.
 - Следующий шаг: проверить оба новых CI запуска; при успехе развернуть Preview r3, при новой ошибке диагностировать по логам.
+
+## Повторный CI после исправления теста — 2026-12-16
+
+- Для актуального HEAD 996ebeb88142c130cc263af45044880c0b66b941 оба GitHub Actions запуска 49791390303 (push) и 49791400627 (pull_request) завершились success.
+- В обоих запусках jobs check и customer-price-rules завершились success; Firestore security regression suite прошёл.
+- PR #145 остаётся открытым, base main; текущий HEAD подтверждён через GitHub.
+- Следующий шаг: развернуть отдельную Firebase Hosting Preview r3 из точного HEAD 996ebeb88142c130cc263af45044880c0b66b941 и выполнить пользовательскую проверку сценариев адреса/маршрута.
+- Preview r3 ещё не развёрнута; LIVE, main, GitHub Pages, Firestore Rules, Functions, Cloud Run и production data не изменялись.

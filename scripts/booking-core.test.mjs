@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOOKING_SERVICES, photonPoint, parseHouseDetails, mergeHouseDetails, normalizeCity, resolveManualAddress, serviceWishes, createGeocoder, addressWithCity } from '../booking-core.js';
+import { BOOKING_SERVICES, photonPoint, parseHouseDetails, mergeHouseDetails, normalizeCity, resolveManualAddress, selectManualAddress, serviceWishes, createGeocoder, addressWithCity } from '../booking-core.js';
 
 const feature = (city = 'Белоусовка', street = 'Юбилейная улица') => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [82.533, 50.132] }, properties: { city, street, housenumber: '8', countrycode: 'KZ' } });
 
@@ -189,4 +189,17 @@ test('manual address refuses to guess when multiple known settlements are entere
 test('manual street names remain unchanged when they do not exactly match a known settlement', () => {
   const result = resolveManualAddress('Киевская', 'Усть-Каменогорск', ['Белоусовка', 'Усть-Каменогорск', 'Глубокое']);
   assert.deepEqual(result, { status: 'unchanged', address: 'Киевская', city: 'Усть-Каменогорск' });
+});
+
+test('manual address selection never keeps a rejected settlement mismatch', () => {
+  const cities = ['Белоусовка', 'Усть-Каменогорск', 'Глубокое'];
+  const mismatch = resolveManualAddress('Усть-Каменогорск', 'Белоусовка', cities);
+  assert.equal(selectManualAddress(mismatch, false), null);
+  assert.deepEqual(selectManualAddress(mismatch, true), { address: 'Усть-Каменогорск', city: 'Усть-Каменогорск' });
+  const sameCity = resolveManualAddress('Өскемен', 'Усть-Каменогорск', cities);
+  assert.deepEqual(selectManualAddress(sameCity, true), { address: 'Өскемен', city: 'Усть-Каменогорск' });
+  const street = resolveManualAddress('Киевская', 'Усть-Каменогорск', cities);
+  assert.deepEqual(selectManualAddress(street, true), { address: 'Киевская', city: 'Усть-Каменогорск' });
+  const ambiguous = resolveManualAddress('Глубокое, Белоусовка', 'Белоусовка', cities);
+  assert.equal(selectManualAddress(ambiguous, true), null);
 });

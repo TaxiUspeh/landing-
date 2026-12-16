@@ -88,11 +88,11 @@ try {
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const oskemen = photonPoint({geometry:{coordinates:[82.0,49.9]},properties:{osm_key:'place',osm_value:'city',name:'Өскемен',countrycode:'KZ'}});
- search=async query=>query==='Глу'?[glubokoe]
-   :query==='Өск'?[oskemen]
-   :query==='Глу, Белоусовка'?[street]
+ search=async query=>query.startsWith('Глу')?[glubokoe,street]
+   :query.startsWith('Өск')?[oskemen]
    :[];
  get('bookingFrom').click();
+ get('bookingSearchCity').value='Белоусовка';
  get('bookingSearchInput').value='Глу';
  get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
  await new Promise(resolve=>setTimeout(resolve,650));

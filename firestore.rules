@@ -2208,7 +2208,7 @@ service cloud.firestore {
           && before.clientUid == request.auth.uid
           && before.serviceType == 'taxi'
           && before.status == 'search_paused'
-          && before.get('assignedDriverUid', '') == ''
+          && (before.get('assignedDriverUid', null) == null || before.get('assignedDriverUid', null) == '')
           && after.status == 'searching'
           && after.diff(before).affectedKeys().hasOnly(['status', 'searchPeriodStartedAt', 'updatedAt'])
           && after.searchPeriodStartedAt == request.time

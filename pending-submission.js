@@ -8,7 +8,9 @@ export async function inspectPendingSubmissionRecord(record, currentUid, readOrd
     }
     if (typeof readOrder !== 'function') throw new Error('Не задана проверка заказа.');
     const snapshot = await readOrder(record.id);
-    if (!snapshot?.exists?.()) throw new Error('Не удалось получить достоверный ответ сервера.');
+    if (!snapshot || typeof snapshot.exists !== 'function') {
+        throw new Error('Не удалось получить достоверный ответ сервера.');
+    }
     if (!snapshot.exists()) return { status: 'missing' };
     const order = snapshot.data();
     if (order?.clientUid !== record.uid) {

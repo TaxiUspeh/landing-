@@ -23,7 +23,7 @@ try {
   await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order without assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'searching');
   await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
-  await make('null-driver',{assignedDriverUid:null}); console.log('STEP: created order with null assignedDriverUid');
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'orders','null-driver'),base({assignedDriverUid:null}));}); console.log('STEP: seeded legacy order with null assignedDriverUid');
   await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'search_paused',updatedAt:serverTimestamp()})); console.log('STEP: paused order with null assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'search_paused');
   await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order with null assignedDriverUid');

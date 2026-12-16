@@ -22,7 +22,8 @@ if [[ -z "$NODE_VERSION" ]]; then
   exit 1
 fi
 
-if ! nvm ls "$NODE_VERSION" 2>/dev/null | grep -Fq "v$NODE_VERSION"; then
+NODE_BINARY="$NVM_DIR/versions/node/v$NODE_VERSION/bin/node"
+if [[ ! -x "$NODE_BINARY" ]]; then
   echo "Node.js v$NODE_VERSION отсутствует — устанавливаю..."
   nvm install "$NODE_VERSION"
 fi

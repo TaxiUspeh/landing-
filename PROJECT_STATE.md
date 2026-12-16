@@ -1797,3 +1797,16 @@
 - После исправления требуется дождаться нового GitHub Actions run и проверить полный результат Firestore Emulator suite.
 - До успешного полного CI не публиковать Firebase Preview и не выполнять merge/deploy.
 - Firebase LIVE, Firestore Rules и Functions не изменялись.
+
+
+## Итог CI по PR #146 — 2026-12-16
+
+- Проверен актуальный PR HEAD: `1eb412bfe0d42b5c98568980d2a80bc405e05f68`; PR #146 остаётся открытым, draft, mergeable=true, merged=false.
+- GitHub Actions run #1823 (`49846720095`) завершился успешно: оба job — `check` и `customer-price-rules` — имеют conclusion=success.
+- В `check` успешно прошли `scripts/check-site.mjs` (5 HTML страниц), полный Node.js набор с `functions/taxi-search-expiry.test.cjs`, DOM/client navigation tests, включая `taxi-search-timer-ui.test.mjs`.
+- В `customer-price-rules` успешно завершился полный Firestore Emulator v1.22.0 security regression suite: диагностические проверки, `customer-pricing.test.mjs` (включая pause/resume с отсутствующим и null assignedDriverUid), auction, completion, vehicle categories, driver finance, driver push, carpool и coverage assertion.
+- В Emulator логах присутствуют PERMISSION_DENIED/evaluation diagnostics от отрицательных security-тестов, которые намеренно проверяют запрет неразрешённых операций; job завершился success, весь скрипт regression suite прошёл. Не трактовать отдельные ожидаемые отказы как падение CI.
+- PR diff: 8 файлов, 250 additions / 8 deletions; review threads отсутствуют. PR ещё draft и не объединён.
+- Следующий этап — безопасный Preview/тестовый контур. Текущий `.firebaserc` указывает default project `taxiuspeh-76d55`, поэтому нельзя запускать Functions или Firestore Rules deploy в этом проекте ради проверки: это затронет LIVE. Hosting Preview может проверить клиентскую часть, но не исполняет scheduled Cloud Function; для полноценного server-side runtime test нужен отдельный staging Firebase project либо локальный Functions Emulator.
+- На дату записи Preview не развёрнут. Merge, Firestore Rules LIVE, Cloud Functions LIVE, Hosting LIVE, GitHub Pages и production-заказы не изменялись.
+- LIVE deploy остаётся только после отдельного явного согласия пользователя.

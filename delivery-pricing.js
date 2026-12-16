@@ -1,6 +1,6 @@
 import { normalizeCity } from './booking-core.js?v=90';
 import { adjustmentText } from './pricing-adjustments.js?v=63';
-import { distanceFare } from './taxi-pricing.js?v=81';
+import { distanceFare } from './taxi-pricing.js?v=82';
 
 export function deliveryCityKey(city) {
   const value = normalizeCity(city).toLocaleLowerCase('ru-RU').replace(/^(?:село|с\.|деревня|д\.)\s+/u, '');

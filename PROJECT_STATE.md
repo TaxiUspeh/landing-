@@ -1747,3 +1747,8 @@
 - Первый Emulator CI выявил отказ в сценарии клиентской паузы: обращение к nullable-полю через прямой доступ в выражении Firestore Rules давало evaluation error в Emulator v1.22. Условие переписано через безопасный `before.get('assignedDriverUid', null)`, который одинаково обрабатывает отсутствующее поле и `null`.
 - Выяснено, что workflow `.github/workflows/check-site.yml` использует явный список unit-тестов, а не root npm script. Новый тест серверного expiry добавлен непосредственно в список CI; он также включён в root `npm run check`.
 - Первый push run: UI/site job прошёл основные проверки до шага браузерных тестов; Firestore Emulator job завершился failure на регрессионном наборе. Причина локализована по Emulator log; исправление внесено, повторный CI на актуальном HEAD ожидается.
+
+### Исправление CI unit-test — 2026-12-16
+
+- Первый запуск root CI показал, что новый тест не мог загрузить helper из-за того, что Node CommonJS auto-resolution не подхватывает расширение `.cjs`. Путь импорта исправлен на явный `./taxi-search-expiry.cjs`.
+- Повторный CI запущен после исправления правила через безопасный `Map.get` и добавления нового теста в workflow. Проверить оба job на последнем HEAD перед Preview.

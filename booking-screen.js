@@ -598,6 +598,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         ? 'В адресе указано несколько населённых пунктов: ' + resolved.cities.join(', ') + '. Укажите один населённый пункт отдельно, а в адресе оставьте улицу или объект.'
         : 'Населённый пункт не изменён. Уточните адрес или подтвердите предложенный город.';
       $('bookingSearchResults').replaceChildren();
+      $('bookingSearchResults').hidden = true;
+      updateSuggestionPanel();
       return;
     }
     city = selection.city;

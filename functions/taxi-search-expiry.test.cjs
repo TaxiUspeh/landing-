@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createTaxiSearchExpiryHandler } = require('./taxi-search-expiry');
+const { createTaxiSearchExpiryHandler } = require('./taxi-search-expiry.cjs');
 
 function makeDb(initial) {
   const documents = new Map(Object.entries(initial).map(([id, data]) => [id, { ...data }]));

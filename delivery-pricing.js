@@ -52,7 +52,7 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
       priceText: `${priceAmount.toLocaleString('ru-RU')} ₸ · ${reason}`,
       reason, local, distanceMeters: meters, baseAmount: routeAmount, routeAmount, deliveryFee,
       distanceText,
-      calculation: `${distanceText}. Стоимость маршрута по тарифу ${local ? 'такси' : 'межгорода'}: ${routeAmount.toLocaleString('ru-RU')} ₸ + доставка 1 200 ₸. Доплата добавлена один раз.`
+      calculation: `${distanceText}. Стоимость маршрута по тарифу ${local ? 'такси' : 'межгорода'}: ${routeAmount.toLocaleString('ru-RU')} ₸ + доставка ${deliveryFee.toLocaleString('ru-RU')} ₸. Доплата добавлена один раз.`
     };
   }
 
@@ -74,7 +74,7 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
       priceText: `${amountText} · ${reason}`, reason, local: false,
       distanceMeters: null, baseAmount: routeMax, routeAmount: routeMax, deliveryFee,
       distanceText: '',
-      calculation: `Маршрут не построен. Использован справочник междугородних тарифов: ${referenceFare.routeLabel}. К верхней границе тарифа маршрута добавлено 1 200 ₸ за доставку.`,
+      calculation: `Маршрут не построен. Использован справочник междугородних тарифов: ${referenceFare.routeLabel}. К верхней границе тарифа маршрута добавлено ${deliveryFee.toLocaleString('ru-RU')} ₸ за доставку.`,
       calculationType: 'published'
     };
   }

@@ -725,22 +725,22 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   function showCitySuggestions(items) {
     const input = $('bookingSearchInput');
     const box = $('bookingCitySuggestions');
-    const unique = [];
-    const seen = new Set();
+    const unique = new Map();
     for (const item of items) {
       const name = normalizeCity(item?.name || '');
       const key = cityKey(name);
-      if (!name || seen.has(key)) continue;
-      seen.add(key);
-      unique.push({ name, point: item.point || null });
-      if (unique.length >= 8) break;
+      if (!name) continue;
+      const existing = unique.get(key);
+      if (!existing || (!existing.point && item.point)) {
+        unique.set(key, { name, point: item.point || null });
+      }
     }
 
     box.replaceChildren();
     activeCitySuggestion = -1;
     citySuggestionPoints.clear();
 
-    for (const item of unique) {
+    for (const item of [...unique.values()].slice(0, 8)) {
       if (item.point) citySuggestionPoints.set(cityKey(item.name), item.point);
       const button = document.createElement('button');
       button.type = 'button';

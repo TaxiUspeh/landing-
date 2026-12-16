@@ -664,7 +664,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         const button = document.createElement('button'); button.type = 'button'; button.className = 'booking-result';
         const icon = document.createElement('i'); icon.className = 'fas fa-map-marker-alt'; icon.setAttribute('aria-hidden', 'true');
         const copy = document.createElement('span'); const title = document.createElement('strong'); title.textContent = point.address;
-        const context = document.createElement('small'); context.textContent = [point.city || 'Уточните населённый пункт', point.context].filter(Boolean).join(' · ');
+        const context = document.createElement('small'); context.textContent = [point.street ? 'Улица' : 'Адрес или объект', point.city || 'Уточните населённый пункт', point.context].filter(Boolean).join(' · ');
         copy.append(title, context); button.append(icon, copy);
         button.onclick = () => applyPoint(point);
         $('bookingSearchResults').append(button);
@@ -763,7 +763,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       button.type = 'button';
       button.className = 'booking-city-suggestion';
       button.setAttribute('role', 'option');
-      button.textContent = item.name;
+      button.setAttribute('aria-label', item.name + ', населённый пункт');
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const type = document.createElement('small');
+      type.textContent = 'Населённый пункт';
+      button.append(name, type);
       button.addEventListener('pointerdown', event => {
         event.preventDefault();
         chooseCitySuggestion(item.name);

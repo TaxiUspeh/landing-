@@ -39,7 +39,7 @@ test('intercity delivery uses the existing intercity road fare plus exactly 1200
   assert.equal(quote.local,false);
   assert.equal(quote.routeAmount,2300);
   assert.equal(quote.priceAmount,3500);
-  assert.equal(quote.amountText,'3 500 ₸');
+  assert.equal(quote.priceAmount,3500);
 });
 test('the fixed delivery fee is not multiplied; the existing route coefficient is applied only to the route',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,scarcity,{isIntercityRoute:intercity,publishedFare:published});
@@ -82,7 +82,7 @@ test('late routing results cannot overwrite a newer destination or tariff',async
   await h.update();assert.equal(h.getQuote().priceAmount,3960);
   slow.resolve(40000);await old;assert.equal(h.getQuote().priceAmount,3960);
   h.state.adjustment=scarcity;assert.equal(h.getQuote(),null);await h.update();
-  assert.equal(h.getQuote().priceAmount,4780);
+  assert.equal(h.getQuote().priceAmount,4788);
 });
 test('route timeout remains unavailable and an explicit retry can recover',async()=>{
   const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;

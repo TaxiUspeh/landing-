@@ -34,4 +34,6 @@ test('road tariff matches 800 minimum and exact whole-tenge examples', () => {
   assert.equal(distanceFare(15200,tariff,1,false),2384);assert.equal(distanceFare(18400,tariff,1,true),4232);
   assert.equal(distanceFare(1000,tariff,1,false),800);assert.equal(distanceFare(null,tariff,1,false),null);
   assert.equal(distanceFare(0,tariff,1,false),null);
+  assert.equal(distanceFare(10000,tariff,1.3,false,1200),3848);
+  assert.equal(distanceFare(10000,tariff,1.3,false,-1),null);
 });

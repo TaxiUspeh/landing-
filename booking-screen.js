@@ -102,7 +102,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       <section class="booking-picker" id="bookingPicker" aria-label="Выбор адреса" hidden>
         <div class="booking-picker-heading"><button type="button" id="bookingPickerBack" class="booking-icon-button" aria-label="Назад к заказу">‹</button><h3 id="bookingPickerTitle">Куда</h3><button type="button" id="bookingOnMap" class="booking-city">На карте</button></div>
         <label for="bookingSearchCity">Город или посёлок (если известен)</label><div class="booking-city-autocomplete"><input id="bookingSearchCity" list="bookingCityList" autocomplete="off" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingCitySuggestions"><datalist id="bookingCityList"></datalist><div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div></div>
-        <label for="bookingSearchInput">Улица, дом или название места</label><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Например: Гоголя" enterkeyhint="search"><button type="button" id="bookingSearchButton">Найти</button></div>
+        <label for="bookingSearchInput">Населённый пункт, улица или адрес</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Введите населённый пункт или улицу" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingCitySuggestions"><button type="button" id="bookingSearchButton">Найти</button></div><div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div></div>
         <p id="bookingSearchStatus" class="booking-status" role="status">Введите адрес или выберите точку на карте.</p>
         <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
         <div id="bookingSearchResults" aria-label="Найденные адреса"></div>
@@ -694,13 +694,15 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   let activeCitySuggestion = -1;
 
+  const citySuggestionPoints = new Map();
+
   function hideCitySuggestions() {
     const box = $('bookingCitySuggestions');
     if (box) {
       box.replaceChildren();
       box.hidden = true;
     }
-    const input = $('bookingSearchCity');
+    const input = $('bookingSearchInput');
     if (input) {
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
@@ -709,74 +711,82 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
   function chooseCitySuggestion(name) {
-    const input = $('bookingSearchCity');
-    input.value = name;
+    const city = normalizeCity(name);
+    const point = citySuggestionPoints.get(cityKey(city));
     citySuggestRevision++;
     hideCitySuggestions();
-    renderCatalogSuggestions();
-    if ($('bookingSearchInput').value.trim().length >= 2) scheduleAddressSearch();
+    $('bookingSearchCity').value = city;
+    $('bookingSearchInput').value = city;
+    applyPoint(point
+      ? { ...point, address: point.address || city, city }
+      : { address: city, city, lat: null, lon: null });
   }
 
-  function showCitySuggestions(names) {
-    const input = $('bookingSearchCity');
+  function showCitySuggestions(items) {
+    const input = $('bookingSearchInput');
     const box = $('bookingCitySuggestions');
-    const rawKey = cityKey(input.value);
-    const filtered = [...new Set(names)]
-      .filter(name => name && cityKey(name).startsWith(rawKey))
-      .slice(0, 8);
+    const unique = [];
+    const seen = new Set();
+    for (const item of items) {
+      const name = normalizeCity(item?.name || '');
+      const key = cityKey(name);
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      unique.push({ name, point: item.point || null });
+      if (unique.length >= 8) break;
+    }
 
     box.replaceChildren();
     activeCitySuggestion = -1;
+    citySuggestionPoints.clear();
 
-    for (const name of filtered) {
+    for (const item of unique) {
+      if (item.point) citySuggestionPoints.set(cityKey(item.name), item.point);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'booking-city-suggestion';
       button.setAttribute('role', 'option');
-      button.textContent = name;
+      button.textContent = item.name;
       button.addEventListener('pointerdown', event => {
         event.preventDefault();
-        chooseCitySuggestion(name);
+        chooseCitySuggestion(item.name);
       });
       box.append(button);
     }
 
-    box.hidden = filtered.length === 0;
-    input.setAttribute('aria-expanded', String(filtered.length > 0));
+    box.hidden = unique.length === 0;
+    input.setAttribute('aria-expanded', String(unique.length > 0));
   }
 
   async function suggestCities() {
-    const input = $('bookingSearchCity');
+    const input = $('bookingSearchInput');
     const raw = input.value.trim();
-    // Wait until the customer has entered at least three characters.
-    // This keeps the list useful and avoids unnecessary Photon requests.
     if (raw.length < 3) {
       hideCitySuggestions();
+      if (raw.length >= 2) scheduleAddressSearch();
       return;
     }
 
     const revision = ++citySuggestRevision;
+    const rawKey = cityKey(raw);
     const list = $('bookingCityList');
-    const names = Array.from(list.options).map(option => option.value);
-    showCitySuggestions(names);
+    const items = Array.from(list.options)
+      .map(option => normalizeCity(option.value))
+      .filter(name => name && cityKey(name).startsWith(rawKey))
+      .map(name => ({ name, point: null }));
 
-    const results = await geocoder.search(normalizeCity(raw)).catch(() => []);
+    showCitySuggestions(items);
+    const results = await geocoder.search(raw).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
 
-    const known = new Set(names.map(cityKey));
     for (const point of results) {
-      const name = normalizeCity(point.city || (point.isSettlement ? point.address : ''));
+      if (!point?.isSettlement) continue;
+      const name = normalizeCity(point.city || point.address || '');
       if (!name || name.length < 2) continue;
-      const key = cityKey(name);
-      if (known.has(key)) continue;
-      known.add(key);
-      names.push(name);
-
-      const option = document.createElement('option');
-      option.value = name;
-      list.append(option);
+      items.push({ name, point });
     }
-    showCitySuggestions(names);
+    showCitySuggestions(items);
+    if ($('bookingCitySuggestions').hidden) scheduleAddressSearch();
   }
 
   function renderCatalogSuggestions() {
@@ -1101,12 +1111,32 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('auctionPrice').addEventListener('input', refresh);
   $('bookingPickerBack').onclick = closePicker;
   $('bookingSearchButton').onclick = search;
-  $('bookingSearchInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void search(); } });
+  $('bookingSearchInput').addEventListener('keydown', event => {
+    const box = $('bookingCitySuggestions');
+    const options = Array.from(box.querySelectorAll('.booking-city-suggestion'));
+    if (!box.hidden && options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      activeCitySuggestion += event.key === 'ArrowDown' ? 1 : -1;
+      activeCitySuggestion = Math.max(0, Math.min(activeCitySuggestion, options.length - 1));
+      options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeCitySuggestion)));
+    } else if (event.key === 'Enter' && !box.hidden && activeCitySuggestion >= 0) {
+      event.preventDefault();
+      chooseCitySuggestion(options[activeCitySuggestion].textContent);
+    } else if (event.key === 'Escape' && !box.hidden) {
+      event.preventDefault();
+      hideCitySuggestions();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      void search();
+    }
+  });
   $('bookingSearchInput').addEventListener('input', () => {
     searchRevision++;
+    citySuggestRevision++;
+    hideCitySuggestions();
     $('bookingSearchResults').replaceChildren();
     renderCatalogSuggestions();
-    scheduleAddressSearch();
+    scheduleCitySuggestions();
   });
   $('bookingSearchCity').addEventListener('input', () => {
     searchRevision++;
@@ -1114,25 +1144,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     hideCitySuggestions();
     $('bookingSearchResults').replaceChildren();
     renderCatalogSuggestions();
-    scheduleCitySuggestions();
     if ($('bookingSearchInput').value.trim().length >= 2) scheduleAddressSearch();
-  });
-
-  $('bookingSearchCity').addEventListener('keydown', event => {
-    const box = $('bookingCitySuggestions');
-    const options = Array.from(box.querySelectorAll('.booking-city-suggestion'));
-    if (box.hidden || !options.length) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      activeCitySuggestion += event.key === 'ArrowDown' ? 1 : -1;
-      activeCitySuggestion = Math.max(0, Math.min(activeCitySuggestion, options.length - 1));
-      options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeCitySuggestion)));
-    } else if (event.key === 'Enter' && activeCitySuggestion >= 0) {
-      event.preventDefault();
-      chooseCitySuggestion(options[activeCitySuggestion].textContent);
-    } else if (event.key === 'Escape') {
-      hideCitySuggestions();
-    }
   });
   $('bookingManualAddress').onclick = manualAddress;
   $('bookingAnyStore').onclick = () => deliveryPickupMode(deliveryRoutePoints()[0]) === 'anyStore' ? openPicker('from') : chooseAnyStore();

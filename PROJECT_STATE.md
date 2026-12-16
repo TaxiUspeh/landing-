@@ -1819,3 +1819,16 @@
 - Добавлен интеграционный тест реального Firestore Emulator с Admin SDK: параллельные sweep-запуски, транзакции и защита от паузы возобновлённого поиска, заказа с назначенным водителем, доставки и уже принятого заказа. Тест жёстко отказывается запускаться без FIRESTORE_EMULATOR_HOST или вне demo-* проекта.
 - CI workflow запускает этот integration test в уже поднятом Firestore Emulator; он не использует production Firebase.
 - Код остаётся в ветке fix/taxi-search-timeout-reliability / PR #146. Merge и LIVE deployment не выполнялись. Для проверки scheduled runtime в production после CI потребуется отдельное согласованное развёртывание функции; Hosting Preview сам по себе расписание не исполняет.
+
+### Результат усиленного CI — 2026-12-16
+
+- Последний проверенный PR HEAD: `2cd74bd876ab529e2d12538547680cbf56d1cad0`.
+- GitHub Actions run #1835 (`49849276402`) завершился `success`; оба job прошли:
+  - `check`: проверка сайта, полный Node.js unit suite (включая новые тесты обработки сбоя одного документа и обхода 501 заказа), DOM/client navigation suite.
+  - `customer-price-rules`: Firestore Emulator v1.22.0 regression suite, затем новый Admin SDK integration test.
+- В логе подтверждено: `Firestore Emulator taxi search expiry integration: PASS (concurrent runs, transactions, service/status guards)`. Проверены два параллельных запуска и защита от изменения доставки, принятого заказа, заказа с назначенным водителем и возобновлённого поиска.
+- Ожидаемые PERMISSION_DENIED/evaluation warnings в старых отрицательных security-тестах не означают падение: Emulator job завершился success, а весь security suite и новый integration test прошли.
+- PR #146 обновлён с описанием устойчивости, тестов и ограничений. Статус остаётся open/draft, не merged.
+- Hosting Preview `taxi-search-timeout-20261216` ранее успешно опубликован, но он не исполняет scheduled Cloud Function и не включает новые изменения серверной функции. Новые изменения проверены в GitHub Actions/Firestore Emulator.
+- LIVE Firestore Rules, Cloud Functions, Hosting и GitHub Pages не изменялись; production-заказы не затрагивались.
+- Следующий технический этап перед выпуском: отдельное согласованное развёртывание только нужной scheduled function и обновлённых Firestore Rules в LIVE, затем проверка фактического Scheduler job, Function logs и контрольного тестового заказа. Не выполнять этот этап без отдельного разрешения пользователя.

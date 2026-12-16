@@ -1769,3 +1769,13 @@
 - Node.js v22.16.0: выполнен изолированный unit-прогон логики `createTaxiSearchExpiryHandler` с тестовыми документами. Результат: 1 тест passed, 0 failed; проверены просроченный taxi, возобновлённый период, назначенный водитель, `assignedDriverUid: null`, другая услуга и уже принятый заказ.
 - Это локальная изолированная проверка скопированного из ветки обработчика и его тестового сценария, а не официальный GitHub Actions run и не Firestore Emulator test.
 - Официальные jobs `check` и `customer-price-rules` для финального HEAD остаются неподтверждёнными. До Preview требуется получить зелёный CI, особенно Firestore Emulator v1.22.
+
+
+### Продолжение проверки — 2026-12-16
+
+- Повторно сверены PR #146, финальный код scheduled handler, functions/index.js, functions/package.json, firebase.json, Firestore Rules и CI workflow.
+- Scheduled handler подключён в существующий Firebase Functions codebase driver_push; глобальный регион Functions — us-central1, расписание задано every 1 minutes с Asia/Almaty. Импорт .cjs теперь явный.
+- Root CI workflow включает functions/taxi-search-expiry.test.cjs в Node test suite; отдельный customer-price-rules job запускает tests/firestore/customer-pricing.test.mjs на Firestore Emulator v1.22.0.
+- Проверка GitHub combined commit status для SHA 703fdc2257791eccc58ab541470caaffecbfaa73 вернула пустой список статусов; fetch_commit_workflow_runs также не вернул runs для доступных SHA. Следовательно, официальный CI сейчас не подтверждён, зелёным его не объявлять.
+- Попытка клонировать ветку из текущего контейнера не удалась из-за недоступности DNS/сети к github.com; локальный запуск полного репозитория из этого окружения невозможен.
+- Preview deployment пока заблокирован до подтверждения CI и проверки Firestore Emulator. LIVE по-прежнему не менялся.

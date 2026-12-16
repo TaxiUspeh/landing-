@@ -17,16 +17,16 @@ async function seed(){await env.clearFirestore();await env.withSecurityRulesDisa
 let passed=0;async function test(name,fn){await seed();console.log('START:',name);await fn();passed++;console.log('PASS:',name);}
 try {
  await test('client can pause and resume only their unassigned taxi search',async()=>{
-  await make();
-  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make(); console.log('STEP: created order without assignedDriverUid');
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()})); console.log('STEP: paused order without assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'search_paused');
-  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(client,'orders','order'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order without assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','order'))).data().status,'searching');
   await assertFails(updateDoc(doc(db('other'),'orders','order'),{status:'search_paused',updatedAt:serverTimestamp()}));
-  await make('null-driver',{assignedDriverUid:null});
-  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'search_paused',updatedAt:serverTimestamp()}));
+  await make('null-driver',{assignedDriverUid:null}); console.log('STEP: created order with null assignedDriverUid');
+  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'search_paused',updatedAt:serverTimestamp()})); console.log('STEP: paused order with null assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'search_paused');
-  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(client,'orders','null-driver'),{status:'searching',searchPeriodStartedAt:serverTimestamp(),updatedAt:serverTimestamp()})); console.log('STEP: resumed order with null assignedDriverUid');
   assert.equal((await getDoc(doc(client,'orders','null-driver'))).data().status,'searching');
   await make('delivery',{serviceType:'delivery',serviceDetails:{store:'Магазин',items:'Продукты'},...offerFields(2200,null,'delivery',priceSettings(),'delivery_local'),priceUpdatedAt:serverTimestamp(),routeDistanceMeters:null});
   await assertFails(updateDoc(doc(client,'orders','delivery'),{status:'search_paused',updatedAt:serverTimestamp()}));

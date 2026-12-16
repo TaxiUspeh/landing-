@@ -1,7 +1,7 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
-import { createPriceControl } from './customer-price-control.js?v=78';
+import { createPriceControl } from './customer-price-control.js?v=79';
 import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from './customer-pricing.js?v=79';
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=81';
 import { createBookingSheet } from './booking-sheet.js?v=54';

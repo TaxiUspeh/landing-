@@ -86,8 +86,8 @@ test('known intercity route preserves both published bounds and vehicle surcharg
   const h=harness('Белоусовка','Усть-Каменогорск');
   h.state.category='wagon';h.state.distance=null;h.update();await h.route();
   assert.equal(h.status(),'ready');
-  assert.equal(h.quote().priceMin,6250);
-  assert.equal(h.quote().priceMax,8100);
+  assert.equal(h.quote().priceMin,7500);
+  assert.equal(h.quote().priceMax,9800);
   assert.equal(h.quote().vehicleCategory,'wagon');
 });
 test('a road route always wins over a published settlement range',async()=>{

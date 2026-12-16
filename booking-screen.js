@@ -1064,7 +1064,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         void window.initSimulationMap().then(() => {
           if (!opened) return;
           window.simMap?.off('move', movePickMarker); window.simMap?.on('move', movePickMarker);
-          window.simMap?.invalidateSize(); void drawRoute();
+          window.simMap?.invalidateSize();
+          // Delivery's any-store quote needs the simulated car positions created by initSimulationMap.
+          // The first sync runs before map initialization, so retry the quote once the cars are ready.
+          if (state.service.form === 'delivery') void window.updateDeliveryPrice?.();
+          void drawRoute();
         }).catch(() => { mapMessage.textContent = 'Карта временно недоступна. Адрес можно ввести вручную.'; });
       }, 150);
     } else selectService(id);

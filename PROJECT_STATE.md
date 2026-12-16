@@ -1779,3 +1779,21 @@
 - Проверка GitHub combined commit status для SHA 703fdc2257791eccc58ab541470caaffecbfaa73 вернула пустой список статусов; fetch_commit_workflow_runs также не вернул runs для доступных SHA. Следовательно, официальный CI сейчас не подтверждён, зелёным его не объявлять.
 - Попытка клонировать ветку из текущего контейнера не удалась из-за недоступности DNS/сети к github.com; локальный запуск полного репозитория из этого окружения невозможен.
 - Preview deployment пока заблокирован до подтверждения CI и проверки Firestore Emulator. LIVE по-прежнему не менялся.
+
+
+## Сессия 2026-12-16 — надёжность пятиминутного таймера такси (PR #146, продолжение проверок)
+
+### Результаты проверки CI
+- Ветка: `fix/taxi-search-timeout-reliability`.
+- PR: https://github.com/TaxiUspeh/landing-/pull/146.
+- Node.js check job прошёл: проверка сайта, полный список Node.js unit-тестов, включая `functions/taxi-search-expiry.test.cjs`, и DOM/client navigation check.
+- Firestore Emulator job выявил ошибку в тестовой фикстуре `customer-pricing.test.mjs`: тест пытался создать через обычные клиентские правила новый заказ с `assignedDriverUid: null`, хотя клиентская схема создания не разрешает это поле в whitelist.
+- Проверка pause/resume для заказа без поля `assignedDriverUid` уже проходила. Ошибка возникала при создании тестового legacy-документа с явным null, а не при самой проверке паузы/возобновления.
+- Исправление: legacy-заказ с `assignedDriverUid: null` теперь подготавливается через `withSecurityRulesDisabled` как серверная тестовая фикстура; последующие операции pause/resume по-прежнему проверяются с реальными Firestore Rules.
+- Коммит с исправлением тестовой фикстуры: `f6b1da1b4cf9e4e34a2f48903671b70226db6504`.
+- Это изменение касается только теста; правила создания заказов и production данные не ослабляются и не изменяются.
+
+### Ограничения
+- После исправления требуется дождаться нового GitHub Actions run и проверить полный результат Firestore Emulator suite.
+- До успешного полного CI не публиковать Firebase Preview и не выполнять merge/deploy.
+- Firebase LIVE, Firestore Rules и Functions не изменялись.

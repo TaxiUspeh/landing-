@@ -11,7 +11,7 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const slice = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 const source = slice('        const CONFIG =', '        window.initLuckyMode')
   .match(/const CONFIG = ([\s\S]*?);/)[0];
-const ratesSource = html.match(/const INTERCITY_RATES = (\[[\\s\S]*?\\]);/)?.[1];
+const ratesSource = html.match(/const INTERCITY_RATES = (\[[\s\S]*?\]);/)?.[1];
 assert.ok(ratesSource, 'INTERCITY_RATES must be available');
 const intercityRates = vm.runInNewContext(ratesSource);
 const routeTypeSource = slice('        const TAXI_URBAN_AREA_NAMES = new Set(', '        function buildTaxiGeocodingQuery');

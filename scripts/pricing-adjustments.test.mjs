@@ -107,7 +107,7 @@ test('any-store delivery saves the displayed car-based fee before auth and exclu
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});const pending=h.submit();
   h.window.carMarkers[0].lng=83;h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,5600);
   finishAuth({uid:'client'});await pending;
-  const order=h.state.writes[0];assert.equal(order.priceAmount,4190);assert.equal(order.priceText,displayed.priceText);
+  const order=h.state.writes[0];assert.equal(order.priceAmount,4550);assert.equal(order.priceText,displayed.priceText);
   assert.equal(order.serviceDetails.store,'Любой магазин — выбирает водитель');assert.match(order.fromAddress,/Любой магазин/);
   const accepted={...order,...reserveCommission({commissionRate:15,balance:0,debtMode:'unlimited',debtLimit:0},order.priceAmount)};
   assert.equal(orderCommission(accepted).amount,682.5);

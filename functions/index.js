@@ -15,7 +15,7 @@ const db = getFirestore();
 
 const { createTaxiSearchExpiryHandler } = require('./taxi-search-expiry.cjs');
 exports.pauseExpiredTaxiSearchOrders = onSchedule(
-  { schedule: 'every 1 minutes', timeZone: 'Asia/Almaty', timeoutSeconds: 120, memory: '256MiB' },
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Almaty', timeoutSeconds: 120, memory: '256MiB', retryCount: 3, maxRetrySeconds: 120, minBackoffSeconds: 10, maxBackoffSeconds: 30, maxDoublings: 2 },
   createTaxiSearchExpiryHandler({ db, Timestamp, logger })
 );
 

@@ -1762,3 +1762,10 @@
 - Структурно проверено: scheduled function подключена через Firebase Functions v2 Scheduler, расписание — раз в минуту в `Asia/Almaty`; сервер повторно проверяет статус, тип услуги, срок поиска и отсутствие водителя внутри транзакции.
 - GitHub Actions run для новых commit SHA пока не возвращён доступным GitHub Actions интерфейсом; CI и Emulator suite нельзя считать пройденными. Необходимо получить подтверждение обоих jobs на финальном HEAD до Preview.
 - PR #146 остаётся draft/open. Merge, Preview deploy, Firestore Rules LIVE, Cloud Functions LIVE, Hosting LIVE и GitHub Pages не выполнялись.
+
+
+### Изолированная проверка обработчика — 2026-12-16
+
+- Node.js v22.16.0: выполнен изолированный unit-прогон логики `createTaxiSearchExpiryHandler` с тестовыми документами. Результат: 1 тест passed, 0 failed; проверены просроченный taxi, возобновлённый период, назначенный водитель, `assignedDriverUid: null`, другая услуга и уже принятый заказ.
+- Это локальная изолированная проверка скопированного из ветки обработчика и его тестового сценария, а не официальный GitHub Actions run и не Firestore Emulator test.
+- Официальные jobs `check` и `customer-price-rules` для финального HEAD остаются неподтверждёнными. До Preview требуется получить зелёный CI, особенно Firestore Emulator v1.22.

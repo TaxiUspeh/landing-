@@ -1801,7 +1801,7 @@
 
 ## Итог CI по PR #146 — 2026-12-16
 
-- Проверен актуальный PR HEAD: `1eb412bfe0d42b5c98568980d2a80bc405e05f68`; PR #146 остаётся открытым, draft, mergeable=true, merged=false.
+- Проверен кодовый commit `1eb412bfe0d42b5c98568980d2a80bc405e05f68`; оба CI job прошли на нём. После проверки добавлен только журнал `PROJECT_STATE.md` отдельным docs-only commit `fde4ddf96ef4c491949141183715106618885e9e`; diff этого commit содержит только `PROJECT_STATE.md`, код не менялся. PR #146 остаётся открытым, draft, mergeable=true, merged=false; текущий PR HEAD — docs-only commit.
 - GitHub Actions run #1823 (`49846720095`) завершился успешно: оба job — `check` и `customer-price-rules` — имеют conclusion=success.
 - В `check` успешно прошли `scripts/check-site.mjs` (5 HTML страниц), полный Node.js набор с `functions/taxi-search-expiry.test.cjs`, DOM/client navigation tests, включая `taxi-search-timer-ui.test.mjs`.
 - В `customer-price-rules` успешно завершился полный Firestore Emulator v1.22.0 security regression suite: диагностические проверки, `customer-pricing.test.mjs` (включая pause/resume с отсутствующим и null assignedDriverUid), auction, completion, vehicle categories, driver finance, driver push, carpool и coverage assertion.

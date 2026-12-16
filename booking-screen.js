@@ -657,7 +657,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         // normalizeCity treats Өскемен and Усть-Каменогорск as the same city.
         .filter(p => !city || (p.city && cityKey(normalizeCity(p.city)) === cityKey(city)))
         .slice(0, 10);
-      $('bookingSearchStatus').textContent = visibleResults.length ? 'Выберите улицу или адрес. Проверьте населённый пункт.'
+      $('bookingSearchStatus').textContent = visibleResults.length ? 'Выберите адрес или улицу. Проверьте населённый пункт.'
         : !$('bookingCitySuggestions').hidden ? 'Выберите населённый пункт или продолжайте ввод улицы и адреса.'
         : !$('bookingCatalogSuggestions').hidden ? 'Выберите местную улицу или объект либо продолжайте поиск адреса.'
         : pending ? 'Ищем адрес… Можно использовать введённый адрес без ожидания.'

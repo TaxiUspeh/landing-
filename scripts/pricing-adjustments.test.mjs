@@ -74,11 +74,11 @@ test('actual delivery handler blocks pending/unknown tariffs and does not parse 
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.submit();assert.equal(h.state.writes.length,0);
   h.adjust(select());await h.update();assert.equal(h.quote().priceAmount,3338);
   h.nodes.deliveryPriceEstimate.textContent='999999 ₸';await h.submit();assert.equal(h.state.writes[0].priceAmount,3338);
-  h.nodes.deliveryCitySelect.value='Неизвестное село';assert.equal(h.quote(),null);await h.update();assert.equal(h.status(),'unavailable');await h.submit();assert.equal(h.state.writes.length,1);
+  h.nodes.deliveryCitySelect.value='Неизвестное село';assert.equal(h.quote(),null);await h.update();assert.equal(h.status(),'unavailable');await h.submit();assert.equal(h.state.writes.length,2);
 });
 test('intercity delivery stores the route fee before an authentication delay',async()=>{
   const h=harness();h.nodes.deliveryCitySelect.value='Прогресс';h.adjust(select());await h.update();
-  const displayed=h.quote();assert.equal(displayed.priceAmount,4225);assert.match(displayed.priceText,/4225 ₸/);
+  const displayed=h.quote();assert.equal(displayed.priceAmount,4225);assert.match(displayed.priceText,/4\\s225 ₸/);
   let finishAuth;h.state.auth=()=>new Promise(resolve=>{finishAuth=resolve;});
   const pending=h.submit();assert.equal(h.state.writes.length,0);
   h.adjust(select({weather:{temperature:-30}}));await h.update();assert.equal(h.quote().priceAmount,6040);

@@ -95,7 +95,8 @@ try {
  get('bookingSearchCity').value='Белоусовка';
  get('bookingSearchInput').value='Глу';
  get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
- await new Promise(resolve=>setTimeout(resolve,650));
+ await new Promise(resolve=>setTimeout(resolve,900));
+ assert.ok(calls.includes('Глу, Белоусовка'),'address search must run independently; queries: '+calls.join(' | '));
  assert.equal(get('bookingCitySuggestions').hidden,false,'settlement hints appear under the active Откуда field');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Глубокое');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion small').textContent,'Населённый пункт');

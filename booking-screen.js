@@ -6,7 +6,7 @@ import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder } from './booking-core.js?v=88';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
@@ -807,9 +807,27 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
   function manualAddress() {
-    const address = $('bookingSearchInput').value.trim(); const city = normalizeCity($('bookingSearchCity').value);
+    const address = $('bookingSearchInput').value.trim();
+    const city = normalizeCity($('bookingSearchCity').value);
     if (!address) { $('bookingSearchStatus').textContent = 'Укажите адрес или выберите точку на карте.'; return; }
-    applyPoint({ address, city, lat: null, lon: null });
+    const knownCities = Array.from($('bookingCityList').options).map(option => option.value).filter(Boolean);
+    const resolved = resolveManualAddress(address, city, knownCities);
+    if (resolved.status === 'ambiguous') {
+      $('bookingSearchStatus').textContent = 'В адресе указано несколько населённых пунктов: ' + resolved.cities.join(', ') + '. Укажите один населённый пункт отдельно, а в адресе оставьте улицу или объект.';
+      return;
+    }
+    let finalAddress = address;
+    let finalCity = city;
+    if (resolved.status === 'matched') {
+      if (resolved.requiresConfirmation) {
+        const accepted = window.confirm('В адресе найден населённый пункт «' + resolved.city + '», но выбран «' + (city || 'не указан') + '». Использовать «' + resolved.city + '»?');
+        if (accepted) { finalAddress = resolved.address; finalCity = resolved.city; }
+      } else {
+        finalAddress = resolved.address;
+        finalCity = resolved.city;
+      }
+    }
+    applyPoint({ address: finalAddress, city: finalCity, lat: null, lon: null });
     $('bookingLocationStatus').textContent = 'Проверьте адрес и точку подачи. При необходимости уточните ориентир.';
   }
   function chooseAnyStore() {

@@ -72,7 +72,7 @@ function harness() {
 }
 test('actual delivery handler blocks pending/unknown tariffs and does not parse prices from text',async()=>{
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.submit();assert.equal(h.state.writes.length,0);
-  h.adjust(select());h.update();assert.equal(h.quote().priceAmount,3338);
+  h.adjust(select());await h.update();assert.equal(h.quote().priceAmount,3338);
   h.nodes.deliveryPriceEstimate.textContent='999999 ₸';await h.submit();assert.equal(h.state.writes[0].priceAmount,3338);
   h.nodes.deliveryCitySelect.value='Неизвестное село';assert.equal(h.quote(),null);await h.update();assert.equal(h.status(),'unavailable');await h.submit();assert.equal(h.state.writes.length,2);
 });
@@ -86,7 +86,7 @@ test('intercity delivery stores the route fee before an authentication delay',as
   assert.equal(h.state.writes[0].priceAmount,4225);assert.equal(h.state.writes[0].priceText,displayed.priceText);
 });
 test('delivery commission uses saved final fee and individually configured rate including zero, excluding goods',async()=>{
-  const h=harness();h.adjust(select({modeledCars:2,holiday:true}));h.update();await h.submit();
+  const h=harness();h.adjust(select({modeledCars:2,holiday:true}));await h.update();await h.submit();
   const order=h.state.writes[0];assert.equal(order.priceAmount,3980);assert.match(order.priceText,/модель/);
   for (const rate of [0,5,20,27,100]) {
     const driver={commissionRate:rate,balance:0,debtMode:'unlimited',debtLimit:0};

@@ -1131,6 +1131,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
   });
   $('bookingSearchInput').addEventListener('input', () => {
+    clearTimeout(searchSuggestTimer);
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();

@@ -748,7 +748,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   async function suggestCities() {
     const input = $('bookingSearchCity');
     const raw = input.value.trim();
-    if (raw.length < 1) {
+    // Wait until the customer has entered at least three characters.
+    // This keeps the list useful and avoids unnecessary Photon requests.
+    if (raw.length < 3) {
       hideCitySuggestions();
       return;
     }
@@ -757,8 +759,6 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const list = $('bookingCityList');
     const names = Array.from(list.options).map(option => option.value);
     showCitySuggestions(names);
-
-    if (raw.length < 2) return;
 
     const results = await geocoder.search(normalizeCity(raw)).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;

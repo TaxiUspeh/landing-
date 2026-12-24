@@ -459,7 +459,7 @@ const firestoreIndexes = JSON.parse(await readFile('firestore.indexes.json', 'ut
 for (const expected of ['describeSubmissionFailure', 'submissionFailureLabel', 'submissionFailureMessage']) {
   if (!clientOrders.includes(expected)) failures.push('client-orders.js: missing submission diagnostics ' + expected);
 }
-for (const expected of ["'permission-denied'", "'unavailable'", "'deadline-exceeded'"]) {
+for (const expected of ["'permission-denied'", 'unavailable:', "'deadline-exceeded'"]) {
   if (!orderSubmissionDiagnostics.includes(expected)) failures.push('order-submission-diagnostics.js: missing Firebase error mapping ' + expected);
 }
 for (const expected of ["cancelledBy: 'client'", "cancellationRequestedBy: 'client'"]) {

@@ -31,6 +31,16 @@ function fixture({ timeout = 15000 } = {}) {
     dom.window.Notification = permission;
     Object.defineProperty(dom.window, 'isSecureContext', { value: true });
     const registration = {
+        active: {
+            postMessage: (message, ports) => {
+                if (message?.type !== 'TAXI_USPEH_GET_MESSAGING_STATUS') return;
+                ports?.[0]?.postMessage(fail.workerStatus
+                    ? { type: 'TAXI_USPEH_MESSAGING_STATUS', ready: false, error: 'push/worker-messaging-unavailable' }
+                    : { type: 'TAXI_USPEH_MESSAGING_STATUS', ready: true, error: '' });
+            }
+        },
+        installing: null,
+        update: async () => { calls.push('worker-update'); },
         pushManager: { getSubscription: async () => endpoint ? { unsubscribe: async () => { calls.push('unsubscribe'); endpoint = ''; return true; } } : null },
         showNotification: async (...args) => messages.push(args)
     };
@@ -45,6 +55,12 @@ function fixture({ timeout = 15000 } = {}) {
         ...finance, ...categories, ...auction, initDriverCabinet, orderTimeInfo, normalizeCity, priceDescription,
         window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
         localStorage: dom.window.localStorage, Notification: permission, atob, URLSearchParams,
+        MessageChannel: class {
+            constructor() {
+                this.port1 = { onmessage: null, close() {} };
+                this.port2 = { postMessage: data => queueMicrotask(() => this.port1.onmessage?.({ data })), close() {} };
+            }
+        },
         console: { warn: (...args) => calls.push(['warn', ...args]), error: (...args) => calls.push(['error', ...args]), log() {} },
         setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {}, requestAnimationFrame: callback => callback(),
         app: {}, auth: {}, db: {}, googleProvider: {},
@@ -171,13 +187,14 @@ function fixture({ timeout = 15000 } = {}) {
 // Missing/invalid keys, denied permission, worker failure, and token failure are distinguished.
 for (const [kind, expected] of [
     ['missing', 'not_configured'], ['invalid', 'ключ Web Push'], ['denied', 'denied'],
-    ['worker', 'фоновый обработчик'], ['token', 'регистрация в Firebase']
+    ['worker', 'фоновый обработчик'], ['workerStatus', 'фоновый обработчик'], ['token', 'регистрация в Firebase']
 ]) {
     const f = fixture();
     if (kind === 'missing') f.settings.webPushVapidKey = '';
     if (kind === 'invalid') f.settings.webPushVapidKey = 'copied incorrectly';
     if (kind === 'denied') f.permission.permission = 'denied';
     if (kind === 'worker' || kind === 'token') f.fail[kind] = Object.assign(new Error('private'), { code: 'messaging/test-error' });
+    if (kind === 'workerStatus') f.fail.workerStatus = true;
     await f.run('enableDriverPushSubscription()');
     if (['missing', 'denied'].includes(kind)) assert.equal(f.run('driverPushState'), expected);
     else assert.ok(f.get('driver-order-alerts-diagnostic').textContent.includes(expected));

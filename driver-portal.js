@@ -348,6 +348,58 @@ function pushTimeout(promise) {
     ]).finally(() => clearTimeout(timer));
 }
 
+async function waitForDriverServiceWorkerActivation(registration) {
+    const installing = registration?.installing;
+    if (!installing) return;
+    await new Promise((resolve, reject) => {
+        const onStateChange = () => {
+            if (installing.state === 'activated') {
+                installing.removeEventListener('statechange', onStateChange);
+                resolve();
+            } else if (installing.state === 'redundant') {
+                installing.removeEventListener('statechange', onStateChange);
+                reject(Object.assign(new Error('Service worker update failed'), { code: 'push/worker-update-failed' }));
+            }
+        };
+        installing.addEventListener('statechange', onStateChange);
+        onStateChange();
+    });
+}
+
+async function verifyDriverMessagingWorker(registration) {
+    const worker = registration?.active;
+    if (!worker) throw Object.assign(new Error('Active service worker is unavailable'), { code: 'push/worker-inactive' });
+    if (typeof MessageChannel !== 'function') {
+        throw Object.assign(new Error('Service worker status check is unsupported'), { code: 'push/worker-status-unsupported' });
+    }
+    return new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => {
+            channel.port1.close();
+            reject(Object.assign(new Error('Service worker status check timed out'), { code: 'push/worker-status-timeout' }));
+        }, 5000);
+        channel.port1.onmessage = event => {
+            clearTimeout(timer);
+            channel.port1.close();
+            const status = event.data;
+            if (status?.type === 'TAXI_USPEH_MESSAGING_STATUS' && status.ready === true) {
+                resolve(true);
+                return;
+            }
+            reject(Object.assign(new Error('Firebase background messaging is unavailable'), {
+                code: status?.error || 'push/worker-messaging-unavailable'
+            }));
+        };
+        try {
+            worker.postMessage({ type: 'TAXI_USPEH_GET_MESSAGING_STATUS' }, [channel.port2]);
+        } catch (error) {
+            clearTimeout(timer);
+            channel.port1.close();
+            reject(Object.assign(error, { code: 'push/worker-status-failed' }));
+        }
+    });
+}
+
 function safePushErrorCode(error) {
     const code = typeof error?.code === 'string' ? error.code : String(error?.name || 'unknown');
     // Firebase messages can contain tokens/endpoints. Only expose bounded codes.
@@ -369,7 +421,7 @@ function setDriverPushState(state, diagnostic = '') {
 
 function showDriverPushError(stage, error) {
     const code = safePushErrorCode(error);
-    setDriverPushState('error', `Этап: ${DRIVER_PUSH_STAGES[stage] || stage}. Код: ${code}. Версия: 59.`);
+    setDriverPushState('error', `Этап: ${DRIVER_PUSH_STAGES[stage] || stage}. Код: ${code}. Версия: 60.`);
     console.warn('Подключение пушей:', stage, code);
 }
 
@@ -432,8 +484,12 @@ async function enableDriverPushSubscription({ requestPermission = false, refresh
             throw Object.assign(new Error('Invalid Web Push public key'), { code: 'push/invalid-vapid-key' });
         }
         const registration = await runStage('worker', async () => {
-            await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
-            return navigator.serviceWorker.ready;
+            const registered = await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
+            await registered.update();
+            await waitForDriverServiceWorkerActivation(registered);
+            const readyRegistration = await navigator.serviceWorker.ready;
+            await verifyDriverMessagingWorker(readyRegistration);
+            return readyRegistration;
         });
         const binding = `${identity}:${driverPushVapidKey}`;
         if (refresh || readDriverPushBinding() !== binding) {

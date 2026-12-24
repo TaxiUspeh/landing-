@@ -2,13 +2,12 @@ import { BELOUSOVKA_ADDRESS_CATALOG } from "../data/belousovka-catalog.js";
 
 const CENTER = { lat: 50.13003, lon: 82.51906 };
 const RADIUS_METERS = 5500;
-const ENDPOINTS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter"
-];
+// One endpoint and one sequential request: do not distribute load across public instances.
+const ENDPOINT = "https://overpass-api.de/api/interpreter";
+const USER_AGENT = "TaxiUspeh-OSM-Audit/1.1 (+https://github.com/TaxiUspeh/landing-)";
 
 function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return String(value).replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
 }
 
 const names = [...new Set(
@@ -25,42 +24,62 @@ const namePattern = `^(?:${names.map(escapeRegex).join("|")})$`;
 const query = `[out:json][timeout:120];
 (
   way(around:${RADIUS_METERS},${CENTER.lat},${CENTER.lon})["highway"]["name"];
-  nwr(around:${RADIUS_METERS},${CENTER.lat},${CENTER.lon})[~"^addr:"~"."]; 
+  nwr(around:${RADIUS_METERS},${CENTER.lat},${CENTER.lon})[~"^addr:"~"."];
   nwr(around:${RADIUS_METERS},${CENTER.lat},${CENTER.lon})["name"~${JSON.stringify(namePattern)},i];
   nwr(around:${RADIUS_METERS},${CENTER.lat},${CENTER.lon})["name:ru"~${JSON.stringify(namePattern)},i];
 );
 out tags center geom;
 `;
 
-async function request(endpoint) {
+function emitError(error, status = null, retryAfter = null) {
+  console.log(JSON.stringify({
+    ok: false,
+    source: "OpenStreetMap via Overpass API",
+    endpoint: ENDPOINT,
+    status,
+    retryAfter,
+    error: String(error),
+    guidance: status === 429 || status === 406
+      ? "Не повторяйте запрос немедленно. Выдержите не менее 30 секунд; при повторном отказе остановитесь и не переключайтесь между серверами для обхода ограничения."
+      : "Проверьте сообщение сервера и повторите только после устранения причины."
+  }, null, 2));
+  process.exitCode = 1;
+}
+
+async function request() {
   const startedAt = Date.now();
-  const response = await fetch(endpoint, {
+  const response = await fetch(ENDPOINT, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    headers: {
+      "User-Agent": USER_AGENT,
+      "Accept": "application/json",
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+    },
     body: new URLSearchParams({ data: query }),
     signal: AbortSignal.timeout(135_000)
   });
   const elapsedMs = Date.now() - startedAt;
-  if (!response.ok) throw new Error(`${endpoint}: HTTP ${response.status} after ${elapsedMs} ms`);
-  const payload = await response.json();
-  return { payload, elapsedMs, endpoint };
-}
+  const body = await response.text();
 
-const errors = [];
-let result = null;
-for (const endpoint of ENDPOINTS) {
-  try {
-    result = await request(endpoint);
-    break;
-  } catch (error) {
-    errors.push(error.message);
+  if (!response.ok) {
+    const detail = body.replace(/\\s+/g, " ").slice(0, 500);
+    const error = `HTTP ${response.status} after ${elapsedMs} ms${detail ? `: ${detail}` : ""}`;
+    emitError(error, response.status, response.headers.get("retry-after"));
+    return null;
   }
+
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    emitError(`Сервер вернул не JSON после ${elapsedMs} ms: ${body.slice(0, 500)}`);
+    return null;
+  }
+  return { payload, elapsedMs };
 }
 
-if (!result) {
-  console.error("Не удалось получить данные Overpass:", errors.join(" | "));
-  process.exitCode = 1;
-} else {
+const result = await request();
+if (result) {
   const unique = new Map();
   for (const element of result.payload.elements || []) {
     unique.set(`${element.type}/${element.id}`, element);
@@ -85,9 +104,10 @@ if (!result) {
   });
 
   console.log(JSON.stringify({
+    ok: true,
     source: "OpenStreetMap via Overpass API",
     retrievedAt: new Date().toISOString(),
-    endpoint: result.endpoint,
+    endpoint: ENDPOINT,
     requestDurationMs: result.elapsedMs,
     queryCenter: CENTER,
     radiusMeters: RADIUS_METERS,
@@ -106,7 +126,6 @@ if (!result) {
       "Road ways must retain their full geometry; do not replace a road with its center.",
       "Every imported feature requires OSM ID, tag review, locality verification and duplicate review."
     ],
-    errorsFromEarlierEndpoints: errors,
     elements
   }, null, 2));
 }

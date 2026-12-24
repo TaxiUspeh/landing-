@@ -664,7 +664,6 @@ for (const expected of [
   "{ document: 'orders/{orderId}', retry: true, timeoutSeconds: 60 }",
   "collection('driverPushTokens')",
   "where('enabled', '==', true)",
-  'registration-token-not-registered',
   'createNewOrderPushHandler'
 ]) {
   if (!driverPushFunctions.includes(expected)) failures.push('functions/index.js: missing ' + expected);
@@ -678,6 +677,10 @@ for (const expected of [
   "TTL: '300'"
 ]) {
   if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
+}
+const pushTokenCleanup = await readFile('functions/push-token-cleanup.cjs', 'utf8');
+for (const expected of ['messaging/registration-token-not-registered', 'runTransaction', 'transaction.delete']) {
+  if (!pushTokenCleanup.includes(expected)) failures.push('functions/push-token-cleanup.cjs: missing ' + expected);
 }
 const carpoolBookingPush = await readFile('functions/carpool-booking-push.cjs', 'utf8');
 for (const expected of [

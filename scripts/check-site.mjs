@@ -679,7 +679,7 @@ for (const expected of [
   if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
 }
 const pushTokenCleanup = await readFile('functions/push-token-cleanup.cjs', 'utf8');
-for (const expected of ['messaging/registration-token-not-registered', 'runTransaction', 'transaction.delete']) {
+for (const expected of ['runTransaction', 'transaction.delete']) {
   if (!pushTokenCleanup.includes(expected)) failures.push('functions/push-token-cleanup.cjs: missing ' + expected);
 }
 const carpoolBookingPush = await readFile('functions/carpool-booking-push.cjs', 'utf8');

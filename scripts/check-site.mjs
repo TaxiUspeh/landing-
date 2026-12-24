@@ -439,9 +439,9 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs', 'functions/carpool-booking-push.cjs', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs']) {
+for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs', 'functions/carpool-booking-push.cjs']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
@@ -678,6 +678,15 @@ for (const expected of [
   "TTL: '300'"
 ]) {
   if (!newOrderPushFunctions.includes(expected)) failures.push('functions/new-order-push.js: missing ' + expected);
+}
+const carpoolBookingPush = await readFile('functions/carpool-booking-push.cjs', 'utf8');
+for (const expected of [
+  'driverPushDeliveries',
+  'sendEachForMulticast',
+  'removeInvalidPushSubscription',
+  'Carpool booking push temporarily unavailable'
+]) {
+  if (!carpoolBookingPush.includes(expected)) failures.push('functions/carpool-booking-push.cjs: missing ' + expected);
 }
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');

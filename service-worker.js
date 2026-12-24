@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v136-unified-release-candidate';
+const CACHE_NAME = 'taxi-uspeh-v137-unified-release-candidate';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -51,7 +51,7 @@ const APP_SHELL = [
   './data/belousovka-catalog.js?v=2',
   './taxi-pricing.js?v=82',
   './pricing-adjustments.js?v=63',
-  './delivery-pricing.js?v=81',
+  './delivery-pricing.js?v=82',
   './client-orders.js?v=92',
   './pending-submission.js?v=1',
   './order-submission-diagnostics.js?v=1',

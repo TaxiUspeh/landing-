@@ -242,7 +242,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=88"',
+  'src="./driver-portal.js?v=89"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -335,6 +335,8 @@ const serviceWorker = await readFile('service-worker.js', 'utf8');
 const tailwindStyles = await readFile('styles/tailwind.css', 'utf8');
 const tailwindConfig = await readFile('tailwind.config.cjs', 'utf8');
 const holidayCalendar = await readFile('holiday-calendar.js', 'utf8');
+const serviceWorkerSource = await readFile('service-worker.js', 'utf8');
+const driverPortalSource = await readFile('driver-portal.js', 'utf8');
 const dispatcherQuickSearchHtml = await readFile('dispatcher.html', 'utf8');
 const dispatcherQuickSearchScript = await readFile('dispatcher.js', 'utf8');
 const cacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'taxi-uspeh-v(\d+)-/)?.[1] || 0);
@@ -342,6 +344,12 @@ if (cacheVersion <= 88) failures.push('service-worker.js: classifieds cache vers
 if (!serviceWorker.includes("'./holiday-calendar.js'")) failures.push('service-worker.js: holiday calendar is missing from the app shell');
 if (!serviceWorker.includes("'./styles/tailwind.css'")) failures.push('service-worker.js: local Tailwind stylesheet is missing from the app shell');
 if (!serviceWorker.includes("addEventListener('notificationclick'")) failures.push('service-worker.js: notification clicks do not open the app');
+for (const expected of ['messagingWorkerReady', 'initializeFirebaseMessaging()', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS']) {
+  if (!serviceWorkerSource.includes(expected)) failures.push('service-worker.js: Firebase Messaging readiness handshake is missing ' + expected);
+}
+for (const expected of ['waitForDriverServiceWorkerActivation', 'await registered.update()', 'verifyDriverMessagingWorker', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS', 'new MessageChannel()']) {
+  if (!driverPortalSource.includes(expected)) failures.push('driver-portal.js: push worker readiness verification is missing ' + expected);
+}
 if (/taxi-uspeh-v(?:[1-9]|[1-3][0-9]|4[0-5])(?:-|')/.test(serviceWorker)) failures.push('service-worker.js: stale cache name remains');
 if (tailwindStyles.length < 50000) failures.push('styles/tailwind.css: compiled stylesheet is unexpectedly small');
 for (const expected of ['.bg-app-green', '.text-app-gold', '.bg-grill-dark', '.text-grill-accent']) {
@@ -373,7 +381,7 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=88'",
+  "'./driver-portal.js?v=89'",
   "'./driver-order-recovery.js?v=2'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",
@@ -441,7 +449,7 @@ for (const [name, appManifest, expectedStart] of [
 }
 for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'service-worker.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }

@@ -874,14 +874,16 @@ function showPendingSubmission(record) {
 
     retryButton.onclick = async () => {
         for (const button of [checkButton, retryButton, removeButton]) button.disabled = true;
+        let stage = 'status-check';
         try {
             const status = await checkServer();
             if (status === 'missing') {
+                stage = 'firestore-transaction';
                 await commitPendingSubmission(record);
                 startOrderWatch(record.id);
             }
         } catch (error) {
-            showError(error);
+            showError(error, stage);
         } finally {
             if (pendingSubmission()?.id === record.id) {
                 for (const button of [checkButton, retryButton, removeButton]) button.disabled = false;

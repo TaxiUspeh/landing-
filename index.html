@@ -2419,13 +2419,13 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=106";
+        import { initBookingScreen } from "./booking-screen.js?v=108";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=90";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
-        import { createDeliveryPricing } from "./delivery-pricing.js?v=79";
-        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=80";
+        import { createDeliveryPricing } from "./delivery-pricing.js?v=81";
+        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=82";
         import { initClientHome } from "./client-home.js?v=85";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2453,9 +2453,7 @@
                 }
             },
             DELIVERY: {
-                BASE_PRICE: 1200,
-                BASE_DISTANCE_KM: 3,
-                PRICE_PER_KM: 200
+                SERVICE_FEE: 1200
             },
             CARGO: {
                 HOURLY_RATE: 6000,
@@ -2497,6 +2495,7 @@
         let orderDestination = 'whatsapp';
         let priceMultiplier = 1;
         let pricingAdjustment = null;
+        window.getCurrentPriceAdjustment = () => pricingAdjustment;
         let pricingCheckRevision = 0;
         
         let isLuckyDiscount = false;
@@ -3696,7 +3695,10 @@
         }
 
         const deliveryPricing = createDeliveryPricing({
-            tariff: CONFIG.DELIVERY,
+            taxiTariff: CONFIG.TAXI,
+            isIntercityRoute: isIntercityTaxiRoute,
+            publishedFare: points => publishedRouteFare(points, INTERCITY_RATES),
+            deliveryFee: CONFIG.DELIVERY.SERVICE_FEE,
             readInput: () => ({ points: window.bookingScreen?.deliveryRoutePoints?.() || [], adjustment: pricingAdjustment }),
             locate: getCoordinates,
             readCars: () => (window.carMarkers || []).map(car => ({lat:car.lat,lon:car.lng})),

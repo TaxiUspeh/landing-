@@ -336,6 +336,7 @@ const tailwindStyles = await readFile('styles/tailwind.css', 'utf8');
 const tailwindConfig = await readFile('tailwind.config.cjs', 'utf8');
 const holidayCalendar = await readFile('holiday-calendar.js', 'utf8');
 const serviceWorkerSource = await readFile('service-worker.js', 'utf8');
+const driverPortalSource = await readFile('driver-portal.js', 'utf8');
 const dispatcherQuickSearchHtml = await readFile('dispatcher.html', 'utf8');
 const dispatcherQuickSearchScript = await readFile('dispatcher.js', 'utf8');
 const cacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'taxi-uspeh-v(\d+)-/)?.[1] || 0);
@@ -347,7 +348,7 @@ for (const expected of ['messagingWorkerReady', 'initializeFirebaseMessaging()',
   if (!serviceWorkerSource.includes(expected)) failures.push('service-worker.js: Firebase Messaging readiness handshake is missing ' + expected);
 }
 for (const expected of ['waitForDriverServiceWorkerActivation', 'await registered.update()', 'verifyDriverMessagingWorker', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS', 'new MessageChannel()']) {
-  if (!driverPortal.includes(expected)) failures.push('driver-portal.js: push worker readiness verification is missing ' + expected);
+  if (!driverPortalSource.includes(expected)) failures.push('driver-portal.js: push worker readiness verification is missing ' + expected);
 }
 if (/taxi-uspeh-v(?:[1-9]|[1-3][0-9]|4[0-5])(?:-|')/.test(serviceWorker)) failures.push('service-worker.js: stale cache name remains');
 if (tailwindStyles.length < 50000) failures.push('styles/tailwind.css: compiled stylesheet is unexpectedly small');

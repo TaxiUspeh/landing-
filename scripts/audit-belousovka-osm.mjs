@@ -6,9 +6,9 @@ const RADIUS_METERS = 5500;
 const ENDPOINT = "https://overpass-api.de/api/interpreter";
 const USER_AGENT = "TaxiUspeh-OSM-Audit/1.1 (+https://github.com/TaxiUspeh/landing-)";
 
-const REGEX_SPECIAL = new Set("\\\\^$.*+?()[]{}|".split(""));
+const REGEX_SPECIAL = new Set("\\^$.*+?()[]{}|".split(""));
 
-function escapeRegex(value) {
+  return [...String(value)].map(char => REGEX_SPECIAL.has(char) ? `\\${char}` : char).join("");
   return [...String(value)].map(char => REGEX_SPECIAL.has(char) ? `\\\\${char}` : char).join("");
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v130-order-submission-diagnostics';
+const CACHE_NAME = 'taxi-uspeh-v135-integrated-release-candidate';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -60,7 +60,7 @@ const APP_SHELL = [
   './drivers.html',
   './drivers.webmanifest',
   './driver-install.js?v=61',
-  './driver-portal.js?v=88',
+  './driver-portal.js?v=89',
   './driver-order-recovery.js?v=2',
   './order-time.js?v=71',
   './driver-cabinet.js?v=79',
@@ -147,44 +147,72 @@ self.addEventListener('notificationclick', event => {
 
 // FCM использует этот уже зарегистрированный PWA service worker. В пуш не кладём
 // адрес или телефон клиента: водитель увидит детали только после входа в кабинет.
-try {
-  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
-  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
-  firebase.initializeApp({
-    apiKey: 'AIzaSyDD9akfhmRpCwyWBRx1FJd-2mSjoItLLjE',
-    authDomain: 'taxiuspeh-76d55.firebaseapp.com',
-    projectId: 'taxiuspeh-76d55',
-    storageBucket: 'taxiuspeh-76d55.firebasestorage.app',
-    messagingSenderId: '678422371368',
-    appId: '1:678422371368:web:64c7b4b48c102b3efda91d'
-  });
-  const messaging = firebase.messaging();
-  messaging.onBackgroundMessage(async payload => {
-    // FCM already displays notification payloads (including console test messages).
-    if (payload?.notification) return;
-    const data = payload?.data || {};
-    const url = data.url || './drivers.html#driver-online-orders';
-    const tag = data.type === 'push_test' ? 'taxi-uspeh-push-test' : data.orderId ? `taxi-uspeh-order-${data.orderId}` : 'taxi-uspeh-order';
-    if (data.type === 'passenger_request') {
-      const age = Date.now() - Number(data.createdAt);
-      if (!Number.isFinite(age) || age < -60000 || age > 300000) return;
+let messagingWorkerReady = false;
+let messagingWorkerError = 'push/worker-messaging-unavailable';
+
+function initializeFirebaseMessaging() {
+  if (messagingWorkerReady) return true;
+  try {
+    importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+    importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
+    if (!firebase.apps?.length) {
+      firebase.initializeApp({
+        apiKey: 'AIzaSyDD9akfhmRpCwyWBRx1FJd-2mSjoItLLjE',
+        authDomain: 'taxiuspeh-76d55.firebaseapp.com',
+        projectId: 'taxiuspeh-76d55',
+        storageBucket: 'taxiuspeh-76d55.firebasestorage.app',
+        messagingSenderId: '678422371368',
+        appId: '1:678422371368:web:64c7b4b48c102b3efda91d'
+      });
     }
-    if (data.type === 'new_order' || data.type === 'passenger_request') {
-      // The open cabinet or another delivery path may already have shown this alert.
-      try {
-        if ((await self.registration.getNotifications({ tag })).length) return;
-      } catch { /* Notification replacement still uses the same tag. */ }
-    }
-    return self.registration.showNotification(data.title || 'Новый онлайн-заказ', {
-      body: data.body || 'Откройте кабинет, чтобы посмотреть маршрут и цену.',
-      icon: './pwa-icon-512x512.png',
-      badge: './favicon-192x192.png',
-      tag,
-      renotify: data.type !== 'passenger_request',
-      vibrate: [180, 90, 180],
-      data: { url }
+    const messaging = firebase.messaging();
+    messaging.onBackgroundMessage(async payload => {
+      // FCM already displays notification payloads (including console test messages).
+      if (payload?.notification) return;
+      const data = payload?.data || {};
+      const url = data.url || './drivers.html#driver-online-orders';
+      const tag = data.type === 'push_test' ? 'taxi-uspeh-push-test' : data.orderId ? `taxi-uspeh-order-${data.orderId}` : 'taxi-uspeh-order';
+      if (data.type === 'passenger_request') {
+        const age = Date.now() - Number(data.createdAt);
+        if (!Number.isFinite(age) || age < -60000 || age > 300000) return;
+      }
+      if (data.type === 'new_order' || data.type === 'passenger_request') {
+        // The open cabinet or another delivery path may already have shown this alert.
+        try {
+          if ((await self.registration.getNotifications({ tag })).length) return;
+        } catch { /* Notification replacement still uses the same tag. */ }
+      }
+      return self.registration.showNotification(data.title || 'Новый онлайн-заказ', {
+        body: data.body || 'Откройте кабинет, чтобы посмотреть маршрут и цену.',
+        icon: './pwa-icon-512x512.png',
+        badge: './favicon-192x192.png',
+        tag,
+        renotify: data.type !== 'passenger_request',
+        vibrate: [180, 90, 180],
+        data: { url }
+      });
     });
-  });
-} catch (error) {
-  console.warn('Firebase Messaging недоступен в service worker:', error.message);
+    messagingWorkerReady = true;
+    messagingWorkerError = '';
+    return true;
+  } catch (error) {
+    messagingWorkerReady = false;
+    messagingWorkerError = 'push/worker-messaging-unavailable';
+    console.warn('Firebase Messaging недоступен в service worker:', error.message);
+    return false;
+  }
 }
+
+initializeFirebaseMessaging();
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'TAXI_USPEH_GET_MESSAGING_STATUS') return;
+  // If the SDK failed during a transient network error at worker startup, retry
+  // initialization when the driver explicitly reconnects notifications.
+  if (!messagingWorkerReady) initializeFirebaseMessaging();
+  event.ports?.[0]?.postMessage({
+    type: 'TAXI_USPEH_MESSAGING_STATUS',
+    ready: messagingWorkerReady,
+    error: messagingWorkerError
+  });
+});

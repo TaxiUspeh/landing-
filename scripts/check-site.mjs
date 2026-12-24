@@ -439,9 +439,9 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js', 'functions/push-token-cleanup.cjs']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }

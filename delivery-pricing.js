@@ -1,5 +1,6 @@
-import { normalizeCity } from './booking-core.js?v=78';
-import { deliveryQuote } from './pricing-adjustments.js?v=63';
+import { normalizeCity } from './booking-core.js?v=90';
+import { adjustmentText } from './pricing-adjustments.js?v=63';
+import { distanceFare } from './taxi-pricing.js?v=82';
 
 export function deliveryCityKey(city) {
   const value = normalizeCity(city).toLocaleLowerCase('ru-RU').replace(/^(?:село|с\.|деревня|д\.)\s+/u, '');
@@ -29,26 +30,63 @@ export function randomMapCar(cars, random = Math.random) {
 }
 export const isLocalDelivery = points => validPoints(points) && points.every(point => point.city.trim() && deliveryCityKey(point.city) === deliveryCityKey(points[0].city));
 
-export function deliveryRouteQuote(points, meters, tariff, adjustment, { allowUnknownOriginCity = false } = {}) {
-  if (!validPoints(points, allowUnknownOriginCity)) return null;
-  const local = isLocalDelivery(points);
-  if (!local && (!Number.isFinite(meters) || meters <= 0)) return null;
-  const extraKm = local ? 0 : Math.max(0, meters / 1000 - tariff.BASE_DISTANCE_KM);
-  const baseAmount = tariff.BASE_PRICE + extraKm * tariff.PRICE_PER_KM;
-  const quote = deliveryQuote(baseAmount, adjustment);
-  if (!quote) return null;
+/** Uses the existing taxi/intercity route tariff and adds the fixed delivery fee once. */
+export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
+  isIntercityRoute = null, publishedFare = null, deliveryFee = 1200
+} = {}) {
+  if (!validPoints(points) || !Number.isSafeInteger(deliveryFee) || deliveryFee < 0
+      || !adjustment || !Number.isFinite(adjustment.multiplier) || adjustment.multiplier < 1) return null;
+  const local = isIntercityRoute ? !isIntercityRoute(points) : isLocalDelivery(points);
   const number = value => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-  const distanceText = local ? '' : `≈ ${number(meters / 1000)} км по дороге`;
-  const formula = local ? `В пределах одного населённого пункта — ${tariff.BASE_PRICE} ₸.`
-    : `${distanceText}. База ${tariff.BASE_PRICE} ₸ включает первые ${tariff.BASE_DISTANCE_KM} км; далее ${tariff.PRICE_PER_KM} ₸/км, включая неполный километр.`;
-  return { ...quote, local, distanceMeters: local ? null : meters, baseAmount, distanceText,
-    calculation: `${formula} После применения одного коэффициента итог округляется вверх до 50 ₸.` };
+
+  if (Number.isFinite(meters) && meters > 0) {
+    const routeBaseAmount = distanceFare(meters, taxiTariff, 1, !local);
+    const priceAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local, deliveryFee);
+    if (routeBaseAmount === null || priceAmount === null) return null;
+    const baseAmount = routeBaseAmount + deliveryFee;
+    if (!Number.isSafeInteger(priceAmount) || priceAmount <= 0 || priceAmount > 10000000) return null;
+    const distanceText = `≈ ${number(meters / 1000)} км по дороге`;
+    const reason = adjustmentText(adjustment);
+    const routeAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local);
+    return {
+      priceAmount, priceMin: priceAmount, priceMax: priceAmount,
+      amountText: `${priceAmount.toLocaleString('ru-RU')} ₸`,
+      priceText: `${priceAmount.toLocaleString('ru-RU')} ₸ · ${reason}`,
+      reason, local, distanceMeters: meters, baseAmount, routeAmount, deliveryFee,
+      distanceText,
+      calculation: `${distanceText}. Базовая стоимость маршрута: ${routeBaseAmount.toLocaleString('ru-RU')} ₸ + работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸ = ${baseAmount.toLocaleString('ru-RU')} ₸. Коэффициент ${adjustment.multiplier} применён ко всей сумме.`
+    };
+  }
+
+  if (!local && typeof publishedFare === 'function') {
+    const referenceFare = publishedFare(points);
+    if (!referenceFare || !Number.isInteger(referenceFare.min) || referenceFare.min <= 0
+        || !Number.isInteger(referenceFare.max) || referenceFare.max < referenceFare.min) return null;
+    const routeMin = referenceFare.min;
+    const routeMax = referenceFare.max;
+    const priceMin = Math.ceil((routeMin + deliveryFee) * adjustment.multiplier / 50) * 50;
+    const priceMax = Math.ceil((routeMax + deliveryFee) * adjustment.multiplier / 50) * 50;
+    if (!Number.isSafeInteger(priceMax) || priceMax > 10000000) return null;
+    const amountText = priceMin === priceMax
+      ? `${priceMax.toLocaleString('ru-RU')} ₸`
+      : `${priceMin.toLocaleString('ru-RU')}–${priceMax.toLocaleString('ru-RU')} ₸`;
+    const reason = adjustmentText(adjustment);
+    return {
+      priceAmount: priceMax, priceMin, priceMax, amountText,
+      priceText: `${amountText} · ${reason}`, reason, local: false,
+      distanceMeters: null, baseAmount: routeMax + deliveryFee, routeAmount: routeMax, deliveryFee,
+      distanceText: '',
+      calculation: `Маршрут не построен. Использован справочник междугородних тарифов: ${referenceFare.routeLabel}. К стоимости маршрута добавлена работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸; коэффициент применён ко всей сумме.`,
+      calculationType: 'published'
+    };
+  }
+  return null;
 }
 
 // Keep route and tariff input snapshots separate from asynchronous geocoding.
-// A late route cannot replace a newer quote or change a submitted order's price.
-export function createDeliveryPricing({ tariff, readInput, locate, routeDistance, onChange,
+export function createDeliveryPricing({ taxiTariff, tariff = taxiTariff, readInput, locate, routeDistance, onChange,
   readCars = () => [], locateCarCity = async () => null, random = Math.random,
+  isIntercityRoute = null, publishedFare = null, deliveryFee = 1200,
   wait = () => new Promise(resolve => setTimeout(resolve, 350)), timeoutMs = 10000 }) {
   let state = 'incomplete', quote = null, key = '', revision = 0, pending = null, timeoutId = null;
   let selectedCar = null;
@@ -105,53 +143,41 @@ export function createDeliveryPricing({ tariff, readInput, locate, routeDistance
       }, timeoutMs);
       return Promise.resolve();
     }
-    if (!fromCar && isLocalDelivery(data.points)) {
-      const result = deliveryRouteQuote(data.points,null,tariff,data.adjustment);
-      publish(result ? 'ready' : 'unavailable',result);
-      return Promise.resolve();
-    }
     publish('pending');
     timeoutId = setTimeout(() => {
       if (revision !== requestId || state !== 'pending') return;
-      revision += 1;
-      pending = null;
-      timeoutId = null;
-      publish('unavailable');
+      revision += 1; pending = null; timeoutId = null; publish('unavailable');
     }, timeoutMs);
     pending = (async () => {
       try {
-      await wait();
-      if (revision !== requestId) return;
-      let points = data.points;
-      if (fromCar) {
-        try {
-          // Pin one randomly selected position, including across tariff changes and
-          // missing pickup -> any store. Map animation must not silently reprice it.
-          if (!selectedCar) {
-            const car = randomMapCar(readCars(),random);
-            if (car) selectedCar = { ...car, city: null };
+        await wait();
+        if (revision !== requestId) return;
+        let points = data.points;
+        if (fromCar) {
+          try {
+            if (!selectedCar) {
+              const car = randomMapCar(readCars(),random);
+              if (car) selectedCar = { ...car, city: null };
+            }
+            const car = selectedCar;
+            const city = car && (car.city || await Promise.resolve().then(() => locateCarCity(car)).catch(() => null));
+            if (revision !== requestId || JSON.stringify(input()) !== nextKey) return;
+            if (!car) { publish('unavailable'); return; }
+            car.city = typeof city === 'string' ? city : '';
+            points = [{...car,address:'Онлайн-машина на карте (модель)'},...points.slice(1)];
+          } catch {
+            if (revision === requestId) publish('unavailable');
+            return;
           }
-          const car = selectedCar;
-          // A car between settlements still has a routable position. Unknown
-          // locality means distance pricing, never an assumed local flat fee.
-          const city = car && (car.city || await Promise.resolve().then(() => locateCarCity(car)).catch(() => null));
-          if (revision !== requestId || JSON.stringify(input()) !== nextKey) return;
-          if (!car) { publish('unavailable'); return; }
-          car.city = typeof city === 'string' ? city : '';
-          points = [{...car,address:'Онлайн-машина на карте (модель)'},...points.slice(1)];
-        } catch {
-          if (revision === requestId) publish('unavailable');
-          return;
         }
-      }
-      const meters = await measure(points);
-      if (revision !== requestId || JSON.stringify(input()) !== nextKey) return;
-      let result = deliveryRouteQuote(points,meters,tariff,data.adjustment,{allowUnknownOriginCity:fromCar});
-      if (fromCar) {
-        result = result && meters !== null ? {...result,preview,anyStore:!preview,origin:points[0],distanceMeters:meters,
-          calculation: `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте (движение смоделировано): ≈ ${(meters/1000).toLocaleString('ru-RU',{maximumFractionDigits:2})} км по дороге. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}` } : null;
-      }
-      publish(result ? (preview ? 'preview' : 'ready') : 'unavailable',result);
+        const meters = await measure(points);
+        if (revision !== requestId || JSON.stringify(input()) !== nextKey) return;
+        let result = deliveryRouteQuote(points,meters,taxiTariff || tariff,data.adjustment,{isIntercityRoute,publishedFare,deliveryFee});
+        if (fromCar) {
+          result = result && meters !== null ? {...result,preview,anyStore:!preview,origin:points[0],distanceMeters:meters,
+            calculation: `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте (движение смоделировано): ≈ ${(meters/1000).toLocaleString('ru-RU',{maximumFractionDigits:2})} км по дороге. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}` } : null;
+        }
+        publish(result ? (preview ? 'preview' : 'ready') : 'unavailable',result);
       } finally {
         if (revision === requestId) { clearTimeout(timeoutId); timeoutId = null; }
       }

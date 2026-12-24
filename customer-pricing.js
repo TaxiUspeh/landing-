@@ -12,6 +12,11 @@ export function priceSettings(value = {}) {
     || config.maximumPrice < Math.max(config.taxiMinimum, config.deliveryMinimum)) throw new Error('Проверьте настройки предложения цены.');
   return config;
 }
+export function adjustedDeliveryMinimum(config, multiplier = 1) {
+  const base = config?.deliveryMinimum ?? DEFAULT_CUSTOMER_PRICING.deliveryMinimum;
+  if (!Number.isSafeInteger(base) || base < 1 || !Number.isFinite(multiplier) || multiplier < 1) return null;
+  return Math.ceil(base * multiplier / 50) * 50;
+}
 export function minimumOffer(service, calculated, config, current = null) {
   if (current !== null) return current + config.minimumIncrease;
   return calculated ?? (service === 'assistance' ? ASSISTANCE_MINIMUM : service === 'soberDriver' ? 3800 : service === 'delivery' ? config.deliveryMinimum : config.taxiMinimum);

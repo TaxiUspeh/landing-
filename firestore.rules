@@ -1192,7 +1192,7 @@ service cloud.firestore {
             && (data.get('routeDistanceMeters', null) == null || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))
             && ((calculated == null && offer == amount && data.pricingType == 'customer_offer_unavailable' && data.calculationType == 'unavailable' && amount >= minimum)
               || (calculated is int && calculated > 0 && calculated <= 10000000 && amount >= calculated
-                && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
+                && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route', 'published']
                 && ((offer == null && amount == calculated && data.pricingType == 'calculated')
                   || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated')))))
             && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))
@@ -1891,7 +1891,7 @@ service cloud.firestore {
             && (data.get('routeDistanceMeters', null) == null || (data.routeDistanceMeters is number && data.routeDistanceMeters >= 0 && data.routeDistanceMeters < 100000000))
             && ((calculated == null && offer == amount && data.pricingType == 'customer_offer_unavailable' && data.calculationType == 'unavailable' && amount >= minimum)
               || (calculated is int && calculated > 0 && calculated <= 10000000 && amount >= calculated
-                && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route']
+                && data.calculationType in ['fixed', 'distance', 'tariff', 'delivery_local', 'delivery_distance', 'sober_route', 'published']
                 && ((offer == null && amount == calculated && data.pricingType == 'calculated')
                   || (offer == amount && data.pricingType == (amount > calculated ? 'customer_offer' : 'calculated')))))
             && (offer == null || (cfg.get('enabled', true) == true && offer <= cfg.get('maximumPrice', 1000000)))

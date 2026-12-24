@@ -89,6 +89,7 @@ exports.carpoolCommand = onCall({ timeoutSeconds: 60 }, carpoolActions.command);
 
 
 const { carpoolBookingMessage, createPassengerRequestPush } = require('./carpool-push.cjs');
+const { removeInvalidPushSubscription } = require('./push-token-cleanup.cjs');
 exports.notifyDriversOfPassengerRequest = onDocumentCreated(
   { document: 'passenger_requests/{requestId}', retry: true, timeoutSeconds: 60 },
   createPassengerRequestPush({ db, messaging: getMessaging(), Timestamp, eligibleSubscriptions: eligibleDriverPushSubscriptions })
@@ -100,7 +101,13 @@ exports.notifyCarpoolBooking = onDocumentWritten({ document: 'carpoolBookings/{b
   const subscriptions = await eligibleDriverPushSubscriptions(after.driverUid);
   for (const group of chunks(subscriptions, 500)) {
     const response = await getMessaging().sendEachForMulticast({ data, tokens: group.map(s => s.data().token), webpush: { headers: { TTL: '300', Urgency: 'high' }, fcmOptions: { link: data.url } } });
-    await Promise.all(response.responses.map((r, i) => !r.success && INVALID_TOKEN_CODES.has(r.error?.code) ? group[i].ref.delete() : null));
+    await Promise.all(response.responses.map((result, i) => {
+      if (!result.success && INVALID_TOKEN_CODES.has(result.error?.code)) {
+        const subscription = group[i];
+        return removeInvalidPushSubscription(db, subscription.ref, subscription.data().token);
+      }
+      return null;
+    }));
     if (response.responses.some(r => !r.success && !INVALID_TOKEN_CODES.has(r.error?.code))) throw new Error('Carpool push temporarily unavailable');
   }
 });

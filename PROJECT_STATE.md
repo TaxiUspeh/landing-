@@ -1862,3 +1862,8 @@
 - Свежий Hosting Preview ещё не создан. Предыдущий Preview не содержит эти последние изменения и не должен использоваться для проверки данного исправления.
 - PR #157 остаётся Draft/open, не merged. Firebase Hosting LIVE, GitHub Pages LIVE, Firestore Rules, Functions и Cloud Run не изменялись.
 - Следующий шаг: создать новый Firebase Hosting Preview из текущей release-ветки и вручную проверить расчёт «Любой магазин» без создания реальных заказов. После проверки обновить статус Preview и решить дальнейшие действия отдельно.
+
+
+- Hosting Preview успешно развёрнут пользователем из ветки `release/2026-12-integrated-candidate`: channel `unified-release-preview-20261224-r2`, URL https://taxiuspeh-76d55--unified-release-preview-20261224-r2-c23geunj.web.app, Firebase version `14c543fb8d525164`, срок действия до 2026-12-31 15:01:02 (по выводу Firebase CLI).
+- Опубликовано 117 файлов; Firebase CLI сообщил `Deploy complete`. Это Hosting Preview, не LIVE-публикация.
+- Следующий шаг: пользовательская проверка в браузере сценария доставки «Любой магазин»; реальные заказы и действия с рабочими водительскими push-токенами не выполнять. После получения результатов зафиксировать их здесь.

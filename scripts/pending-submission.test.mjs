@@ -61,7 +61,7 @@ test('does not replace an unresolved submission with another service or account 
         writes: [{ body: { serviceType: 'delivery' } }]
     }), /предыдущей неподтверждённой заявки/);
     assert.throws(() => createPendingSubmissionRecord({
-        current: record,
+        current: pendingWithWrites,
         id: 'new-order',
         uid: 'client-2',
         writes: [{ body: { serviceType: 'taxi' } }]

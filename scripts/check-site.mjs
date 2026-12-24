@@ -242,7 +242,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=88"',
+  'src="./driver-portal.js?v=89"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -373,7 +373,7 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=88'",
+  "'./driver-portal.js?v=89'",
   "'./driver-order-recovery.js?v=2'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",

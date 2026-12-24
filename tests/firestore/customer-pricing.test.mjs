@@ -86,7 +86,7 @@ try {
   const source=await readFile('../../client-orders.js','utf8');
   const helper=source.slice(source.indexOf('async function commitPendingSubmission(record)'),source.indexOf('const priceControls ='));
   const saved=new Map();
-  const commit=Function('db','auth','doc','runTransaction','serverTimestamp','storeValue','ACTIVE_ORDER_STORAGE_KEY','PENDING_SUBMISSION_KEY',helper+';return commitPendingSubmission;')(client,{currentUser:{uid:'client'}},doc,runTransaction,serverTimestamp,(k,v)=>saved.set(k,v),'active','pending');
+  const commit=Function('db','auth','doc','runTransaction','serverTimestamp','storeValue','ACTIVE_ORDER_STORAGE_KEY','PENDING_SUBMISSION_KEY','persistPendingSubmissionFailure',helper+';return commitPendingSubmission;')(client,{currentUser:{uid:'client'}},doc,runTransaction,serverTimestamp,(k,v)=>saved.set(k,v),'active','pending',()=>({code:'permission-denied',stage:'firestore-transaction',at:'2026-12-24T00:00:00.000Z'}));
   const {createdAt,updatedAt,priceUpdatedAt,...body}=base();
   const record={id:'client_attempt',uid:'client',writes:[{contact:false,body},{contact:true,body:{clientUid:'client',customerName:'Тест',customerPhone:'+77000000000',passengerPhone:''}}]};
   await commit(record);await updateDoc(doc(admin,'orders',record.id),{wishes:'Server already processed this order'});await commit(record);

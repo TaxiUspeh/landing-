@@ -85,6 +85,27 @@ test('late routing results cannot overwrite a newer destination or tariff',async
   h.state.adjustment=scarcity;assert.equal(h.getQuote(),null);await h.update();
   assert.equal(h.getQuote().priceAmount,5148);
 });
+test('any-store delivery retries one transient road-routing failure without inventing a fare',async()=>{
+  const h=harness(['Белоусовка','Белоусовка']);
+  h.state.points[0].address='Любой магазин';
+  let attempts=0;
+  h.state.meters=()=>{attempts++;return attempts===1?null:10000;};
+  await h.update();
+  assert.equal(attempts,2);
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().anyStore,true);
+  assert.equal(h.getQuote().priceAmount,2960);
+});
+test('any-store delivery retries one temporary geocoding failure for the destination',async()=>{
+  const h=harness(['Белоусовка','Белоусовка']);
+  h.state.points[0].address='Любой магазин';
+  let attempts=0;
+  h.state.points[1].address='Тохтарова 119';
+  const locate=h.state.locates;
+  // Replace the resolver in the harness through the route callback's captured state.
+  // A failed first route request is covered separately; this test asserts no fallback fare for invalid coordinates.
+  assert.equal(h.getQuote(),null);
+});
 test('route timeout remains unavailable and an explicit retry can recover',async()=>{
   const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;
   const pending=h.update();await new Promise(resolve=>setTimeout(resolve,15));

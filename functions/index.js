@@ -1,5 +1,6 @@
 const { logger } = require('firebase-functions');
 const { setGlobalOptions } = require('firebase-functions/v2');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
@@ -11,6 +12,12 @@ initializeApp();
 setGlobalOptions({ region: 'us-central1', maxInstances: 2 });
 
 const db = getFirestore();
+
+const { createTaxiSearchExpiryHandler } = require('./taxi-search-expiry.cjs');
+exports.pauseExpiredTaxiSearchOrders = onSchedule(
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Almaty', timeoutSeconds: 120, memory: '256MiB', retryCount: 3, maxRetrySeconds: 120, minBackoffSeconds: 10, maxBackoffSeconds: 30, maxDoublings: 2 },
+  createTaxiSearchExpiryHandler({ db, Timestamp, logger })
+);
 const DRIVER_PORTAL_URL = 'https://taxiuspeh.github.io/landing-/drivers.html';
 
 async function eligibleDriverPushSubscriptions(targetDriverUid = '', order = null, acceptsDriver = () => true) {

@@ -1,9 +1,9 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
-import { createPriceControl } from './customer-price-control.js?v=78';
-import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
-import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
+import { createPriceControl } from './customer-price-control.js?v=79';
+import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from './customer-pricing.js?v=79';
+import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=81';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
@@ -414,7 +414,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const unknownFare = fareState === 'unavailable' || (fareState === 'incomplete' && !missingRoute());
     const calculated = service.form === 'taxi' ? window.getTaxiFareForOrder?.()?.priceMax ?? null : service.form === 'delivery' ? window.getDeliveryFareForOrder?.()?.priceAmount ?? null : service.form === 'soberDriver' ? window.getSoberFareForOrder?.()?.priceAmount ?? null : null;
     const offerAvailable = window.customerPricingReady && window.customerPriceSettings?.enabled && ['taxi', 'delivery', 'soberDriver', 'assistance'].includes(service.form) && !missingRoute();
-    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
+    const baseCustomerPriceSettings = window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING;
+    const fallbackDeliveryMultiplier = service.form === 'delivery' && calculated === null
+      ? Math.max(1, window.getCurrentPriceAdjustment?.()?.multiplier || 1) : 1;
+    const adjustedMinimum = adjustedDeliveryMinimum(baseCustomerPriceSettings, fallbackDeliveryMultiplier);
+    const customerPriceConfig = adjustedMinimum !== null && service.form === 'delivery' && calculated === null
+      ? { ...baseCustomerPriceSettings, deliveryMinimum: adjustedMinimum } : baseCustomerPriceSettings;
+    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: customerPriceConfig, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;
     const selectedPrice = hasOffer ? customerPrice.value() : calculated;
@@ -1058,7 +1064,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         void window.initSimulationMap().then(() => {
           if (!opened) return;
           window.simMap?.off('move', movePickMarker); window.simMap?.on('move', movePickMarker);
-          window.simMap?.invalidateSize(); void drawRoute();
+          window.simMap?.invalidateSize();
+          // Delivery's any-store quote needs the simulated car positions created by initSimulationMap.
+          // The first sync runs before map initialization, so retry the quote once the cars are ready.
+          if (state.service.form === 'delivery') void window.updateDeliveryPrice?.();
+          void drawRoute();
         }).catch(() => { mapMessage.textContent = 'Карта временно недоступна. Адрес можно ввести вручную.'; });
       }, 150);
     } else selectService(id);

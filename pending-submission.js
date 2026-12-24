@@ -18,3 +18,19 @@ export async function inspectPendingSubmissionRecord(record, currentUid, readOrd
     }
     return { status: 'exists', order };
 }
+
+
+export function hasUnresolvedPendingSubmission(record) {
+    return Boolean(record && Array.isArray(record.writes) && record.writes.length > 0);
+}
+
+export function createPendingSubmissionRecord({ current, id, uid, writes }) {
+    if (hasUnresolvedPendingSubmission(current)) {
+        throw new Error('Сначала завершите проверку предыдущей неподтверждённой заявки.');
+    }
+    if (typeof id !== 'string' || !id || typeof uid !== 'string' || !uid
+        || !Array.isArray(writes) || writes.length === 0) {
+        throw new Error('Не удалось подготовить данные новой заявки.');
+    }
+    return { id, uid, writes };
+}

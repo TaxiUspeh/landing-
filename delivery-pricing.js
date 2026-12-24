@@ -106,13 +106,28 @@ export function createDeliveryPricing({ taxiTariff, tariff = taxiTariff, readInp
   async function measure(points) {
     const routeKey = JSON.stringify(points);
     if (distances.has(routeKey)) return distances.get(routeKey);
+    const retry = async operation => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const value = await operation();
+          if (value !== null && value !== undefined) return value;
+        } catch { /* retry one transient geocoding/routing failure */ }
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      return null;
+    };
     const request = (async () => {
-      try {
-        const coordinates = await Promise.all(points.map(point => hasCoordinates(point) ? {lat:point.lat,lon:point.lon} : locate(point.address,point.city)));
-        if (!coordinates.every(hasCoordinates)) return null;
+      const coordinates = await Promise.all(points.map(point => hasCoordinates(point)
+        ? {lat:point.lat,lon:point.lon}
+        : retry(async () => {
+          const result = await locate(point.address,point.city);
+          return hasCoordinates(result) ? result : null;
+        })));
+      if (!coordinates.every(hasCoordinates)) return null;
+      return retry(async () => {
         const meters = await routeDistance(coordinates);
         return Number.isFinite(meters) && meters > 0 ? meters : null;
-      } catch { return null; }
+      });
     })();
     distances.set(routeKey,request);
     if (distances.size > 30) distances.delete(distances.keys().next().value);

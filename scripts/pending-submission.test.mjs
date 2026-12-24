@@ -45,15 +45,17 @@ test('keeps network and permission errors as unknown, not missing', async () => 
 });
 
 
+const pendingWithWrites = { ...record, writes: [{ body: { serviceType: 'taxi', fromAddress: 'Старая улица', toAddress: 'Старый адрес' } }] };
+
 test('blocks a new order while any saved submission with writes is unresolved', () => {
-    assert.equal(hasUnresolvedPendingSubmission(record), true);
+    assert.equal(hasUnresolvedPendingSubmission(pendingWithWrites), true);
     assert.equal(hasUnresolvedPendingSubmission({ id: 'placeholder', uid: 'client-1' }), false);
     assert.equal(hasUnresolvedPendingSubmission({ id: 'empty', uid: 'client-1', writes: [] }), false);
 });
 
 test('does not replace an unresolved submission with another service or account order', () => {
     assert.throws(() => createPendingSubmissionRecord({
-        current: record,
+        current: pendingWithWrites,
         id: 'new-order',
         uid: 'client-1',
         writes: [{ body: { serviceType: 'delivery' } }]

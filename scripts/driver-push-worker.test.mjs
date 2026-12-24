@@ -73,9 +73,10 @@ test('passenger request push is fresh, deduplicated and linked to the request', 
 
 test('service worker reports successful Firebase background messaging initialization', async () => {
     const f = fixture();
-    assert.deepEqual(await f.messagingStatus(), {
-        type: 'TAXI_USPEH_MESSAGING_STATUS', ready: true, error: ''
-    });
+    const status = await f.messagingStatus();
+    assert.equal(status.type, 'TAXI_USPEH_MESSAGING_STATUS');
+    assert.equal(status.ready, true);
+    assert.equal(status.error, '');
 });
 
 test('service worker reports a failed Firebase SDK initialization instead of claiming readiness', async () => {

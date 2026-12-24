@@ -36,6 +36,8 @@ try {
  });
  await test('standard, offer and fallback creation; invalid money and inconsistent metadata rejected',async()=>{
   await make();await make('offer',{...offerFields(4232,5000,'taxi',priceSettings(),'distance')});
+  await make('published-intercity',{...offerFields(5050,null,'taxi',priceSettings(),'published'),routeDistanceMeters:null});
+  await assertFails(make('unknown-calculation-type',{...offerFields(5050,null,'taxi',priceSettings(),'unknown'),routeDistanceMeters:null}));
   await make('fallback',{...offerFields(null,1200,'delivery',priceSettings()),serviceType:'delivery',serviceDetails:{store:'Любой магазин',items:'Хлеб'},routeDistanceMeters:null});
   await assertFails(make('zero',{priceAmount:0}));await assertFails(make('tamper',{calculatedPrice:9000}));await assertFails(make('negative',{customerOfferPrice:-1}));
   await assertFails(make('bad-category',{vehicleCategory:'minivan',passengerCount:5,basePriceMin:800,basePriceMax:800}));

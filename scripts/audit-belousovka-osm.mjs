@@ -8,8 +8,8 @@ const USER_AGENT = "TaxiUspeh-OSM-Audit/1.1 (+https://github.com/TaxiUspeh/landi
 
 const REGEX_SPECIAL = new Set("\\^$.*+?()[]{}|".split(""));
 
+function escapeRegex(value) {
   return [...String(value)].map(char => REGEX_SPECIAL.has(char) ? `\\${char}` : char).join("");
-  return [...String(value)].map(char => REGEX_SPECIAL.has(char) ? `\\\\${char}` : char).join("");
 }
 
 const names = [...new Set(

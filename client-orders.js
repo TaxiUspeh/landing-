@@ -1,6 +1,7 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
 import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
 import { inspectPendingSubmissionRecord } from './pending-submission.js?v=1';
+import { describeSubmissionFailure, submissionFailureLabel, submissionFailureMessage } from './order-submission-diagnostics.js?v=1';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
@@ -816,13 +817,34 @@ function showPendingSubmission(record) {
         view.panel.append(button);
         return button;
     };
+    if (record.lastFailure) {
+        const diagnostic = document.createElement('p');
+        diagnostic.className = 'text-sm text-red-700';
+        diagnostic.dataset.pendingSubmissionDiagnostic = 'true';
+        diagnostic.textContent = submissionFailureLabel(record.lastFailure);
+        view.panel.append(diagnostic);
+    }
+
     const checkButton = makeButton('check', 'Проверить статус заказа');
     const retryButton = makeButton('retry', 'Повторить отправку');
     const removeButton = makeButton('remove', 'Удалить неподтверждённую заявку');
 
-    const showError = error => {
-        console.warn('Не удалось проверить неподтверждённую заявку:', error.code || error.message);
-        setStatus('Не удалось проверить заказ в Firebase. Проверьте интернет и повторите проверку или свяжитесь с диспетчером.', false, activeOrderView);
+    const showError = (error, stage = 'status-check') => {
+        const failure = persistPendingSubmissionFailure(record, error, stage);
+        console.warn('Не удалось выполнить действие с неподтверждённой заявкой:', {
+            code: failure.code,
+            stage: failure.stage
+        });
+        setStatus(`${submissionFailureMessage(failure)} Код: ${failure.code}. Заявка сохранена на этом устройстве.`, false, activeOrderView);
+        const diagnostic = view.panel.querySelector('[data-pending-submission-diagnostic]');
+        if (diagnostic) diagnostic.textContent = submissionFailureLabel(failure);
+        else {
+            const note = document.createElement('p');
+            note.className = 'text-sm text-red-700';
+            note.dataset.pendingSubmissionDiagnostic = 'true';
+            note.textContent = submissionFailureLabel(failure);
+            view.panel.insertBefore(note, checkButton);
+        }
     };
     const checkServer = async () => {
         const result = await inspectPendingSubmission(record);
@@ -852,14 +874,16 @@ function showPendingSubmission(record) {
 
     retryButton.onclick = async () => {
         for (const button of [checkButton, retryButton, removeButton]) button.disabled = true;
+        let stage = 'status-check';
         try {
             const status = await checkServer();
             if (status === 'missing') {
+                stage = 'firestore-transaction';
                 await commitPendingSubmission(record);
                 startOrderWatch(record.id);
             }
         } catch (error) {
-            showError(error);
+            showError(error, stage);
         } finally {
             if (pendingSubmission()?.id === record.id) {
                 for (const button of [checkButton, retryButton, removeButton]) button.disabled = false;
@@ -887,18 +911,32 @@ function showPendingSubmission(record) {
         }
     };
 }
+function persistPendingSubmissionFailure(record, error, stage = 'firestore-transaction') {
+    const current = pendingSubmission();
+    const failure = describeSubmissionFailure(error, stage);
+    if (current?.id === record.id && current?.uid === record.uid) {
+        storeValue(PENDING_SUBMISSION_KEY, JSON.stringify({ ...current, lastFailure: failure }));
+    }
+    return failure;
+}
+
 async function commitPendingSubmission(record) {
     if (auth.currentUser?.uid !== record.uid) throw new Error('Войдите в аккаунт, с которого отправляли заказ.');
-    await runTransaction(db, async transaction => {
-        const orderRef = doc(db, 'orders', record.id);
-        const existing = await transaction.get(orderRef);
-        if (existing.exists()) {
-            if (existing.data().clientUid !== record.uid) throw new Error('Заказ принадлежит другому клиенту.');
-            return;
-        }
-        for (const entry of record.writes) transaction.set(entry.contact ? doc(db, 'orderContacts', record.id) : orderRef,
-          { ...entry.body, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...(entry.body.pricingType ? { priceUpdatedAt: serverTimestamp() } : {}) });
-    });
+    try {
+        await runTransaction(db, async transaction => {
+            const orderRef = doc(db, 'orders', record.id);
+            const existing = await transaction.get(orderRef);
+            if (existing.exists()) {
+                if (existing.data().clientUid !== record.uid) throw new Error('Заказ принадлежит другому клиенту.');
+                return;
+            }
+            for (const entry of record.writes) transaction.set(entry.contact ? doc(db, 'orderContacts', record.id) : orderRef,
+              { ...entry.body, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...(entry.body.pricingType ? { priceUpdatedAt: serverTimestamp() } : {}) });
+        });
+    } catch (error) {
+        persistPendingSubmissionFailure(record, error, 'firestore-transaction');
+        throw error;
+    }
     storeValue(ACTIVE_ORDER_STORAGE_KEY, record.id);
     storeValue(PENDING_SUBMISSION_KEY, '');
 }

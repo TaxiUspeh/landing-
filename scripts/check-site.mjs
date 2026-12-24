@@ -63,7 +63,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=90"'
+  'src="./client-orders.js?v=91"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -379,7 +379,7 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=88'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=90'",
+  "'./client-orders.js?v=91'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'
@@ -439,14 +439,15 @@ for (const [name, appManifest, expectedStart] of [
       .catch(() => failures.push('missing icon: ' + icon.src));
   }
 }
-for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
+for (const file of ['service-worker.js', 'holiday-calendar.js', 'drivers.webmanifest', 'firebase-config.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firestore.rules', 'firestore.indexes.json', 'functions/index.js', 'functions/new-order-push.js', 'functions/package.json', 'firebase.json', '.firebaserc', 'robots.txt', 'sitemap.xml']) await access(file).catch(() => failures.push('missing ' + file));
 
-for (const file of ['client-home.js', 'client-orders.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
+for (const file of ['client-home.js', 'client-orders.js', 'order-submission-diagnostics.js', 'taxi-search-retry.js', 'driver-portal.js', 'driver-order-recovery.js', 'dispatcher.js', 'firebase-config.js', 'functions/index.js', 'functions/new-order-push.js']) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) failures.push(`${file}: syntax error: ${result.stderr.trim()}`);
 }
 
 const clientOrders = await readFile('client-orders.js', 'utf8');
+const orderSubmissionDiagnostics = await readFile('order-submission-diagnostics.js', 'utf8');
 const taxiSearchRetry = await readFile('taxi-search-retry.js', 'utf8');
 const firebaseConfig = await readFile('firebase-config.js', 'utf8');
 const taxiApi = await readFile('taxi-api.js', 'utf8');
@@ -455,6 +456,12 @@ const dispatcherScript = await readFile('dispatcher.js', 'utf8');
 const firestoreRules = await readFile('firestore.rules', 'utf8');
 const driverPushFunctions = await readFile('functions/index.js', 'utf8');
 const firestoreIndexes = JSON.parse(await readFile('firestore.indexes.json', 'utf8'));
+for (const expected of ['describeSubmissionFailure', 'submissionFailureLabel', 'submissionFailureMessage']) {
+  if (!clientOrders.includes(expected)) failures.push('client-orders.js: missing submission diagnostics ' + expected);
+}
+for (const expected of ["'permission-denied'", 'unavailable:', "'deadline-exceeded'"]) {
+  if (!orderSubmissionDiagnostics.includes(expected)) failures.push('order-submission-diagnostics.js: missing Firebase error mapping ' + expected);
+}
 for (const expected of ["cancelledBy: 'client'", "cancellationRequestedBy: 'client'"]) {
   if (!clientOrders.includes(expected)) failures.push('client-orders.js: missing client cancellation audit field ' + expected);
 }

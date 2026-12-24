@@ -36,6 +36,8 @@ try {
  });
  await test('standard, offer and fallback creation; invalid money and inconsistent metadata rejected',async()=>{
   await make();await make('offer',{...offerFields(4232,5000,'taxi',priceSettings(),'distance')});
+  await make('published-intercity',{...offerFields(5050,null,'taxi',priceSettings(),'published'),routeDistanceMeters:null});
+  await assertFails(make('unknown-calculation-type',{...offerFields(5050,null,'taxi',priceSettings(),'unknown'),routeDistanceMeters:null}));
   await make('fallback',{...offerFields(null,1200,'delivery',priceSettings()),serviceType:'delivery',serviceDetails:{store:'Любой магазин',items:'Хлеб'},routeDistanceMeters:null});
   await assertFails(make('zero',{priceAmount:0}));await assertFails(make('tamper',{calculatedPrice:9000}));await assertFails(make('negative',{customerOfferPrice:-1}));
   await assertFails(make('bad-category',{vehicleCategory:'minivan',passengerCount:5,basePriceMin:800,basePriceMax:800}));
@@ -84,7 +86,7 @@ try {
   const source=await readFile('../../client-orders.js','utf8');
   const helper=source.slice(source.indexOf('async function commitPendingSubmission(record)'),source.indexOf('const priceControls ='));
   const saved=new Map();
-  const commit=Function('db','auth','doc','runTransaction','serverTimestamp','storeValue','ACTIVE_ORDER_STORAGE_KEY','PENDING_SUBMISSION_KEY',helper+';return commitPendingSubmission;')(client,{currentUser:{uid:'client'}},doc,runTransaction,serverTimestamp,(k,v)=>saved.set(k,v),'active','pending');
+  const commit=Function('db','auth','doc','runTransaction','serverTimestamp','storeValue','ACTIVE_ORDER_STORAGE_KEY','PENDING_SUBMISSION_KEY','persistPendingSubmissionFailure',helper+';return commitPendingSubmission;')(client,{currentUser:{uid:'client'}},doc,runTransaction,serverTimestamp,(k,v)=>saved.set(k,v),'active','pending',()=>({code:'permission-denied',stage:'firestore-transaction',at:'2026-12-24T00:00:00.000Z'}));
   const {createdAt,updatedAt,priceUpdatedAt,...body}=base();
   const record={id:'client_attempt',uid:'client',writes:[{contact:false,body},{contact:true,body:{clientUid:'client',customerName:'Тест',customerPhone:'+77000000000',passengerPhone:''}}]};
   await commit(record);await updateDoc(doc(admin,'orders',record.id),{wishes:'Server already processed this order'});await commit(record);

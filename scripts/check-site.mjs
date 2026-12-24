@@ -346,7 +346,7 @@ if (!serviceWorker.includes("addEventListener('notificationclick'")) failures.pu
 for (const expected of ['messagingWorkerReady', 'initializeFirebaseMessaging()', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS']) {
   if (!serviceWorkerSource.includes(expected)) failures.push('service-worker.js: Firebase Messaging readiness handshake is missing ' + expected);
 }
-for (const expected of ['verifyDriverMessagingWorker', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS', 'new MessageChannel()']) {
+for (const expected of ['waitForDriverServiceWorkerActivation', 'await registered.update()', 'verifyDriverMessagingWorker', 'TAXI_USPEH_GET_MESSAGING_STATUS', 'TAXI_USPEH_MESSAGING_STATUS', 'new MessageChannel()']) {
   if (!driverPortal.includes(expected)) failures.push('driver-portal.js: push worker readiness verification is missing ' + expected);
 }
 if (/taxi-uspeh-v(?:[1-9]|[1-3][0-9]|4[0-5])(?:-|')/.test(serviceWorker)) failures.push('service-worker.js: stale cache name remains');

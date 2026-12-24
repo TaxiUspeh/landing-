@@ -1810,3 +1810,7 @@
 - PR #151 остаётся Draft/open, не merged. Hosting Preview ещё не создан; требуется проверка в Preview без создания реальных заказов в production backend.
 - Не выполнялись merge, Firebase Hosting LIVE deploy, GitHub Pages deploy, Firestore Rules/Storage Rules deploy, Functions/Cloud Run deploy или изменение production Firestore documents.
 - Следующий шаг: завершить финальную проверку PR diff/актуального HEAD, затем подготовить Firebase Hosting Preview и проверить UI-блокировку/восстановление в безопасном сценарии. До отдельного разрешения не публиковать LIVE.
+
+- Финальная сверка PR #151 выполнена 2026-12-24: PR направлен из `fix/pending-order-stale-replay` в `main`; актуальный HEAD на момент сверки `214d9f988974ebd89fef8e93e05422b4f29dd8b7`. Сравнение с базовым SHA `938ad8b...` показывает 12 коммитов и 7 изменённых файлов: `client-orders.js`, `pending-submission.js`, тест, `index.html`, Service Worker, проверка сайта и этот журнал. Production files in main не менялись.
+- HEAD `214d9f...` — документальный коммит с обновлением только `PROJECT_STATE.md`; функциональный код был проверен успешным CI run `51598176292` на `3a045b...`. Для документационного коммита отдельный workflow не запущен.
+- Статус на конец сессии: PR #151 Draft/open, не merged; Firebase Hosting Preview не создан. Следующий практический шаг — Preview deploy ветки и пользовательская проверка, без создания заказов в production backend. LIVE и GitHub Pages остаются нетронутыми.

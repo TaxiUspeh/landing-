@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto');
 const { removeInvalidPushSubscription } = require('./push-token-cleanup.cjs');
+const { carpoolBookingMessage } = require('./carpool-push.cjs');
 
 const INVALID_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
@@ -13,8 +14,9 @@ function createCarpoolBookingPushHandler({ db, messaging, Timestamp, eligibleSub
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
     const bookingId = String(event.params?.bookingId || '');
-    if (!bookingId || !after || before?.status === after.status
-      || !['confirmed', 'cancelled', 'disputed'].includes(after.status)) return;
+    if (!bookingId || !after) return;
+    const data = carpoolBookingMessage(before, after, bookingId);
+    if (!data) return;
 
     const bookingRef = db.doc(`carpoolBookings/${bookingId}`);
     const currentBooking = await bookingRef.get();
@@ -46,15 +48,6 @@ function createCarpoolBookingPushHandler({ db, messaging, Timestamp, eligibleSub
 
     const done = new Set(delivered);
     const pending = unique.filter(snapshot => !done.has(hash(snapshot.data().token)));
-    const data = {
-      type: 'carpool',
-      orderId: `carpool_${bookingId}`,
-      title: after.status === 'confirmed' ? 'Новая бронь в вашей попутке'
-        : after.status === 'cancelled' ? 'Бронь попутки отменена' : 'Бронь передана диспетчеру',
-      body: 'Откройте раздел «Попутки», чтобы проверить места и пассажиров.',
-      url: 'https://taxiuspeh.github.io/landing-/drivers.html?carpool=1'
-    };
-
     try {
       for (let index = 0; index < pending.length; index += 500) {
         const latestBooking = await bookingRef.get();

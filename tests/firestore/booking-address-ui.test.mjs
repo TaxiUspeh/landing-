@@ -17,8 +17,9 @@ const street=photonPoint({geometry:{coordinates:[82.53,50.13]},properties:{city:
 const settlement=photonPoint({geometry:{coordinates:[82.5,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Белоусовка',countrycode:'KZ'}});
 let reverse=async()=>[street], search=async()=>[];
 const calls=[];
+const searchArguments=[];
 const mapViews=[];
-initBookingScreen({geocoder:{reverse:(...args)=>reverse(...args),search:(...args)=>{calls.push(args[0]);return search(...args);}}});
+initBookingScreen({geocoder:{reverse:(...args)=>reverse(...args),search:(...args)=>{calls.push(args[0]);searchArguments.push(args);return search(...args);}}});
 window.openModal('taxiModal');
 try {
  // A queued reverse lookup can finish after the old 8.5 second UI deadline.
@@ -59,16 +60,16 @@ try {
  }
  // Optional wider search neither delays nor destroys the successful local result.
  let rejectBroad;
- search=query=>query.includes('Белоусовка')?Promise.resolve([street]):new Promise((_,reject)=>{rejectBroad=reject;});
+ search=(query,center,selectedCity)=>selectedCity==='Белоусовка'?Promise.resolve([street]):new Promise((_,reject)=>{rejectBroad=reject;});
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Жукова';get('bookingSearchButton').click();await flush();
  assert.equal(get('bookingSearchResults').children.length,1,'local result is visible before broader search finishes');
  rejectBroad(new Error('offline'));await flush();
  assert.equal(get('bookingSearchResults').children.length,1);assert.match(get('bookingSearchStatus').textContent,/Выберите адрес/);
  get('bookingSearchResults').firstElementChild.click();assert.match(get('bookingToValue').textContent,/Жукова/);
  // Broader search can recover from a failed locality query; Kazakh input is preserved.
- search=query=>query.includes('Белоусовка')?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
+ search=(query,center,selectedCity)=>selectedCity==='Белоусовка'?Promise.reject(new Error('offline')):Promise.resolve([{...street,address:'Чапаева көшесі',street:'Чапаева көшесі',house:''}]);
  get('bookingTo').click();get('bookingSearchCity').value='Белоусовка';get('bookingSearchInput').value='Чапаева көшесі';get('bookingSearchButton').click();await flush();await flush();
- assert.equal(get('bookingSearchResults').children.length,1);assert.equal(calls.at(-1),'Чапаева көшесі, Казахстан');
+ assert.equal(get('bookingSearchResults').children.length,1);assert.equal(calls.at(-1),'Чапаева көшесі, Белоусовка, Казахстан');
  // Finishing an old search cannot change a manually confirmed address or repopulate its picker.
  let resolveSearch;search=()=>new Promise(resolve=>{resolveSearch=resolve;});
  get('bookingSearchInput').value='У поворота';get('bookingSearchButton').click();await flush();get('bookingManualAddress').click();resolveSearch([street]);await flush();
@@ -85,7 +86,7 @@ try {
  assert.equal(get('bookingCatalogSuggestions').hidden,true);
  search=async()=>[];
  get('bookingSearchButton').click();await flush();await flush();
- assert.ok(calls.includes('Перекрёсток, Белоусовка'),'selected local name is resolved by the existing Photon search');
+ assert.ok(searchArguments.some(args=>args[0]==='Перекрёсток' && args[2]==='Белоусовка'),'selected local name is resolved by structured Photon search');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
  // OSM anchors are searchable and only guide Photon/map centering; they never become route endpoints.
  const industrial = BELOUSOVKA_LOCAL_GEO.anchors.find(item => item.name === 'Промышленная улица');
@@ -96,10 +97,12 @@ try {
  get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
  assert.match(get('bookingCatalogSuggestions').textContent,/Промышленная улица/);
  let localSearchCenter;
- search=async(query,center)=>{calls.push(query);localSearchCenter=center;return [];};
+ search=async(query,center,selectedCity)=>{localSearchCenter=center;return [];};
  get('bookingCatalogSuggestions').firstElementChild.click();
  await flush();await flush();
- assert.ok(calls.includes('Промышленная улица, Белоусовка'));
+ const industrialSearch = searchArguments.find(args=>args[0]==='Промышленная улица' && args[2]==='Белоусовка');
+ assert.ok(industrialSearch,'the selected street is sent as a structured Photon query with locality separated');
+ assert.deepEqual(industrialSearch[1],{lat:industrial.lat,lon:industrial.lon});
  assert.deepEqual(localSearchCenter,{lat:industrial.lat,lon:industrial.lon},'the OSM anchor biases address lookup');
  assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'an OSM anchor never becomes a pickup or destination coordinate');
@@ -115,14 +118,14 @@ try {
  get('bookingSearchInput').value='Глу';
  get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
  await new Promise(resolve=>setTimeout(resolve,900));
- assert.ok(calls.includes('Глу, Белоусовка'),'address search must run independently; queries: '+calls.join(' | '));
+ assert.ok(searchArguments.some(args=>args[0]==='Глу' && args[2]==='Белоусовка'),'address search must run independently; queries: '+JSON.stringify(searchArguments));
  assert.equal(get('bookingCitySuggestions').hidden,false,'settlement hints appear under the active Откуда field');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Глубокое');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion small').textContent,'Населённый пункт');
  assert.equal(get('bookingSearchResults').hidden,false,'street search runs at the same time as settlement suggestions');
  assert.match(get('bookingSearchResults').textContent,/Глухая/,'the matching street result remains visible alongside the settlement hint');
  assert.equal(get('bookingSuggestionsPanel').hidden,false,'both result types share one dropdown panel');
- assert.ok(calls.includes('Глу, Белоусовка'),'address lookup is not suppressed by settlement matches');
+ assert.ok(searchArguments.some(args=>args[0]==='Глу' && args[2]==='Белоусовка'),'address lookup is not suppressed by settlement matches');
  get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));
  assert.equal(get('bookingPicker').hidden,true);
  assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Глубокое');

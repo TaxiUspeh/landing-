@@ -107,6 +107,8 @@ test("booking search exposes OSM anchors as geocoding hints, never as pickup coo
   const housePoint = readFileSync(new URL("../data/belousovka-house-point.js", import.meta.url), "utf8");
 
   assert.match(screen, /findBelousovkaGeoSuggestions/);
+  assert.match(screen, /localReverseGeocode/);
+  assert.match(screen, /При локальном совпадении Photon не вызывается/);
   assert.match(screen, /findGeoAnchorsForCatalogEntry/);
   assert.match(screen, /selectedLocalGeoAnchor/);
   assert.match(screen, /selectedBelousovkaHouse/);
@@ -117,7 +119,7 @@ test("booking search exposes OSM anchors as geocoding hints, never as pickup coo
   assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);
   assert.doesNotMatch(screen, /applyPoint\(item\.anchor\)/);
   assert.match(index, /booking-screen\.js\?v=112/);
-  assert.match(worker, /taxi-uspeh-v141-belousovka-house-confirmed-endpoints/);
+  assert.match(worker, /taxi-uspeh-v142-local-belousovka-geocoding/);
   assert.match(worker, /booking-screen\.js\?v=112/);
   assert.match(worker, /data\/local-geo\.js\?v=1/);
   assert.match(worker, /data\/belousovka-house-point\.js\?v=1/);

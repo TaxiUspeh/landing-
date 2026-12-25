@@ -1306,7 +1306,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       from: { ...state.from }, to: { ...state.to }, stops: state.stops.map(point => ({ ...point })), wishes: state.note,
       coordinates: routeCoordinates([state.from, ...state.stops, state.to])
     } : null,
-    modeledCarCity: async point => (await geocoder.reverse(point.lat,point.lon))[0]?.city || null,
+    modeledCarCity: async point => {
+      const localPoint = await localReverseGeocode(point.lat, point.lon);
+      if (localPoint?.city) return localPoint.city;
+      return (await geocoder.reverse(point.lat, point.lon).catch(() => []))[0]?.city || null;
+    },
     renderDeliveryRoute: () => { if (opened && state.service.form === 'delivery') void drawRoute(); },
     getRouteDistance: async points => (await getRoute(points))?.distance ?? null,
     isCarpool: () => opened && state.mode === 'intercity' && state.intercityKind === 'seats', isOpen: () => opened, isPreview: () => preview,

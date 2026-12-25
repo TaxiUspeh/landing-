@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  BELOUSOVKA_LOCAL_GEO,
+  findBelousovkaGeoSuggestions,
+  findGeoAnchorsForCatalogEntry,
+  isBelousovkaGeoCoordinate
+} from "../data/local-geo.js";
+import { BELOUSOVKA_ADDRESS_CATALOG } from "../data/belousovka-catalog.js";
+
+const anchors = BELOUSOVKA_LOCAL_GEO.anchors;
+const normalize = value => String(value).toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, " ").trim().replace(/\s+/g, " ");
+
+test("OSM local geo layer contains the complete supplied anchor groups", () => {
+  assert.equal(anchors.filter(item => item.type === "street").length, 85);
+  assert.equal(anchors.filter(item => item.type === "stop").length, 1);
+  assert.equal(anchors.filter(item => item.type === "place").length, 78);
+  assert.equal(anchors.length, 164);
+  assert.equal(BELOUSOVKA_LOCAL_GEO.source, "OpenStreetMap");
+  assert.match(BELOUSOVKA_LOCAL_GEO.attribution, /OpenStreetMap contributors/);
+});
+
+test("every anchor preserves a finite coordinate inside the supplied extract bounds", () => {
+  for (const anchor of anchors) {
+    assert.ok(Number.isFinite(anchor.lat), anchor.name);
+    assert.ok(Number.isFinite(anchor.lon), anchor.name);
+    assert.ok(isBelousovkaGeoCoordinate(anchor.lat, anchor.lon), anchor.name);
+    assert.deepEqual(anchor.aliases, []);
+  }
+  assert.deepEqual(
+    [anchors.find(item => item.name === "Алтайская улица").lat, anchors.find(item => item.name === "Алтайская улица").lon],
+    [50.13992, 82.50974]
+  );
+  assert.deepEqual(
+    [anchors.find(item => item.name === "Тереховка").lat, anchors.find(item => item.name === "Тереховка").lon],
+    [50.11945, 82.48141]
+  );
+});
+
+test("streets and lanes retain their source wording without automatic typo correction", () => {
+  const lanes = anchors.filter(item => item.type === "street" && item.roadKind === "lane");
+  assert.deepEqual(lanes.map(item => item.name), [
+    "Зелёный переулок",
+    "Казахстанский переулок",
+    "Новый переулок",
+    "Рудный переулок",
+    "Степной переулок",
+    "Фабричный переулок"
+  ]);
+  assert.ok(anchors.some(item => item.name === "Советсткая улица"));
+  assert.equal(anchors.some(item => item.name === "Советская улица"), false);
+});
+
+test("same-name duplicates are absent; nearby distinct POIs remain separate", () => {
+  const keys = anchors.map(item => `${item.type}:${normalize(item.name)}`);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(anchors.some(item => item.name === "Врачебная амбулатория"));
+  assert.ok(anchors.some(item => item.name === "Врачебная амбулатория №1"));
+  assert.ok(anchors.some(item => item.name === "СПТУ"));
+  assert.ok(anchors.some(item => item.name === "Управление"));
+  assert.ok(anchors.some(item => item.name === "Учебный корпус"));
+});
+
+test("local search returns source anchors and catalog compatibility uses exact names only", () => {
+  assert.equal(findBelousovkaGeoSuggestions("маяков")[0].name, "улица Маяковского");
+  assert.equal(findBelousovkaGeoSuggestions("терех")[0].type, "stop");
+  assert.equal(findBelousovkaGeoSuggestions("автостанция")[0].name, "Автостанция Белоусовка");
+  assert.deepEqual(findBelousovkaGeoSuggestions("несуществующая улица"), []);
+  const matches = BELOUSOVKA_ADDRESS_CATALOG.flatMap(findGeoAnchorsForCatalogEntry);
+  assert.ok(matches.some(item => item.name === "улица Джамбула"));
+  assert.ok(matches.some(item => item.name === "Юлия"));
+  assert.ok(matches.every(item => anchors.includes(item)));
+});
+
+test("OSM categories remain source metadata and do not change anchor types", () => {
+  const station = anchors.find(item => item.name === "Автостанция Белоусовка");
+  const pharmacy = anchors.find(item => item.name === "Биосфера");
+  assert.equal(station.type, "place");
+  assert.equal(station.category, "amenity:bus_station");
+  assert.equal(pharmacy.category, "amenity:pharmacy");
+  assert.equal(anchors.find(item => item.name === "Тереховка").type, "stop");
+});

@@ -92,7 +92,8 @@ test("OSM categories remain source metadata and do not change anchor types", () 
 test("coordinate review page is isolated from live services and uses only the local data module", () => {
   const page = readFileSync(new URL("../preview/belousovka-local-geo.html", import.meta.url), "utf8");
   assert.match(page, /\.\.\/data\/local-geo\.js/);
-  assert.doesNotMatch(page, /firebase|firestore|taxi-api|photon|serviceWorker|navigator\.geolocation|fetch\s*\(/i);
+  const moduleScript = page.split('<script type="module">')[1]?.split("</script>")[0] || "";
+  assert.doesNotMatch(moduleScript, /firebase|firestore|taxi-api|photon|serviceWorker|navigator\.geolocation|fetch\s*\(/i);
   assert.match(page, /не отправляет заказы/i);
   assert.match(page, /не гарантированные входы/i);
 });

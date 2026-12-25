@@ -1,7 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findBelousovkaHouseSuggestions, findNearestBelousovkaHouse } from "../data/belousovka-house-search.js";
+import { findBelousovkaHouseSuggestions, findNearestBelousovkaHouse, parseBelousovkaHouseQuery } from "../data/belousovka-house-search.js";
 import { createBelousovkaHousePoint } from "../data/belousovka-house-point.js";
+
+test("parses Belousovka house numbers with or without spaces and punctuation", () => {
+  for (const input of ["Юбилейная12", "Юбилейная 12", "Юбилейная,12", "Юбилейная, 12"]) {
+    const parsed = parseBelousovkaHouseQuery(input);
+    assert.equal(parsed?.houseNumber, "12", input);
+    assert.equal(findBelousovkaHouseSuggestions(input).length, 1, input);
+    assert.equal(findBelousovkaHouseSuggestions(input)[0].houseNumber, "12", input);
+  }
+  assert.equal(parseBelousovkaHouseQuery("Юбилейная"), null, "street-only input is not treated as a house");
+  assert.equal(parseBelousovkaHouseQuery("Юбилейная12")?.query, "Юбилейная көшесі, 12");
+});
 
 test("finds a house by Russian street spelling without the OSM Kazakh suffix", () => {
   const results = findBelousovkaHouseSuggestions("Центральная, 15");

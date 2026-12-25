@@ -2141,3 +2141,18 @@
 - Изменения только в feature/belousovka-house-address-search, Draft PR #161. GitHub Actions run 51799065894 на кодовом HEAD 972742cf9ca0e17b9538fc273594115c3c4970f3: job check завершился success (216/216 Node.js тестов и DOM/client-navigation suite прошли); job customer-price-rules ещё выполняет Firestore security regression suite. Документация состояния обновлена отдельным commit b507c7664e9876199d68c516bbc41df5cc54d2a0. Firebase Preview новой версии ещё не развёрнут.
 - LIVE Firebase Hosting, GitHub Pages, Cloud Run, Functions, Firestore Rules и реальные заказы не изменялись.
 - Следующий шаг: дождаться CI, исправить замечания, затем подготовить отдельный Firebase Preview и проверить ввод «Юбилейная, 12», обычный адрес, локальное reverse geocoding и Photon fallback. Production не развёртывать без отдельного разрешения.
+
+## Продолжение сессии 2026-12-25 — итог CI и проверка многоточечного маршрута
+
+- Актуальный PR #161, ветка `feature/belousovka-house-address-search`, HEAD до этого обновления документации: `d6ff36b8fcfb67d197dcae805c7395a5f7f674b5`. PR остаётся Draft/open, base — `feature/belousovka-address-house-catalog`; не объединён.
+- GitHub Actions run #2353 / ID `51799266336` завершился полностью успешно: `check` и `customer-price-rules` — success. Проверка включает site checks, Node.js regression suite, DOM/client-navigation suite и Firestore security regression suite.
+- Проверен путь промежуточных остановок в актуальной ветке:
+  - booking state хранит `state.stops`; маршрут формируется в порядке `[state.from, ...state.stops, state.to]`;
+  - карта и тарифный расчёт получают все точки в исходном порядке;
+  - `client-orders.js` записывает `stops` и упорядоченный `routeCoordinates` в онлайн-заказ такси;
+  - `driver-portal.js` показывает точки маршрута как «Откуда / Через N / Куда» и формирует Yandex navigation с промежуточными точками;
+  - `dispatcher.js` показывает адреса остановок в деталях заказа.
+- Проверено, что исходный адрес подачи с номером дома собирается через `combineAddress('taxiFrom', 'taxiHouse', 'taxiApt')`; локальный номер дома не теряется при сохранении заказа.
+- Описание PR #161 обновлено: удалены устаревшие утверждения о показе всех дублей клиенту и обязательном ручном подтверждении точки; зафиксировано фактическое правило — один адрес для клиента, сохранение всех исходных OSM-записей, одна приоритетная координата здания.
+- Firebase Hosting Preview текущей версии ещё не развёрнут. Следующий шаг — синхронизировать актуальную ветку в Cloud Shell, выполнить `npm run check`, затем развернуть отдельный Firebase Preview и вручную проверить локальный адрес, Photon fallback, обратное геокодирование и заказ с промежуточной остановкой.
+- Firebase LIVE, GitHub Pages, Cloud Run, Functions, Firestore Rules, тарифы и реальные заказы не изменялись. Ни merge, ни production deploy не выполнялись.

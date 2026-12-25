@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Проверка координат Белоусовки — Такси «Успех»</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f3f4f6; color: #172033; }
+    body { margin: 0; padding: 22px 14px 44px; }
+    main { max-width: 880px; margin: 0 auto; }
+    h1 { font-size: 1.45rem; margin: 0 0 8px; }
+    p { line-height: 1.5; }
+    .notice, .stats, li { background: #fff; border: 1px solid #d1d5db; border-radius: 12px; }
+    .notice { padding: 14px 16px; margin: 16px 0; line-height: 1.5; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+    .stats span { padding: 7px 9px; background: #f3f4f6; border-radius: 8px; font-size: .9rem; }
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 10px; margin: 18px 0 10px; }
+    input, select { width: 100%; box-sizing: border-box; min-height: 46px; border: 1px solid #9ca3af; border-radius: 9px; padding: 10px 12px; background: #fff; color: inherit; font: inherit; }
+    #summary { color: #4b5563; font-size: .92rem; }
+    #results { display: grid; gap: 8px; padding: 0; list-style: none; }
+    li { padding: 12px 14px; }
+    li strong { display: block; overflow-wrap: anywhere; }
+    li small { display: block; color: #596579; margin-top: 4px; overflow-wrap: anywhere; }
+    .empty { color: #596579; padding: 14px 4px; }
+    @media (max-width: 560px) { .controls { grid-template-columns: 1fr; } body { padding: 18px 11px 32px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Проверка координатных ориентиров Белоусовки</h1>
+  <p>Изолированный просмотр переданного набора OpenStreetMap для проекта Такси «Успех». © OpenStreetMap contributors · ODbL 1.0.</p>
+  <section class="notice">
+    <strong>Только проверка данных.</strong>
+    Страница использует локальный файл data/local-geo.js. Она не подключается к Firebase, Firestore, Taxi API, Photon, картам или геолокации и не отправляет заказы.
+    Координаты показывают якоря из выгрузки, а не гарантированные входы, адреса домов или точки подачи. Дорожные маршруты и тарифы здесь не рассчитываются.
+  </section>
+  <div class="stats" id="counts" aria-live="polite"></div>
+  <div class="controls">
+    <input id="query" type="search" autocomplete="off" placeholder="Например: Маяковского, Казпочта, Тереховка" aria-label="Поиск по координатным ориентирам">
+    <select id="kind" aria-label="Тип ориентира">
+      <option value="all">Все типы</option>
+      <option value="street">Улицы и переулки</option>
+      <option value="stop">Остановки</option>
+      <option value="place">Места и организации</option>
+    </select>
+  </div>
+  <p id="summary" aria-live="polite">Показаны первые 30 записей. Введите название, чтобы найти конкретный ориентир.</p>
+  <ul id="results"></ul>
+</main>
+<script type="module">
+  import { BELOUSOVKA_LOCAL_GEO, findBelousovkaGeoSuggestions } from "../data/local-geo.js";
+
+  const query = document.getElementById("query");
+  const kind = document.getElementById("kind");
+  const counts = document.getElementById("counts");
+  const summary = document.getElementById("summary");
+  const results = document.getElementById("results");
+  const typeNames = { street: "Улица / переулок", stop: "Остановка", place: "Место / организация" };
+
+  for (const type of ["street", "stop", "place"]) {
+    const count = BELOUSOVKA_LOCAL_GEO.anchors.filter(item => item.type === type).length;
+    const badge = document.createElement("span");
+    badge.textContent = `${typeNames[type]}: ${count}`;
+    counts.append(badge);
+  }
+
+  function render() {
+    const text = query.value.trim();
+    const filtered = BELOUSOVKA_LOCAL_GEO.anchors.filter(item =>
+      kind.value === "all" || item.type === kind.value
+    );
+    const found = text.length >= 2
+      ? findBelousovkaGeoSuggestions(text, 164).filter(item => kind.value === "all" || item.type === kind.value)
+      : filtered.slice(0, 30);
+    results.replaceChildren();
+    summary.textContent = text.length >= 2
+      ? (found.length ? `Найдено: ${found.length}. Показаны исходные названия и координаты.` : "Совпадений нет в переданном локальном наборе.")
+      : `Показаны первые ${found.length} из ${filtered.length}. Для поиска введите не менее двух символов.`;
+
+    for (const item of found) {
+      const li = document.createElement("li");
+      const title = document.createElement("strong");
+      const meta = document.createElement("small");
+      title.textContent = item.name;
+      const detail = [
+        typeNames[item.type],
+        item.category || null,
+        item.roadKind === "lane" ? "переулок" : null,
+        `lat ${item.lat}`,
+        `lon ${item.lon}`,
+        "альтернативных имён в выгрузке нет"
+      ].filter(Boolean);
+      meta.textContent = detail.join(" · ");
+      li.append(title, meta);
+      results.append(li);
+    }
+  }
+
+  query.addEventListener("input", render);
+  kind.addEventListener("change", render);
+  render();
+</script>
+</body>
+</html>

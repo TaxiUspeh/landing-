@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v137-unified-release-candidate';
+const CACHE_NAME = 'taxi-uspeh-v146-house-number-autoparse';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -42,13 +42,16 @@ const APP_SHELL = [
   './styles/auction.css?v=51',
   './styles/tailwind.css',
   './styles/booking-screen.css?v=77',
-  './booking-screen.js?v=108',
+  './booking-screen.js?v=117',
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
   './booking-core.js?v=89',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
+  './data/local-geo.js?v=1',
+  './data/belousovka-house-search.js?v=3',
+  './data/belousovka-house-point.js?v=1',
   './taxi-pricing.js?v=82',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=82',

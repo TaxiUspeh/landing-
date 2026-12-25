@@ -10,7 +10,8 @@ const scarcity={code:'modeled_scarcity',label:'Мало машин (модель
 const rates=[
   {name:'Прогресс',keys:['прогрес'],min:2990,max:3500},
   {name:'Глубокое',min:4200,max:4200},
-  {name:'Белокаменка',min:3500,max:3500}
+  {name:'Белокаменка',min:3500,max:3500},
+  {name:'Секисовка',min:6440,max:6440}
 ];
 const points=(...cities)=>cities.map((city,index)=>({address:`Улица ${index+1}`,city}));
 const intercity=items=>new Set(items.map(item=>item.city)).size>1;
@@ -120,6 +121,34 @@ test('any-store delivery retries one transient road-routing failure without inve
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().anyStore,true);
   assert.equal(h.getQuote().priceAmount,2960);
+});
+test('any-store intercity delivery falls back to the published route fare when road routing is unavailable',async()=>{
+  const h=harness(['Секисовка','Секисовка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Усть-Каменогорск';
+  h.state.meters=null;
+  h.state.cars=[{lat:49.95,lon:82.62}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().anyStore,true);
+  assert.equal(h.getQuote().calculationType,'published');
+  assert.equal(h.getQuote().routeAmount,6440);
+  assert.equal(h.getQuote().deliveryFee,1200);
+  assert.equal(h.getQuote().priceAmount,7640);
+  assert.equal(h.getQuote().distanceMeters,null);
+  assert.match(h.getQuote().calculation,/справочник межгородских тарифов/);
+});
+test('any-store delivery from Belousovka to Belokamenka uses the published fare plus one 1200 ₸ fee when routing fails',async()=>{
+  const h=harness(['Белокаменка','Белокаменка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Белоусовка';
+  h.state.meters=null;
+  h.state.cars=[{lat:50.13,lon:82.52}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().calculationType,'published');
+  assert.equal(h.getQuote().routeAmount,3500);
+  assert.equal(h.getQuote().priceAmount,4700);
 });
 test('route timeout remains unavailable and an explicit retry can recover',async()=>{
   const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;

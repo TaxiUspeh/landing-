@@ -421,7 +421,7 @@ for (const expected of [
   "'./client-orders.js?v=93'",
   "'./client-home.js?v=86'",
   "'./styles/client-home.css?v=85'",
-  'const cachedPage = await caches.match(event.request)'
+  'const cachedPage = await caches.match(event.request, { ignoreSearch: true })'
 ]) {
   if (!serviceWorker.includes(expected)) failures.push('service-worker.js: missing ' + expected);
 }
@@ -466,7 +466,7 @@ for (const testCase of [
   if (holiday && holiday.observed !== expectedObserved) failures.push(`holiday-calendar.js: ${year}-${month}-${day} observed flag is incorrect`);
 }
 for (const [name, appManifest, expectedStart] of [
-  ['site.webmanifest', manifest, '/landing-/'],
+  ['site.webmanifest', manifest, './'],
   ['drivers.webmanifest', driversManifest, './drivers.html'],
   ['food.webmanifest', foodManifest, './food.html'],
   ['shashlyk.webmanifest', shashlykManifest, './SHASHDVOR.html']

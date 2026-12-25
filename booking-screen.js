@@ -844,7 +844,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const query = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
     let houseGroups = [];
-    if (city === 'Белоусовка' && /(?:^|[\\s,]+)\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu.test(query)) {
+    if (city === 'Белоусовка' && /(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
       // Load the 1.2 MB source catalog only when a Belousovka house number is entered.
       const { findBelousovkaHouseSuggestions } = await import('./data/belousovka-house-search.js?v=1');
       if (query !== $('bookingSearchInput').value.trim() || city !== normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '')) return;

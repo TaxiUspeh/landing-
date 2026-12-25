@@ -6,7 +6,7 @@ import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions, normalize } from
 test("Belousovka catalog contains deduplicated local streets, shops and places", () => {
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 75);
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "shop").length, 45);
-  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 23);
+  assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "place").length, 22);
   assert.ok(BELOUSOVKA_ADDRESS_CATALOG.every(item => item.city === "Белоусовка"));
 });
 
@@ -66,6 +66,7 @@ test("normalization preserves full words and removes Kazakh street suffixes", ()
   assert.equal(findBelousovkaSuggestions("Жамбыл көшесі")[0].name, "Джамбула");
   assert.equal(findBelousovkaSuggestions("Казсервис")[0].name, "ЛПУ-2 ВКОФ Казсервис");
   assert.equal(findBelousovkaSuggestions("Юность")[0].name, "Юность кафе");
+  assert.equal(findBelousovkaSuggestions("Ягодка")[0].name, "Ягодка детский сад");
 });
 
 test("street and shop display labels retain the correct object type", () => {

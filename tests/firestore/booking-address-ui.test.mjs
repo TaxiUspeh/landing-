@@ -107,6 +107,18 @@ try {
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,industrial.lat,'the selected local street coordinate is available to routing');
  assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
 
+ // A local Belousovka street also resolves when the optional city field is blank.
+ // Both debounced search paths must recognize the local street and avoid Photon.
+ const callsBeforeLocalPrefix = calls.length;
+ get('bookingTo').click();
+ get('bookingSearchCity').value='';
+ get('bookingSearchInput').value='Юби';
+ get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
+ await new Promise(resolve=>setTimeout(resolve,650));
+ assert.equal(get('bookingSearchCity').value,'Белоусовка','local street name infers its known settlement when city is omitted');
+ assert.equal(calls.length,callsBeforeLocalPrefix,'local street prefix must not trigger Photon address or settlement search');
+ assert.equal(get('bookingSearchResults').children.length,1,'local street prefix resolves to a selectable street result');
+ assert.match(get('bookingSearchResults').textContent,/Юбилейная улица/);
  // Duplicate OSM objects at one street + house are one customer-facing address.
  const houseModule = await import('../../data/belousovka-house-search.js');
  const yubileynaya = houseModule.findBelousovkaHouseSuggestions('Юбилейная, 12')[0];

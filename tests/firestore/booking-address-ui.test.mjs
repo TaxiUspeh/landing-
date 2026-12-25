@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { initBookingScreen } from '../../booking-screen.js';
 import { photonPoint } from '../../booking-core.js';
+import { BELOUSOVKA_LOCAL_GEO } from '../../data/local-geo.js';
 
 const dom = new JSDOM(await readFile('../../index.html', 'utf8'), { url:'https://example.test/', pretendToBeVisual:true });
 for (const key of ['window','document','MutationObserver','Option','HTMLElement']) globalThis[key] = key === 'window' ? dom.window : dom.window[key];
@@ -16,6 +17,7 @@ const street=photonPoint({geometry:{coordinates:[82.53,50.13]},properties:{city:
 const settlement=photonPoint({geometry:{coordinates:[82.5,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Белоусовка',countrycode:'KZ'}});
 let reverse=async()=>[street], search=async()=>[];
 const calls=[];
+const mapViews=[];
 initBookingScreen({geocoder:{reverse:(...args)=>reverse(...args),search:(...args)=>{calls.push(args[0]);return search(...args);}}});
 window.openModal('taxiModal');
 try {
@@ -41,7 +43,7 @@ try {
  const center={lat:50.132,lng:82.532};
  const marker={addTo(){return this;},setLatLng(){return this;}};
  window.L={marker:()=>marker,divIcon:()=>({})};
- window.simMap={getCenter:()=>center,invalidateSize(){},setView(){},removeLayer(){},fitBounds(){},off(){},on(){}};
+ window.simMap={getCenter:()=>center,invalidateSize(){},setView(...args){mapViews.push(args);},removeLayer(){},fitBounds(){},off(){},on(){}};
  const pick=async()=>{get('bookingTo').click();get('bookingOnMap').click();get('bookingPickConfirm').click();await flush();await flush();};
  await pick();
  assert.equal(get('bookingToValue').textContent,'Белоусовка');
@@ -85,6 +87,22 @@ try {
  get('bookingSearchButton').click();await flush();await flush();
  assert.ok(calls.includes('Перекрёсток, Белоусовка'),'selected local name is resolved by the existing Photon search');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'catalog names alone do not create route coordinates');
+ // OSM anchors are searchable and only guide Photon/map centering; they never become route endpoints.
+ const industrial = BELOUSOVKA_LOCAL_GEO.anchors.find(item => item.name === 'Промышленная улица');
+ assert.ok(industrial,'the source OSM anchor is present');
+ get('bookingTo').click();
+ get('bookingSearchCity').value='Белоусовка';
+ get('bookingSearchInput').value='Промыш';
+ get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
+ assert.match(get('bookingCatalogSuggestions').textContent,/Промышленная улица/);
+ let localSearchCenter;
+ search=async(query,center)=>{calls.push(query);localSearchCenter=center;return [];};
+ get('bookingCatalogSuggestions').firstElementChild.click();
+ await flush();await flush();
+ assert.ok(calls.includes('Промышленная улица, Белоусовка'));
+ assert.deepEqual(localSearchCenter,{lat:industrial.lat,lon:industrial.lon},'the OSM anchor biases address lookup');
+ assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'an OSM anchor never becomes a pickup or destination coordinate');
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

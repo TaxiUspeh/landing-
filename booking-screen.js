@@ -8,7 +8,7 @@ import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
-import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
+import { BELOUSOVKA_LOCAL_GEO, findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
 import { createBelousovkaHousePoint } from './data/belousovka-house-point.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
@@ -701,10 +701,37 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       updateSuggestionPanel();
     }
 
-    // Search the selected locality first so a useful local match appears promptly.
-    // Use Photon structured search for the selected locality: city and street
-    // must be separate parameters, not one combined free-text query. This is
-    // especially important for rural settlements such as Belousovka.
+    // Белоусовка: сначала используем загруженные локальные адреса и улицы.
+    // При локальном совпадении Photon не вызывается.
+    if (cityKey(city) === cityKey('Белоусовка')) {
+      const houseMatch = query.match(/(?:^|[\\s,]+)\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu);
+      let localHouseGroups = [];
+      if (houseMatch) {
+        const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
+        if (!current()) return;
+        localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
+      }
+      if (localHouseGroups.length) {
+        results = mergeResults(localHouseGroups.flatMap(group => group.candidates.map(candidate => ({
+          address: `${group.street}, ${group.houseNumber}`,
+          street: group.street, house: group.houseNumber, city: 'Белоусовка',
+          lat: candidate.lat, lon: candidate.lon, localHouseCandidateId: candidate.id
+        }))));
+        renderResults(false, false);
+        $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике. Выберите расположение дома.';
+        return;
+      }
+      const localStreet = findBelousovkaGeoSuggestions(query, 1)[0];
+      if (localStreet) {
+        results = [{ address: localStreet.name, street: localStreet.name, city: 'Белоусовка',
+          lat: localStreet.lat, lon: localStreet.lon, localGeoAnchor: true }];
+        renderResults(false, false);
+        $('bookingSearchStatus').textContent = 'Улица найдена в местном справочнике.';
+        return;
+      }
+    }
+
+    // Для остальных населённых пунктов и адресов вне локального каталога — Photon.
     const localPromise = geocoder.search(query, center, city).catch(() => null);
     // Keep a free-text query (including locality) as a fallback for stops and
     // POIs, which are not necessarily indexed as streets in Photon.
@@ -1021,13 +1048,36 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (pickMarker) pickMarker.setLatLng(center);
     else pickMarker = window.L.marker(center, { icon: window.L.divIcon({ className: 'booking-pin', html: '+', iconSize: [36, 36] }), interactive: false }).addTo(window.simMap);
   }
+  async function localReverseGeocode(lat, lon) {
+    if (!isBelousovkaGeoCoordinate(lat, lon)) return null;
+    const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
+    const nearestHouse = houseSearch?.findNearestBelousovkaHouse(lat, lon, 650);
+    if (nearestHouse?.street) {
+      return { address: nearestHouse.street, street: nearestHouse.street, city: 'Белоусовка',
+        lat, lon, localGeocoding: true };
+    }
+    const rad = Math.PI / 180;
+    let nearest = null, nearestDistance = Infinity;
+    for (const anchor of BELOUSOVKA_LOCAL_GEO.anchors) {
+      if (anchor.type !== 'street') continue;
+      const dLat = (anchor.lat - lat) * rad;
+      const dLon = (anchor.lon - lon) * rad;
+      const distance = 6371000 * Math.hypot(dLat, dLon * Math.cos((anchor.lat + lat) * rad / 2));
+      if (distance < nearestDistance) { nearest = anchor; nearestDistance = distance; }
+    }
+    return nearest && nearestDistance <= 900
+      ? { address: nearest.name, street: nearest.name, city: 'Белоусовка', lat, lon, localGeocoding: true }
+      : null;
+  }
+
   async function confirmMapPoint() {
     if (!pickedPoint || $('bookingPickConfirm').disabled) return;
     const revision = pickerRevision, target = pickerTarget, coordinates = { ...pickedPoint };
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
+      const localPoint = await localReverseGeocode(coordinates.lat, coordinates.lon);
+      const results = localPoint ? [localPoint] : await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -1057,7 +1107,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await geocoder.reverse(lat, lon).catch(() => []);
+      const localPoint = await localReverseGeocode(lat, lon);
+      const results = localPoint ? [localPoint] : await geocoder.reverse(lat, lon).catch(() => []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];
@@ -1097,6 +1148,14 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   async function coordinates(address, city) {
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
+    if (cityKey(city) === cityKey('Белоусовка')) {
+      const localStreet = findBelousovkaGeoSuggestions(address, 1)[0];
+      if (localStreet) {
+        const value = { lat: localStreet.lat, lon: localStreet.lon };
+        pointCache.set(key, value);
+        return value;
+      }
+    }
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
     const result = await geocoder.search(`${address}, ${city}, Казахстан`).catch(() => []);
     // Do not silently route to a similarly named street in another settlement.

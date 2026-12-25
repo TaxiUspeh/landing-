@@ -8,6 +8,7 @@ const taxiTariff={BASE_PRICE:800,BASE_DISTANCE_KM:2,PRICE_PER_KM:120,INTERCITY_P
 const standard={code:'standard',label:'Без надбавки',multiplier:1};
 const scarcity={code:'modeled_scarcity',label:'Мало машин (модель)',multiplier:1.3};
 const rates=[
+  {name:'Усть-Каменогорск',min:4800,max:6210},
   {name:'Прогресс',keys:['прогрес'],min:2990,max:3500},
   {name:'Глубокое',min:4200,max:4200},
   {name:'Белокаменка',min:3500,max:3500},
@@ -132,9 +133,11 @@ test('any-store intercity delivery falls back to the published route fare when r
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().anyStore,true);
   assert.equal(h.getQuote().calculationType,'published');
-  assert.equal(h.getQuote().routeAmount,6440);
+  assert.equal(h.getQuote().routeAmount,12650);
+  assert.equal(h.getQuote().priceMin,12440);
+  assert.equal(h.getQuote().priceMax,13850);
   assert.equal(h.getQuote().deliveryFee,1200);
-  assert.equal(h.getQuote().priceAmount,7640);
+  assert.equal(h.getQuote().priceAmount,13850);
   assert.equal(h.getQuote().distanceMeters,null);
   assert.match(h.getQuote().calculation,/справочник межгородских тарифов/);
 });

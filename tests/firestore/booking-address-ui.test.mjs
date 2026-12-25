@@ -155,6 +155,16 @@ try {
  get('bookingFrom').click();
  assert.equal(get('bookingSearchInput').value, 'Юбилейная көшесі, 12', 'editing reopens with the complete address');
  get('bookingPickerBack').click();
+ // Entrance information can remain in the same address line without losing structured order fields.
+ get('bookingFrom').click();
+ get('bookingSearchCity').value = 'Белоусовка';
+ get('bookingSearchInput').value = 'Юбилейная, 12, подъезд 2';
+ get('bookingSearchButton').click();
+ await flush(); await flush();
+ assert.equal(get('bookingPicker').hidden, true, 'house plus entrance is resolved from the local address catalog');
+ assert.equal(get('bookingFromValue').textContent, 'Юбилейная көшесі, 12, подъезд 2');
+ assert.equal(get('taxiHouse').value, '12', 'house number remains in the legacy structured field');
+ assert.equal(get('taxiApt').value, '2', 'entrance remains in the legacy structured field');
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

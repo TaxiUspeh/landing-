@@ -128,7 +128,7 @@ let deliveryState='pending', deliveryQuote=null;
 window.getDeliveryPriceState=()=>deliveryState;window.getDeliveryFareForOrder=()=>deliveryQuote;
 select('delivery');get('deliveryPriceEstimate').textContent='Рассчитываем стоимость…';await flush();
 assert.equal(get('bookingSubmit').disabled,true);
-assert.equal(get('bookingPriceCaption').textContent,'Стоимость доставки');assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingPriceCaption').textContent,'Стоимость доставки');assert.equal(get('bookingPriceReason').hidden,false);assert.match(get('bookingPriceReason').textContent,/Мало машин/);assert.equal(get('bookingDeliveryCalculation').hidden,false);
 deliveryState='ready';deliveryQuote={amountText:'1600 ₸',reason:'×1,3 — Мало машин (модель)',calculation:'База 1200 ₸. После 3 км — 200 ₸/км.'};
 get('deliveryPriceEstimate').textContent='1600 ₸ · ×1,3 — Мало машин (модель)';await flush();
 assert.equal(get('bookingPrice').textContent,'1600 ₸');

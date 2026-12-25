@@ -9,6 +9,7 @@ import { categoryForService, categoryCaption } from './vehicle-categories.js?v=7
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
+import { createBelousovkaHousePoint } from './data/belousovka-house-point.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -23,7 +24,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   let opened = false, returnFocus = null, pickerTarget = null, pickerRevision = 0;
   let bookingOrderStarted = false;
   let locating = false, initialLocationRequested = false, locationRevision = 0, searchRevision = 0;
-  let selectedLocalGeoAnchor = null;
+  let selectedLocalGeoAnchor = null, selectedBelousovkaHouse = null;
   let originRevision = 0, locationRequest = 0;
   let routeRevision = 0, routeLayer = null, routeMarkers = [], pickedPoint = null, pickMarker = null;
   let refreshQueued = false, submitting = false;
@@ -536,6 +537,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   function openPicker(target) {
     selectedLocalGeoAnchor = null;
+    selectedBelousovkaHouse = null;
     sheet.expand();
     pickerTarget = target; pickerRevision++; searchRevision++;
     const point = currentPoint(target); if (!point) return;
@@ -551,6 +553,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchInput').focus();
   }
   function closePicker() {
+    selectedBelousovkaHouse = null;
     hideCitySuggestions();
     $('bookingPicker').hidden = true; searchRevision++; pickerRevision++;
     overlay.classList.remove('booking-picking');
@@ -915,6 +918,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
             choice.append(choiceCopy);
             choice.addEventListener('click', () => {
               selectedLocalGeoAnchor = null;
+              selectedBelousovkaHouse = {
+                street: item.houseGroup.street,
+                houseNumber: item.houseGroup.houseNumber,
+                id: candidate.id,
+                coordinateSource: candidate.coordinateSource
+              };
               $('bookingSearchCity').value = 'Белоусовка';
               $('bookingSearchInput').value = `${item.houseGroup.street}, ${item.houseGroup.houseNumber}`;
               $('bookingSearchResults').replaceChildren();
@@ -971,6 +980,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
   function manualAddress() {
+    selectedBelousovkaHouse = null;
     const address = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value);
     if (!address) { $('bookingSearchStatus').textContent = 'Укажите адрес или выберите точку на карте.'; return; }
@@ -1021,10 +1031,17 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
-      applyPoint(found ? { ...point, ...coordinates } : coordinatePoint(coordinates));
-      $('bookingLocationStatus').textContent = found
-        ? (point.isSettlement ? 'Точка сохранена. При необходимости укажите улицу или ориентир.' : (point.house ? '' : 'Проверьте точку и уточните дом, если нужно.'))
-        : 'Точка сохранена. Водитель получит координаты. Укажите ориентир и место подъезда в пожеланиях.';
+      const houseSelection = selectedBelousovkaHouse;
+      const housePoint = houseSelection && isBelousovkaGeoCoordinate(coordinates.lat, coordinates.lon)
+        ? createBelousovkaHousePoint(houseSelection, coordinates)
+        : null;
+      selectedBelousovkaHouse = null;
+      applyPoint(housePoint || (found ? { ...point, ...coordinates } : coordinatePoint(coordinates)));
+      $('bookingLocationStatus').textContent = housePoint
+        ? `Адрес ${housePoint.street}, дом ${housePoint.house} сохранён. Точка подтверждена на карте; координата OSM использовалась только как ориентир.`
+        : found
+          ? (point.isSettlement ? 'Точка сохранена. При необходимости укажите улицу или ориентир.' : (point.house ? '' : 'Проверьте точку и уточните дом, если нужно.'))
+          : 'Точка сохранена. Водитель получит координаты. Укажите ориентир и место подъезда в пожеланиях.';
     } finally { $('bookingPickConfirm').disabled = false; $('bookingPickConfirm').textContent = 'Выбрать эту точку'; }
   }
 
@@ -1276,6 +1293,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   });
   $('bookingSearchInput').addEventListener('input', () => {
     selectedLocalGeoAnchor = null;
+    selectedBelousovkaHouse = null;
     clearTimeout(searchSuggestTimer);
     searchRevision++;
     citySuggestRevision++;

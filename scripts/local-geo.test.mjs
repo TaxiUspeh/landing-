@@ -59,6 +59,8 @@ test("same-name duplicates are absent; nearby distinct POIs remain separate", ()
   assert.ok(anchors.some(item => item.name === "СПТУ"));
   assert.ok(anchors.some(item => item.name === "Управление"));
   assert.ok(anchors.some(item => item.name === "Учебный корпус"));
+  const sharedCoordinate = anchors.filter(item => item.lat === 50.12861 && item.lon === 82.54821).map(item => item.name);
+  assert.deepEqual(sharedCoordinate, ["СПТУ", "Управление"]);
 });
 
 test("local search returns source anchors and catalog compatibility uses exact names only", () => {

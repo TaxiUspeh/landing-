@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions } from "../data/belousovka-catalog.js";
+import { BELOUSOVKA_ADDRESS_CATALOG, findBelousovkaSuggestions, normalize } from "../data/belousovka-catalog.js";
 
 test("Belousovka catalog contains deduplicated local streets, shops and places", () => {
   assert.equal(BELOUSOVKA_ADDRESS_CATALOG.filter(item => item.kind === "street").length, 75);
@@ -53,6 +53,25 @@ test("catalog entries never invent coordinates", () => {
     assert.equal("lon" in item, false);
   }
   assert.deepEqual(findBelousovkaSuggestions("x"), []);
+});
+
+
+test("normalization preserves full words and removes Kazakh street suffixes", () => {
+  assert.equal(normalize("Перекрёсток"), "перекресток");
+  assert.equal(normalize("Ульяновская"), "ульяновская");
+  assert.equal(normalize("Магнит"), "магнит");
+  assert.equal(normalize("Первомайская"), "первомайская");
+  assert.equal(normalize("Жамбыл көшесі"), "жамбыл");
+  assert.equal(findBelousovkaSuggestions("Жамбыл")[0].name, "Джамбула");
+  assert.equal(findBelousovkaSuggestions("Жамбыл көшесі")[0].name, "Джамбула");
+  assert.equal(findBelousovkaSuggestions("Казсервис")[0].name, "ЛПУ-2 ВКОФ Казсервис");
+  assert.equal(findBelousovkaSuggestions("Юность")[0].name, "Юность кафе");
+});
+
+test("street and shop display labels retain the correct object type", () => {
+  assert.equal(findBelousovkaSuggestions("Производственный")[0].displayName, "пр-д Производственный");
+  assert.equal(findBelousovkaSuggestions("Рудный")[0].displayName, "пер. Рудный");
+  assert.equal(findBelousovkaSuggestions("магазин 59")[0].displayName, "Магазин № 59");
 });
 
 test("browser preview stays isolated from production services", () => {

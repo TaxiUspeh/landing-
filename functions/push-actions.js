@@ -111,7 +111,8 @@ function createPushActions({ db, messaging, Timestamp, HttpsError, logger, eligi
     }
     // Firestore can redeliver one event. Track successful tokens and lease in a
     // server-only record so a retry only attempts the remaining destinations.
-    const eventRef = db.doc(`driverPushDeliveries/${hash(soberReady ? `sober-ready:${orderId}` : priceIncrease ? `price:${orderId}:${after.priceRevision}` : event.id)}`);
+    const soberReadyRevision = event.id || String(millis(after.updatedAt) || 'transition');
+    const eventRef = db.doc(`driverPushDeliveries/${hash(soberReady ? `sober-ready:${orderId}:${soberReadyRevision}` : priceIncrease ? `price:${orderId}:${after.priceRevision}` : event.id)}`);
     const limitRef = db.doc(`driverPricePushLimits/${orderId}`);
     const delivered = await db.runTransaction(async transaction => {
       const snapshot = await transaction.get(eventRef);
@@ -137,12 +138,13 @@ function createPushActions({ db, messaging, Timestamp, HttpsError, logger, eligi
         if (soberReady) { const latest = (await db.doc(`orders/${orderId}`).get()).data(); if (latest?.status !== 'searching' || !soberExpensesReady(latest)) break; }
         if (priceIncrease) { const latest = (await db.doc(`orders/${orderId}`).get()).data(); if (latest?.status !== 'searching' || latest.priceRevision !== after.priceRevision) break; }
         const group = pending.slice(index, index + 500);
+        const url = `${PORTAL_URL}?order=${encodeURIComponent(orderId)}#driver-online-orders`;
         const response = await messaging.sendEachForMulticast({
           tokens: group.map(snapshot => snapshot.data().token),
           data: { type: soberReady ? 'new_order' : priceIncrease ? 'order_price_increased' : 'order_assigned', orderId, title: soberReady ? 'Трезвый водитель: расходы подтверждены' : priceIncrease ? 'Клиент повысил цену заказа' : 'Диспетчер назначил заказ',
             body: priceIncrease ? `Новая цена: ${after.priceAmount} ₸. Откройте кабинет, чтобы посмотреть заказ.` : 'Откройте кабинет, чтобы посмотреть маршрут и цену.',
-            url: `${PORTAL_URL}?order=${encodeURIComponent(orderId)}#driver-online-orders` },
-          webpush: { headers: { TTL: '300', Urgency: 'high' } }
+            url },
+          webpush: { headers: { TTL: '300', Urgency: 'high' }, fcmOptions: { link: url } }
         });
         let failed = false;
         for (let i = 0; i < response.responses.length; i += 1) {

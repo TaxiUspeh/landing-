@@ -35,6 +35,31 @@ test('local delivery uses the existing local taxi distance fare plus exactly 120
   assert.equal(quote.deliveryFee,1200);
   assert.equal(quote.priceAmount,2960);
 });
+test('a long route across Belousovka increases delivery fare by the local per-kilometre tariff',()=>{
+  const shortRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),1000,taxiTariff,standard,{isIntercityRoute:intercity});
+  const longRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),30000,taxiTariff,standard,{isIntercityRoute:intercity});
+  assert.equal(shortRoute.local,true);
+  assert.equal(shortRoute.routeAmount,800);
+  assert.equal(shortRoute.priceAmount,2000);
+  assert.equal(longRoute.local,true);
+  assert.equal(longRoute.routeAmount,4160);
+  assert.equal(longRoute.priceAmount,5360);
+  assert.ok(longRoute.priceAmount>shortRoute.priceAmount);
+});
+test('Belousovka any-store delivery preview uses the simulated car route distance plus one fixed fee',async()=>{
+  const h=harness(['Белоусовка','Белоусовка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Белоусовка';
+  h.state.meters=30000;
+  h.state.cars=[{lat:50.13,lon:82.52}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().local,true);
+  assert.equal(h.getQuote().routeAmount,4160);
+  assert.equal(h.getQuote().deliveryFee,1200);
+  assert.equal(h.getQuote().priceAmount,5360);
+  assert.equal(h.getQuote().anyStore,true);
+});
 test('intercity delivery uses the existing intercity road fare plus exactly 1200 ₸',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
   assert.equal(quote.local,false);

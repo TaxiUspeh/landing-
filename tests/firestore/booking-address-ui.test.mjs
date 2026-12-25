@@ -107,6 +107,23 @@ try {
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,industrial.lat,'the selected local street coordinate is available to routing');
  assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
 
+ // Duplicate OSM objects at one street + house are one customer-facing address.
+ const houseModule = await import('../../data/belousovka-house-search.js');
+ const yubileynaya = houseModule.findBelousovkaHouseSuggestions('Юбилейная, 12')[0];
+ assert.equal(yubileynaya.candidateCount,6,'all source OSM records remain available internally');
+ assert.equal(yubileynaya.primaryCandidate.building,'apartments','routing prefers the building geometry over organization address nodes');
+ const callsBeforeHouse = calls.length;
+ get('bookingTo').click();
+ get('bookingSearchCity').value='Белоусовка';
+ get('bookingSearchInput').value='Юбилейная, 12';
+ get('bookingSearchButton').click();
+ await flush();await flush();
+ assert.equal(calls.length,callsBeforeHouse,'a local house match must not call Photon');
+ assert.equal(get('bookingPicker').hidden,true,'an exact local house address is applied directly without a candidate list or map confirmation');
+ assert.equal(get('bookingToValue').textContent,'Юбилейная көшесі, 12, Белоусовка');
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,yubileynaya.primaryCandidate.lat);
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lon,yubileynaya.primaryCandidate.lon);
+ assert.equal(get('bookingCatalogSuggestions').textContent.includes('Вариант'),false,'duplicate OSM records are never exposed as customer choices');
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

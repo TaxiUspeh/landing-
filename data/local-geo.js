@@ -4,6 +4,7 @@
 
 const SOURCE = "OpenStreetMap";
 const ATTRIBUTION = "© OpenStreetMap contributors";
+const LICENSE = "ODbL 1.0";
 const BOUNDS = Object.freeze({
   south: 50.101,
   west: 82.467,
@@ -212,6 +213,7 @@ export const BELOUSOVKA_LOCAL_GEO = Object.freeze({
   version: 1,
   source: SOURCE,
   attribution: ATTRIBUTION,
+  license: LICENSE,
   bounds: BOUNDS,
   anchors: Object.freeze([
     ...parseRows(STREET_ROWS, "street"),

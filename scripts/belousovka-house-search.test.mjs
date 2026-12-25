@@ -4,7 +4,7 @@ import { findBelousovkaHouseSuggestions, findNearestBelousovkaHouse, parseBelous
 import { createBelousovkaHousePoint } from "../data/belousovka-house-point.js";
 
 test("parses Belousovka house numbers with or without spaces and punctuation", () => {
-  for (const input of ["Юбилейная12", "Юбилейная 12", "Юбилейная,12", "Юбилейная, 12"]) {
+  for (const input of ["Юбилейная12", "Юбилейная улица12", "Юбилейная көшесі12", "Юбилейная 12", "Юбилейная,12", "Юбилейная, 12"]) {
     const parsed = parseBelousovkaHouseQuery(input);
     assert.equal(parsed?.houseNumber, "12", input);
     assert.equal(findBelousovkaHouseSuggestions(input).length, 1, input);

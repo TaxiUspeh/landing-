@@ -1,5 +1,6 @@
 // Локальный справочник Белоусовки для мгновенных подсказок.
 // Координаты намеренно не хранятся: адресную точку подтверждает Photon или карта.
+import { STREET_ALIASES_KZ } from './street-aliases-kz.js?v=1';
 const STREET_NAMES = [
   ["Джамбула", ["улица Джамбула"]],
   ["Свердлова", []],
@@ -92,8 +93,7 @@ const OBJECT_NAMES = [
   ["АЗС",["заправка","автозаправка"]],
   ["Школа № 1",["Школа №1","школа 1"]],
   ["Глубоковский аграрный колледж",["аграрный колледж Глубоковский"]],
-  ["ЛПУ-2 ВКОФ Кажсервис",["Лпу-2 Вкоф Кажсервис","ЛПУ 2 ВКОФ Казсервис"]],
-  ["Ягодка",[]],
+  ["ЛПУ-2 ВКОФ Казсервис",["ЛПУ-2 ВКОФ Кажсервис","Лпу-2 Вкоф Кажсервис","ЛПУ 2 ВКОФ Казсервис","Казсервис"]],
   ["Школа № 2",["Школа №2","школа 2"]],
   ["Автостанция Юбилейная",["Автостанция Юби-ая","автостанция"]],
   ["Горняк кафе",["кафе Горняк"]],
@@ -101,8 +101,8 @@ const OBJECT_NAMES = [
   ["Фортуна кафе",["кафе Фортуна"]],
   ["Шаурма Центральная",["шаурма на Центральной"]],
   ["Школа ГРП",["Школа Грп","школа ГРП"]],
-  ["Юнность кафе",["Юность кафе","кафе Юнность"]],
-  ["Ягодка детский сад",["Ягодка д/с","д/с Ягодка","детский сад Ягодка"]]
+  ["Юность кафе",["Юнность кафе","кафе Юность"]],
+  ["Ягодка детский сад",["Ягодка","Ягодка д/с","д/с Ягодка","детский сад Ягодка"]]
 ];
 
 const SHOP_NAMES = [
@@ -153,16 +153,45 @@ const SHOP_NAMES = [
   ["Юлия",["Юлия маг.Юбилейная","Юлия магазин Юбилейная"]]
 ];
 
-function normalize(value) {
+export function normalize(value) {
   return String(value || "")
     .normalize("NFKC")
     .toLocaleLowerCase("ru")
     .replace(/ё/g, "е")
     .replace(/\u0301/g, "")
-    .replace(/(?:^|\s)(?:улица|ул\.?|көше|көшесі|проспект|пр-т|проезд|пр-д|переулок|пер\.?|магазин|маг\.?)\s*/giu, " ")
+    // Longer Kazakh forms must precede their prefixes; the trailing boundary
+    // prevents words such as «Перекрёсток» and «Магнит» being truncated.
+    .replace(/(?:^|\s)(?:көшесі|көше|улица|ул\.?|проспект|пр-т|проезд|пр-д|переулок|пер\.?|магазин|маг\.?)(?=\s|$)\s*/giu, " ")
     .replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, " ")
     .trim()
     .replace(/\s+/g, " ");
+}
+
+function uniqueAliases(values) {
+  const seen = new Set();
+  return values.filter(value => {
+    const key = normalize(value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function aliasesForStreet(name, aliases) {
+  const related = STREET_ALIASES_KZ.filter(entry => entry.city === "Белоусовка"
+    && [entry.canonical, ...entry.aliases].some(candidate =>
+      normalize(candidate) === normalize(name)
+      || aliases.some(alias => normalize(alias) === normalize(candidate))));
+  return uniqueAliases([name, `ул. ${name}`, `улица ${name}`, ...aliases,
+    ...related.flatMap(entry => [entry.canonical, ...entry.aliases])]);
+}
+
+function streetDisplayName(name, aliases) {
+  const all = [name, ...aliases].join(" ").toLocaleLowerCase("ru");
+  const prefix = /(?:переулок|\bпер\.?)(?:\s|$)/u.test(all)
+    ? "пер."
+    : /(?:проезд|\bпр-д)(?:\s|$)/u.test(all) ? "пр-д" : "ул.";
+  return `${prefix} ${name}`;
 }
 
 export const BELOUSOVKA_ADDRESS_CATALOG = [
@@ -170,17 +199,17 @@ export const BELOUSOVKA_ADDRESS_CATALOG = [
     kind: "street",
     city: "Белоусовка",
     name,
-    displayName: `ул. ${name}`,
+    displayName: streetDisplayName(name, aliases),
     query: name,
-    aliases: [name, `ул. ${name}`, `улица ${name}`, ...aliases]
+    aliases: aliasesForStreet(name, aliases)
   })),
   ...SHOP_NAMES.map(([name, aliases]) => ({
     kind: "shop",
     city: "Белоусовка",
     name,
-    displayName: `Магазин «${name}»`,
+    displayName: /^магазин(?:\s|№)/iu.test(name) ? name : `Магазин «${name}»`,
     query: name,
-    aliases: [name, ...aliases]
+    aliases: uniqueAliases([name, ...aliases])
   })),
   ...OBJECT_NAMES.map(([name, aliases]) => ({
     kind: "place",
@@ -188,7 +217,7 @@ export const BELOUSOVKA_ADDRESS_CATALOG = [
     name,
     displayName: name,
     query: name,
-    aliases: [name, ...aliases]
+    aliases: uniqueAliases([name, ...aliases])
   }))
 ];
 
@@ -198,7 +227,7 @@ export function findBelousovkaSuggestions(query, limit = 8) {
   return BELOUSOVKA_ADDRESS_CATALOG
     .filter(item => item.aliases.some(alias => {
       const aliasKey = normalize(alias);
-      return aliasKey.length >= 2 && aliasKey.startsWith(key);
+      return aliasKey.length >= 2 && (aliasKey.startsWith(key) || aliasKey.split(" ").some(token => token.startsWith(key)));
     }))
     .slice(0, Math.max(0, limit));
 }

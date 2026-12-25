@@ -13,6 +13,7 @@ import { createFinanceControls } from './driver-finance-controls.js?v=79';
 import { createVehicleControls } from './vehicle-category-controls.js?v=79';
 import { driverCanServeOrder, driverCategorySummary, validVehicleProfile, calculateCategoryFare, formatCategoryFare, categoryLabel, orderCategorySummary } from './vehicle-categories.js?v=78';
 import { currentAuctionOffer } from './auction-core.js?v=79';
+import { cargoServiceDetails, auctionServiceDetails } from './order-service-schema.js?v=1';
 import { auth, db, googleProvider } from './firebase-config.js';
 import {
     getRedirectResult,
@@ -1814,7 +1815,7 @@ function createPhoneOrderPayload() {
             toAddress,
             priceText: `Аукцион: ${formatOrderPrice(proposedPrice, proposedPrice)}`,
             priceAmount: proposedPrice,
-            serviceDetails: { proposedPrice, priceSource: 'customer_offer' }
+            serviceDetails: auctionServiceDetails(proposedPrice)
         };
     }
 
@@ -1846,7 +1847,7 @@ function createPhoneOrderPayload() {
             toAddress,
             priceText: price.priceText,
             priceAmount: price.maximumPrice,
-            serviceDetails: { cargoDescription, movers: Number(movers) || 0 }
+            serviceDetails: cargoServiceDetails({ description: cargoDescription, movers: Number(movers) || 0 })
         };
     }
 

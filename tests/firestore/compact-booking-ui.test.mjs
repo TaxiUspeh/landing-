@@ -132,8 +132,10 @@ assert.equal(get('bookingPriceCaption').textContent,'Стоимость дост
 deliveryState='ready';deliveryQuote={amountText:'1600 ₸',reason:'×1,3 — Мало машин (модель)',calculation:'База 1200 ₸. После 3 км — 200 ₸/км.'};
 get('deliveryPriceEstimate').textContent='1600 ₸ · ×1,3 — Мало машин (модель)';await flush();
 assert.equal(get('bookingPrice').textContent,'1600 ₸');
-assert.equal(get('bookingDeliveryCalculation').hidden,true);
-assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingDeliveryCalculation').hidden,false,'delivery breakdown is visible when a calculation is available');
+assert.match(get('bookingDeliveryCalculation').textContent,/База 1200 ₸/);
+assert.equal(get('bookingPriceReason').hidden,false,'delivery price reason is visible for the delivery service');
+assert.match(get('bookingPriceReason').textContent,/Мало машин/);
 assert.equal(get('bookingSubmit').disabled,false);
 deliveryState='unavailable';deliveryQuote=null;get('deliveryPriceEstimate').textContent='Уточните цену у диспетчера';await flush();
 assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingRetryPrice').hidden,false);
@@ -150,7 +152,7 @@ window.getDeliveryEstimate=()=>({amountText:'2600 ₸',reason:'Без надба
 window.getDeliveryFareForOrder=()=>null;deliveryState='preview';
 get('deliveryPriceEstimate').textContent='2600 ₸';await flush();
 assert.equal(get('bookingPriceCaption').textContent,'Предварительная стоимость доставки');
-assert.equal(get('bookingPrice').textContent,'2600 ₸');assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingPrice').textContent,'2600 ₸');assert.equal(get('bookingPriceReason').hidden,false);assert.match(get('bookingPriceReason').textContent,/Без надбавки/);assert.equal(get('bookingDeliveryCalculation').hidden,false);assert.match(get('bookingDeliveryCalculation').textContent,/10 км/);
 assert.equal(get('bookingSubmit').textContent,'Указать место получения');
 let deliverySent=0;get('delivery-online-order-button').addEventListener('click',()=>deliverySent++);
 get('bookingSubmit').click();assert.equal(deliverySent,0);assert.equal(get('bookingPicker').hidden,false);
@@ -177,7 +179,7 @@ deliveryState='ready';deliveryQuote={priceAmount:3400,amountText:'3400 ₸',anyS
 window.getDeliveryEstimate=()=>deliveryQuote;window.getDeliveryFareForOrder=()=>deliveryQuote;
 get('deliveryPriceEstimate').textContent='3400 ₸';get('deliveryItems').value='Хлеб, молоко';
 get('deliveryCustomerPhone').value='+7 700 000 00 00';get('deliveryCustomerPhone').dispatchEvent(new window.Event('input'));await flush();
-assert.equal(get('bookingPriceCaption').textContent,'Стоимость доставки');assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingPriceCaption').textContent,'Стоимость доставки');assert.equal(get('bookingPriceReason').hidden,false);assert.match(get('bookingPriceReason').textContent,/Мало машин/);assert.equal(get('bookingDeliveryCalculation').hidden,false);
 assert.match(get('bookingSubmit').textContent,/Заказать за/);assert.equal(get('bookingSubmit').disabled,false);
 get('bookingSubmit').click();assert.equal(deliverySent,1,'A priced any-store request reaches the order handler without a street pickup');
 console.log('PASS: generic shop, explicit any-store choice, clean service switch and ordering without an exact store');

@@ -1,4 +1,4 @@
-import { normalizeCity } from './booking-core.js?v=78';
+import { normalizeCity } from './booking-core.js?v=91';
 
 // Published rates are additive route components. Each non-hub settlement
 // listed along the route contributes its own От—До range, in either direction.

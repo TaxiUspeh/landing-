@@ -25,7 +25,7 @@
     })();
     </script>
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Такси «Успех» — Белоусовка</title>
     <meta name="description" content="Заказ такси и местных услуг в Белоусовке, Глубоком и Усть-Каменогорске.">
     <link rel="canonical" href="https://taxiuspeh.github.io/landing-/">
@@ -2419,14 +2419,14 @@
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
         import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
-        import { initBookingScreen } from "./booking-screen.js?v=117";
+        import { initBookingScreen } from "./booking-screen.js?v=118";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
-        import { normalizeCity } from "./booking-core.js?v=90";
+        import { normalizeCity } from "./booking-core.js?v=91";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
-        import { createSoberPricing } from './sober-pricing.js?v=80';
+        import { createSoberPricing } from './sober-pricing.js?v=81';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=82";
-        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=82";
-        import { initClientHome } from "./client-home.js?v=85";
+        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=83";
+        import { initClientHome } from "./client-home.js?v=86";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -5355,6 +5355,6 @@
         initClientHome({ historyStore: { loadMine: loadMyClientOrders } });
 
     </script>
-    <script type="module" src="./client-orders.js?v=92"></script>
+    <script type="module" src="./client-orders.js?v=93"></script>
 </body>
 </html>

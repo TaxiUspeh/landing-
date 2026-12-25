@@ -63,7 +63,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=92"'
+  'src="./client-orders.js?v=93"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -96,7 +96,7 @@ if (index.includes('findIntercityRate(destination)') || index.includes('findInte
   failures.push('index.html: taxi pricing still infers a city from street text');
 }
 
-for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=85', './styles/client-home.css?v=85', 'initClientHome(']) {
+for (const expected of ['id="clientHome"', 'data-home-page="home"', 'data-home-page="services"', 'data-home-page="trips"', 'data-home-page="more"', 'data-home-service="taxi"', 'data-home-current', 'data-home-modal="busScheduleModal"', 'data-home-modal="stroyDomModal"', 'data-home-modal="techInspectionModal"', 'data-home-modal="insuranceModal"', './client-home.js?v=86', './styles/client-home.css?v=85', 'initClientHome(']) {
   if (!index.includes(expected)) failures.push('index.html: client home missing ' + expected);
 }
 if (index.includes('servicesActionsCarousel')) failures.push('index.html: retired home carousel remains');
@@ -242,7 +242,7 @@ for (const expected of [
   'id="driver-online-orders"',
   'id="driver-online-orders-list"',
   'Рабочий чат WhatsApp',
-  'src="./driver-portal.js?v=89"',
+  'src="./driver-portal.js?v=90"',
   '<link rel="manifest" href="./drivers.webmanifest">',
   "register('./service-worker.js', { updateViaCache: 'none' })"
 ]) {
@@ -281,7 +281,7 @@ for (const expected of [
   'Свободны',
   'Заняты',
   'id="drivers-list"',
-  'src="./dispatcher.js?v=88"'
+  'src="./dispatcher.js?v=89"'
 ]) {
   if (!dispatcher.includes(expected)) failures.push('dispatcher.html: missing protected dispatcher behavior ' + expected);
 }
@@ -336,6 +336,37 @@ const tailwindStyles = await readFile('styles/tailwind.css', 'utf8');
 const tailwindConfig = await readFile('tailwind.config.cjs', 'utf8');
 const holidayCalendar = await readFile('holiday-calendar.js', 'utf8');
 const serviceWorkerSource = await readFile('service-worker.js', 'utf8');
+
+const moduleVersionFiles = [
+  'index.html', 'service-worker.js', 'booking-screen.js', 'booking-core.js',
+  'client-home.js', 'client-orders.js', 'driver-portal.js', 'delivery-pricing.js',
+  'taxi-pricing.js', 'sober-pricing.js'
+];
+const moduleVersions = new Map();
+for (const file of moduleVersionFiles) {
+  const source = file === 'index.html' ? index
+    : file === 'service-worker.js' ? serviceWorkerSource
+      : await readFile(file, 'utf8');
+  const pattern = /(?:\.\/)?(?:data\/)?(booking-core|taxi-pricing|delivery-pricing|street-aliases-kz)\.js(?:\?v=(\d+))?/g;
+  for (const match of source.matchAll(pattern)) {
+    const moduleName = match[1];
+    const version = match[2] || '';
+    if (!version) failures.push(file + ': missing cache version for ' + moduleName + '.js');
+    if (!moduleVersions.has(moduleName)) moduleVersions.set(moduleName, new Set());
+    moduleVersions.get(moduleName).add(version);
+  }
+}
+for (const [moduleName, versions] of moduleVersions) {
+  if (versions.size > 1) failures.push(moduleName + '.js: inconsistent cache versions ' + [...versions].join(', '));
+}
+if (!serviceWorkerSource.includes("'./client-order-history.js?v=1'")) {
+  failures.push('service-worker.js: client-order-history.js?v=1 is missing from APP_SHELL');
+}
+if (!serviceWorkerSource.includes("caches.match(event.request, { ignoreSearch: true })")
+  || !serviceWorkerSource.includes("const fallbackPage = driverPage ? './drivers.html' : './index.html'")) {
+  failures.push('service-worker.js: navigation fallback must preserve the driver cabinet route');
+}
+
 const driverPortalSource = await readFile('driver-portal.js', 'utf8');
 const dispatcherQuickSearchHtml = await readFile('dispatcher.html', 'utf8');
 const dispatcherQuickSearchScript = await readFile('dispatcher.js', 'utf8');
@@ -381,16 +412,16 @@ for (const expected of [
   "'./food-icon-512.png'",
   "'./shashlyk-icon-192.png'",
   "'./shashlyk-icon-512.png'",
-  "'./driver-portal.js?v=89'",
+  "'./driver-portal.js?v=90'",
   "'./driver-order-recovery.js?v=2'",
   "'./drivers.webmanifest'",
   "'./dispatcher.html'",
-  "'./dispatcher.js?v=88'",
+  "'./dispatcher.js?v=89'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=92'",
-  "'./client-home.js?v=85'",
+  "'./client-orders.js?v=93'",
+  "'./client-home.js?v=86'",
   "'./styles/client-home.css?v=85'",
-  'const cachedPage = await caches.match(event.request)'
+  'const cachedPage = await caches.match(event.request, { ignoreSearch: true })'
 ]) {
   if (!serviceWorker.includes(expected)) failures.push('service-worker.js: missing ' + expected);
 }
@@ -435,7 +466,7 @@ for (const testCase of [
   if (holiday && holiday.observed !== expectedObserved) failures.push(`holiday-calendar.js: ${year}-${month}-${day} observed flag is incorrect`);
 }
 for (const [name, appManifest, expectedStart] of [
-  ['site.webmanifest', manifest, '/landing-/'],
+  ['site.webmanifest', manifest, './'],
   ['drivers.webmanifest', driversManifest, './drivers.html'],
   ['food.webmanifest', foodManifest, './food.html'],
   ['shashlyk.webmanifest', shashlykManifest, './SHASHDVOR.html']
@@ -699,6 +730,58 @@ for (const expected of [
 ]) {
   if (!carpoolBookingPush.includes(expected)) failures.push('functions/carpool-booking-push.cjs: missing ' + expected);
 }
+
+const auditBookingScreen = await readFile('booking-screen.js', 'utf8');
+const auditClientOrders = await readFile('client-orders.js', 'utf8');
+const auditDispatcher = await readFile('dispatcher.js', 'utf8');
+const auditCatalog = await readFile('data/belousovka-catalog.js', 'utf8');
+const auditPushActions = await readFile('functions/push-actions.js', 'utf8');
+const auditCabinetCss = await readFile('styles/driver-cabinet.css', 'utf8');
+const auditManifest = JSON.parse(await readFile('site.webmanifest', 'utf8'));
+const auditPackage = JSON.parse(await readFile('package.json', 'utf8'));
+
+for (const expected of [
+  'unique.size === 0',
+  "button.addEventListener('click', () => chooseCitySuggestion(item.name))",
+  'geocoder.search(query, center, city)',
+  'taxi-order-submission-finished',
+  "$('bookingDeliveryCalculation').hidden = !full || !deliveryFare?.calculation",
+  "$('bookingPriceReason').hidden = !full || !deliveryFare"
+]) {
+  if (!auditBookingScreen.includes(expected)) failures.push('booking-screen.js: missing ' + expected);
+}
+for (const forbidden of ['pointerdown', 'geocoder.search(raw)', 'setTimeout(() => { submitting']) {
+  if (auditBookingScreen.includes(forbidden)) failures.push('booking-screen.js: obsolete behavior remains: ' + forbidden);
+}
+for (const expected of [
+  'customerOrderReference(user)',
+  'customerOrderBatch(orderRef, user)',
+  '...coordinateFields(route)',
+  'auth.currentUser?.uid',
+  'let carpoolClientMounted = false',
+  'cargoServiceDetails',
+  'auctionServiceDetails'
+]) {
+  if (!auditClientOrders.includes(expected)) failures.push('client-orders.js: missing ' + expected);
+}
+for (const expected of ['cargoServiceDetails', 'auctionServiceDetails']) {
+  if (!auditDispatcher.includes(expected)) failures.push('dispatcher.js: missing shared order schema ' + expected);
+}
+for (const expected of ['STREET_ALIASES_KZ', '(?=\\s|$)', 'көшесі|көше']) {
+  if (!auditCatalog.includes(expected)) failures.push('data/belousovka-catalog.js: missing ' + expected);
+}
+for (const expected of ['fcmOptions: { link: url }', 'sober-ready:${orderId}:${soberReadyRevision}']) {
+  if (!auditPushActions.includes(expected)) failures.push('functions/push-actions.js: missing ' + expected);
+}
+if (!auditCabinetCss.includes('flex-wrap: wrap')) failures.push('styles/driver-cabinet.css: narrow wallet wrapping is missing');
+if (/maximum-scale=1(?:\\.0)?|user-scalable=no/i.test(index)) failures.push('index.html: mobile zoom must remain available');
+if (auditManifest.start_url !== './' || auditManifest.scope !== './'
+  || !auditManifest.icons.every(icon => icon.src.startsWith('./'))) {
+  failures.push('site.webmanifest: app paths must be relative to the hosting root');
+}
+if (!serviceWorkerSource.includes("'./order-service-schema.js?v=1'")) failures.push('service-worker.js: shared order schema is missing from APP_SHELL');
+if (!auditPackage.scripts.check.includes('scripts/order-service-schema.test.mjs')) failures.push('package.json: shared order schema regression test is not part of npm run check');
+
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');
 

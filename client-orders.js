@@ -7,11 +7,12 @@ import { createCarpoolApi } from './carpool-api.js?v=85';
 import { assistanceDetails } from './assistance-booking.js?v=78';
 import { initialCargoFare, cargoAmount, isMeteredCargo, cargoFareDescription } from './cargo-fare.js?v=77';
 import { soberFareForPrice } from './sober-fare.js?v=74';
-import { addressWithCity } from './booking-core.js?v=84';
-import { priceSettings, offerFields, priceDescription, increaseOrderPrice } from './customer-pricing.js?v=78';
+import { addressWithCity } from './booking-core.js?v=91';
+import { priceSettings, offerFields, priceDescription, increaseOrderPrice, priceLabel } from './customer-pricing.js?v=79';
 import { createPriceControl } from './customer-price-control.js?v=78';
 import { orderCategorySummary } from './vehicle-categories.js?v=78';
 import { selectAuctionOffer, currentAuctionOffer, validAuctionPrice } from './auction-core.js?v=79';
+import { cargoServiceDetails, auctionServiceDetails } from './order-service-schema.js?v=1';
 import { auth, db, ensureFirebaseUser } from './firebase-config.js';
 import {
     getDocFromServer,
@@ -265,6 +266,7 @@ function setActionBusy(busy, serviceType = activeOrderView) {
     }
     if (view.cancelButton) view.cancelButton.disabled = busy;
     if (view.cancelReason) view.cancelReason.disabled = busy;
+    if (!busy) window.dispatchEvent(new Event('taxi-order-submission-finished'));
 }
 
 function normalizePhone(value) {
@@ -957,7 +959,9 @@ function updatePriceControls(order, view) {
         let operation = null;
         const control = createPriceControl({ host, id: `${order.serviceType}-raise`, onConfirm: async amount => {
             if (!operation || operation.amount !== amount || operation.orderId !== activeOrderId) operation = { amount, orderId: activeOrderId, operationId: crypto.randomUUID() };
-            await increaseOrderPrice(db, { doc, runTransaction, serverTimestamp }, { ...operation, uid: auth.currentUser.uid });
+            const uid = auth.currentUser?.uid;
+            if (!uid) throw Object.assign(new Error('Войдите в аккаунт клиента, чтобы повысить цену.'), { code: 'unauthenticated' });
+            await increaseOrderPrice(db, { doc, runTransaction, serverTimestamp }, { ...operation, uid });
             operation = null;
         } });
         entry = { summary, control }; priceControls.set(order.serviceType, entry);
@@ -1076,7 +1080,7 @@ async function createOnlineCargoOrder() {
         batch.set(orderRef, {
             orderNumber: createOrderNumber(), serviceType: 'cargo', source: 'online', clientUid: user.uid,
             fromAddress, toAddress, stops: route?.stops.map(point => addressWithCity(point)) || [], ...coordinateFields(route),
-            wishes: route?.wishes || '', scheduledFor, direction: route?.to.city || '', serviceDetails: { description },
+            wishes: route?.wishes || '', scheduledFor, direction: route?.to.city || '', serviceDetails: cargoServiceDetails({ description, movers: Number(document.getElementById('cargoMovers').value) || 0, cargoFare }),
             cargoFare, priceAmount, priceText, status: 'searching', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'orderContacts', orderRef.id), {
@@ -1418,18 +1422,23 @@ async function createOnlineAuctionOrder() {
     const proposedPrice = Number(document.getElementById('auctionPrice').value);
     const customerPhone = normalizePhone(view.customerPhone.value);
     const customerName = view.customerName.value.trim();
-    if (!fromAddress || !toAddress) { setStatus('Укажите адрес отправления и назначения.'); return; }
-    if (!validAuctionPrice(proposedPrice)) { setStatus('Укажите целую сумму от 500 до 1 000 000 ₸.'); document.getElementById('auctionPrice').focus(); return; }
-    if (!validPhone(customerPhone)) { setStatus('Укажите корректный номер телефона.'); view.customerPhone.focus(); return; }
-    if (customerName.length > 80 || fromAddress.length > 240 || toAddress.length > 240) { setStatus('Сократите имя или адрес.'); return; }
+    if (!fromAddress || !toAddress) { setStatus('Укажите адрес отправления и назначения.', false, 'auction'); return; }
+    if (!validAuctionPrice(proposedPrice)) { setStatus('Укажите целую сумму от 500 до 1 000 000 ₸.', false, 'auction'); document.getElementById('auctionPrice').focus(); return; }
+    if (!validPhone(customerPhone)) { setStatus('Укажите корректный номер телефона.', false, 'auction'); view.customerPhone.focus(); return; }
+    if (customerName.length > 80 || fromAddress.length > 240 || toAddress.length > 240) { setStatus('Сократите имя или адрес.', false, 'auction'); return; }
     void prepareClientOrderSound(); setActionBusy(true, 'auction');
     try {
-        const user = await ensureSignedIn(); const orderRef = doc(collection(db, 'orders'));
-        const route = window.bookingScreen?.auctionData(); const batch = writeBatch(db);
+        const user = await ensureSignedIn();
+        const orderRef = customerOrderReference(user);
+        const route = window.bookingScreen?.orderRoute?.('auction');
+        const auctionData = window.bookingScreen?.auctionData();
+        const batch = customerOrderBatch(orderRef, user);
         batch.set(orderRef, {
             orderNumber: createOrderNumber(), serviceType: 'auction', source: 'online', clientUid: user.uid,
-            fromAddress, toAddress, stops: route?.stops || [], wishes: route?.wishes || '', scheduledFor: '', direction: '',
-            proposedPrice, priceAmount: proposedPrice, priceText: `${proposedPrice} ₸`, auctionRound: 1,
+            fromAddress, toAddress, stops: auctionData?.stops || [], ...coordinateFields(route),
+            wishes: auctionData?.wishes || '', scheduledFor: '', direction: '',
+            proposedPrice, priceAmount: proposedPrice, priceText: priceLabel(proposedPrice),
+            serviceDetails: auctionServiceDetails(proposedPrice), auctionRound: 1,
             status: 'bidding', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'orderContacts', orderRef.id), {
@@ -1438,11 +1447,15 @@ async function createOnlineAuctionOrder() {
         });
         await batch.commit();
         storeValue(CUSTOMER_NAME_STORAGE_KEY, customerName); storeValue(CUSTOMER_PHONE_STORAGE_KEY, customerPhone);
-        window.saveOrderToFullHistory?.(fromAddress, toAddress, `${proposedPrice} ₸ — предложение клиента`, 'auction', orderRef.id);
+        window.saveOrderToFullHistory?.(fromAddress, toAddress, priceLabel(proposedPrice) + ' — предложение клиента', 'auction', orderRef.id);
         startOrderWatch(orderRef.id);
     } catch (error) {
-        setStatus(error.code === 'permission-denied' ? 'Онлайн-аукцион пока недоступен. Позвоните диспетчеру.' : 'Не удалось отправить заказ. Проверьте интернет и попробуйте ещё раз.', false, 'auction');
-    } finally { setActionBusy(false, 'auction'); }
+        const pending = pendingSubmission();
+        if (pending?.writes) showPendingSubmission(pending);
+        setStatus(error.code === 'permission-denied'
+            ? 'Онлайн-аукцион пока недоступен. Позвоните диспетчеру.'
+            : error.message || 'Не удалось отправить заказ. Проверьте интернет и попробуйте ещё раз.', false, 'auction');
+    } finally { setActionBusy(false, 'auction'); renderAuctionOffers(); }
 }
 void loadAssistanceBooking();
 window.addEventListener('online', () => { void loadAssistanceBooking(); });
@@ -1494,6 +1507,15 @@ elements.deliveryDispatcherCall?.setAttribute('href', 'tel:+77770649648');
 
 void restoreActiveOrder();
 
-function mountCarpoolClient() { const api = createCarpoolApi(); initCarpoolClient(document.getElementById('carpoolClient'), api); void carpoolAvailability.start(api); }
+let carpoolClientMounted = false;
+function mountCarpoolClient() {
+    if (carpoolClientMounted) return;
+    const host = document.getElementById('carpoolClient');
+    if (!host) return;
+    carpoolClientMounted = true;
+    const api = createCarpoolApi();
+    initCarpoolClient(host, api);
+    void carpoolAvailability.start(api);
+}
 window.addEventListener('booking-screen-ready', mountCarpoolClient);
 mountCarpoolClient();

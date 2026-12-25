@@ -1,29 +1,3 @@
-/**
- * Build a confirmed endpoint from a selected OSM house candidate and the map
- * center explicitly confirmed by the customer. The OSM coordinate is only a
- * starting hint; the returned lat/lon are the customer-confirmed coordinates.
- */
-export function createBelousovkaHousePoint(selection, coordinates) {
-  const lat = Number(coordinates?.lat);
-  const lon = Number(coordinates?.lon);
-  if (!selection?.street || !selection?.houseNumber || !selection?.id
-    || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-
-  return {
-    address: `${selection.street}, ${selection.houseNumber}`,
-    city: "Белоусовка",
-    street: selection.street,
-    house: selection.houseNumber,
-    lat,
-    lon,
-    osmHouseObjectId: selection.id,
-    osmCoordinateSource: selection.coordinateSource || "unknown",
-    coordinateConfirmedByCustomer: true
-  };
-}
-
-import { BELOUSOVKA_ADDRESS_HOUSES } from "./belousovka-address-houses.generated.js";
-
 function normalizeStreet(value) {
   return String(value ?? "")
     .normalize("NFKC")

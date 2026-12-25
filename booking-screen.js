@@ -704,7 +704,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     // Белоусовка: сначала используем загруженные локальные адреса и улицы.
     // При локальном совпадении Photon не вызывается.
     if (cityKey(city) === cityKey('Белоусовка')) {
-      const houseMatch = query.match(/(?:^|[\\s,]+)\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu);
+      const houseMatch = query.match(/(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu);
       let localHouseGroups = [];
       if (houseMatch) {
         const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
@@ -719,7 +719,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике. Выберите расположение дома и подтвердите точку на карте.';
         return;
       }
-      const streetQuery = query.replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '').trim();
+      const streetQuery = query.replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
       const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         results = [{ address: query, street: localStreet.name, city: 'Белоусовка',
@@ -1148,7 +1148,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
     if (cityKey(city) === cityKey('Белоусовка')) {
-      const streetQuery = String(address).replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '').trim();
+      const streetQuery = String(address).replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
       const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         const value = { lat: localStreet.lat, lon: localStreet.lon };

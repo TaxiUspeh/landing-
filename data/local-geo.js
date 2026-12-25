@@ -227,7 +227,7 @@ function normalizeLocalGeoName(value) {
     .normalize("NFKC")
     .toLocaleLowerCase("ru")
     .replace(/ё/g, "е")
-    .replace(/(?:^|\s)(?:улица|ул\.?|переулок|пер\.?)\s*/giu, " ")
+    .replace(/(?:^|\s)(?:улица|ул\.?|переулок|пер\.?|көшесі|көше)\s*/giu, " ")
     .replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, " ")
     .trim()
     .replace(/\s+/g, " ");

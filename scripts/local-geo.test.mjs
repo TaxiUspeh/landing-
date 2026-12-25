@@ -119,4 +119,6 @@ test("booking search exposes OSM anchors as geocoding hints, never as pickup coo
   assert.match(worker, /taxi-uspeh-v141-belousovka-house-confirmed-endpoints/);
   assert.match(worker, /booking-screen\.js\?v=112/);
   assert.match(worker, /data\/local-geo\.js\?v=1/);
+  assert.match(worker, /data\/belousovka-house-point\.js\?v=1/);
+  assert.match(index, /Number\.isFinite\(point\.lat\)[\s\S]*getCoordinates\(point\.address, point\.city\)/);
 });

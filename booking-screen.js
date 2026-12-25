@@ -710,10 +710,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       }
       if (localHouseGroups.length) {
         const typedHouse = houseMatch[0].replace(/^[,\\s]+/u, '').trim().toLocaleLowerCase('ru');
-        const exactGroup = localHouseGroups.find(group =>
+        const exactGroups = localHouseGroups.filter(group =>
           String(group.houseNumber).trim().toLocaleLowerCase('ru') === typedHouse
         );
-        if (exactGroup?.primaryCandidate) {
+        if (exactGroups.length === 1 && exactGroups[0].primaryCandidate) {
+          const exactGroup = exactGroups[0];
           const candidate = exactGroup.primaryCandidate;
           applyPoint({
             address: `${exactGroup.street}, ${exactGroup.houseNumber}`,

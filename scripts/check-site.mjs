@@ -730,6 +730,58 @@ for (const expected of [
 ]) {
   if (!carpoolBookingPush.includes(expected)) failures.push('functions/carpool-booking-push.cjs: missing ' + expected);
 }
+
+const auditBookingScreen = await readFile('booking-screen.js', 'utf8');
+const auditClientOrders = await readFile('client-orders.js', 'utf8');
+const auditDispatcher = await readFile('dispatcher.js', 'utf8');
+const auditCatalog = await readFile('data/belousovka-catalog.js', 'utf8');
+const auditPushActions = await readFile('functions/push-actions.js', 'utf8');
+const auditCabinetCss = await readFile('styles/driver-cabinet.css', 'utf8');
+const auditManifest = JSON.parse(await readFile('site.webmanifest', 'utf8'));
+const auditPackage = JSON.parse(await readFile('package.json', 'utf8'));
+
+for (const expected of [
+  'unique.size === 0',
+  "button.addEventListener('click', () => chooseCitySuggestion(item.name))",
+  'geocoder.search(query, center, city)',
+  'taxi-order-submission-finished',
+  "$('bookingDeliveryCalculation').hidden = !full || !deliveryFare?.calculation",
+  "$('bookingPriceReason').hidden = !full || !deliveryFare"
+]) {
+  if (!auditBookingScreen.includes(expected)) failures.push('booking-screen.js: missing ' + expected);
+}
+for (const forbidden of ['pointerdown', 'geocoder.search(raw)', 'setTimeout(() => { submitting']) {
+  if (auditBookingScreen.includes(forbidden)) failures.push('booking-screen.js: obsolete behavior remains: ' + forbidden);
+}
+for (const expected of [
+  'customerOrderReference(user)',
+  'customerOrderBatch(orderRef, user)',
+  '...coordinateFields(route)',
+  'auth.currentUser?.uid',
+  'let carpoolClientMounted = false',
+  'cargoServiceDetails',
+  'auctionServiceDetails'
+]) {
+  if (!auditClientOrders.includes(expected)) failures.push('client-orders.js: missing ' + expected);
+}
+for (const expected of ['cargoServiceDetails', 'auctionServiceDetails']) {
+  if (!auditDispatcher.includes(expected)) failures.push('dispatcher.js: missing shared order schema ' + expected);
+}
+for (const expected of ['STREET_ALIASES_KZ', '(?=\\s|$)', 'көшесі|көше']) {
+  if (!auditCatalog.includes(expected)) failures.push('data/belousovka-catalog.js: missing ' + expected);
+}
+for (const expected of ['fcmOptions: { link: url }', 'sober-ready:${orderId}:${soberReadyRevision}']) {
+  if (!auditPushActions.includes(expected)) failures.push('functions/push-actions.js: missing ' + expected);
+}
+if (!auditCabinetCss.includes('flex-wrap: wrap')) failures.push('styles/driver-cabinet.css: narrow wallet wrapping is missing');
+if (/maximum-scale=1(?:\\.0)?|user-scalable=no/i.test(index)) failures.push('index.html: mobile zoom must remain available');
+if (auditManifest.start_url !== './' || auditManifest.scope !== './'
+  || !auditManifest.icons.every(icon => icon.src.startsWith('./'))) {
+  failures.push('site.webmanifest: app paths must be relative to the hosting root');
+}
+if (!serviceWorkerSource.includes("'./order-service-schema.js?v=1'")) failures.push('service-worker.js: shared order schema is missing from APP_SHELL');
+if (!auditPackage.scripts.check.includes('scripts/order-service-schema.test.mjs')) failures.push('package.json: shared order schema regression test is not part of npm run check');
+
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('Site checks passed (' + htmlFiles.length + ' HTML pages).');
 

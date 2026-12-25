@@ -1,13 +1,14 @@
 import { soberFareDescription, soberFareForPrice } from './sober-fare.js?v=74';
 import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
-import { createPriceControl } from './customer-price-control.js?v=78';
-import { DEFAULT_CUSTOMER_PRICING, priceLabel } from './customer-pricing.js?v=78';
-import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=78';
+import { createPriceControl } from './customer-price-control.js?v=79';
+import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from './customer-pricing.js?v=79';
+import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=81';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
+import { BELOUSOVKA_LOCAL_GEO, findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -22,6 +23,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   let opened = false, returnFocus = null, pickerTarget = null, pickerRevision = 0;
   let bookingOrderStarted = false;
   let locating = false, initialLocationRequested = false, locationRevision = 0, searchRevision = 0;
+  let selectedLocalGeoAnchor = null;
   let originRevision = 0, locationRequest = 0;
   let routeRevision = 0, routeLayer = null, routeMarkers = [], pickedPoint = null, pickMarker = null;
   let refreshQueued = false, submitting = false;
@@ -57,8 +59,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
                 <button type="button" class="booking-address-button" id="bookingFrom"><span class="booking-marker">А</span><span class="booking-address-copy"><small id="bookingFromLabel">Откуда</small><strong id="bookingFromValue">Укажите место подачи</strong></span></button>
                 <button type="button" class="booking-icon-button" id="bookingAddStop" aria-label="Добавить остановку">+</button>
               </div>
-              <label for="bookingDetails" class="booking-detail-label">Дом и подъезд</label>
-              <input id="bookingDetails" class="booking-detail" placeholder="Например: 8, подъезд 2" maxlength="100" autocomplete="off">
+              <input id="bookingDetails" type="hidden" value="">
               <div id="bookingStops"></div>
               <div class="booking-address" id="bookingToRow">
                 <button type="button" class="booking-address-button" id="bookingTo"><span class="booking-marker booking-marker-destination">Б</span><span class="booking-address-copy"><small>Куда</small><strong id="bookingToValue">Укажите адрес назначения</strong></span></button>
@@ -102,7 +103,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       <section class="booking-picker" id="bookingPicker" aria-label="Выбор адреса" hidden>
         <div class="booking-picker-heading"><button type="button" id="bookingPickerBack" class="booking-icon-button" aria-label="Назад к заказу">‹</button><h3 id="bookingPickerTitle">Куда</h3><button type="button" id="bookingOnMap" class="booking-city">На карте</button></div>
         <label for="bookingSearchCity">Город или посёлок (если известен)</label><div class="booking-city-autocomplete"><input id="bookingSearchCity" list="bookingCityList" autocomplete="off" maxlength="100"><datalist id="bookingCityList"></datalist></div>
-        <label for="bookingSearchInput">Населённый пункт, улица или адрес</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Введите населённый пункт или улицу" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingSuggestionsPanel"><button type="button" id="bookingSearchButton">Найти</button></div>
+        <label for="bookingSearchInput">Улица и номер дома или населённый пункт</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Например: Юбилейная, 12" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingSuggestionsPanel"><button type="button" id="bookingSearchButton">Найти</button></div>
           <div id="bookingSuggestionsPanel" class="booking-suggestions-panel" hidden>
             <div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div>
             <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
@@ -286,9 +287,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingAnyStore').hidden = state.service.form !== 'delivery';
     $('bookingAnyStore').setAttribute('aria-pressed', String(anyStore));
     $('bookingAnyStore').textContent = anyStore ? 'Любой магазин · изменить' : 'Купить в любом магазине';
-    $('bookingDetails').hidden = anyStore;
-    document.querySelector('label[for="bookingDetails"]').hidden = anyStore;
-    $('bookingFromValue').textContent = anyStore ? 'Любой магазин — выбирает водитель' : state.from.address || 'Укажите место подачи';
+    $('bookingDetails').hidden = true;
+    $('bookingFromValue').textContent = anyStore ? 'Любой магазин — выбирает водитель' : [state.from.address, state.details].filter(Boolean).join(', ') || 'Укажите место подачи';
     $('bookingFromLabel').textContent = state.service.form === 'delivery' ? 'Откуда забрать' : state.service.form === 'assistance' ? 'Где нужна помощь' : 'Откуда';
     $('bookingToValue').textContent = state.to.address ? addressWithCity(state.to) : 'Укажите адрес назначения';
     $('bookingCity').querySelector('span').textContent = state.from.city || 'Выберите населённый пункт';
@@ -414,7 +414,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const unknownFare = fareState === 'unavailable' || (fareState === 'incomplete' && !missingRoute());
     const calculated = service.form === 'taxi' ? window.getTaxiFareForOrder?.()?.priceMax ?? null : service.form === 'delivery' ? window.getDeliveryFareForOrder?.()?.priceAmount ?? null : service.form === 'soberDriver' ? window.getSoberFareForOrder?.()?.priceAmount ?? null : null;
     const offerAvailable = window.customerPricingReady && window.customerPriceSettings?.enabled && ['taxi', 'delivery', 'soberDriver', 'assistance'].includes(service.form) && !missingRoute();
-    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
+    const baseCustomerPriceSettings = window.customerPriceSettings || DEFAULT_CUSTOMER_PRICING;
+    const fallbackDeliveryMultiplier = service.form === 'delivery' && calculated === null
+      ? Math.max(1, window.getCurrentPriceAdjustment?.()?.multiplier || 1) : 1;
+    const adjustedMinimum = adjustedDeliveryMinimum(baseCustomerPriceSettings, fallbackDeliveryMultiplier);
+    const customerPriceConfig = adjustedMinimum !== null && service.form === 'delivery' && calculated === null
+      ? { ...baseCustomerPriceSettings, deliveryMinimum: adjustedMinimum } : baseCustomerPriceSettings;
+    customerPrice.update({ visible: offerAvailable, service: service.form, calculated, config: customerPriceConfig, key: JSON.stringify([state.from, state.to, state.stops, service.form, state.category, state.passengerCount, state.details, service.form === 'assistance' ? $('assistanceType').value : null]) });
     const hasOffer = offerAvailable && customerPrice.valid();
     const offerInvalid = offerAvailable && customerPrice.active() && !hasOffer;
     const selectedPrice = hasOffer ? customerPrice.value() : calculated;
@@ -527,12 +533,15 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
   function openPicker(target) {
+    selectedLocalGeoAnchor = null;
     sheet.expand();
     pickerTarget = target; pickerRevision++; searchRevision++;
     const point = currentPoint(target); if (!point) return;
     $('bookingPickerTitle').textContent = target === 'from' ? 'Откуда' : target === 'to' ? 'Куда' : 'Остановка';
     $('bookingSearchCity').value = point.city;
-    $('bookingSearchInput').value = point.address;
+    $('bookingSearchInput').value = target === 'from'
+      ? [point.address, state.details].filter(Boolean).join(', ')
+      : point.address;
     $('bookingSearchResults').replaceChildren();
     $('bookingSearchResults').hidden = true;
     updateSuggestionPanel();
@@ -602,8 +611,22 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       updateSuggestionPanel();
       return;
     }
-    city = selection.city;
+    city = selection.city || city;
     query = selection.address;
+    // A local Belousovka street is an unambiguous locality signal when the
+    // customer leaves the optional city field empty. Resolve it locally before
+    // either address lookup or settlement autocomplete can call Photon.
+    if (!city) {
+      const localStreetQuery = query
+        .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
+        .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
+        .trim();
+      const compactQuery = compactLocalStreet(query);
+      const hasLocalStreet = findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')
+        || BELOUSOVKA_LOCAL_GEO.anchors.some(anchor => anchor.type === 'street'
+          && compactQuery.startsWith(compactLocalStreet(anchor.name)));
+      if (hasLocalStreet) city = 'Белоусовка';
+    }
     $('bookingSearchCity').value = city;
     $('bookingSearchInput').value = query;
 
@@ -612,9 +635,16 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingSearchResults').replaceChildren();
     $('bookingSearchResults').hidden = true;
     updateSuggestionPanel();
-    const center = Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? (cityKey(query) === cityKey(city) ? `${city}, Казахстан` : `${query}, ${city}`) : `${query}, Казахстан`;
-    const broadQuery = `${query}, Казахстан`;
+    const localAnchor = selectedLocalGeoAnchor
+      && cityKey(city) === cityKey('Белоусовка')
+      && cityKey(query) === cityKey(selectedLocalGeoAnchor.name)
+      ? selectedLocalGeoAnchor : null;
+    // OSM coordinates only bias the address lookup and map view; they are never
+    // applied as a house entrance, pickup point, or route endpoint.
+    const center = localAnchor
+      ? { lat: localAnchor.lat, lon: localAnchor.lon }
+      : Number.isFinite(state.from.lat) ? state.from : undefined;
+    const broadQuery = city ? `${query}, ${city}, Казахстан` : `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;
     const mergeResults = (...groups) => {
@@ -655,7 +685,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         .filter(p => !p.country || p.country.toUpperCase() === 'KZ')
         // When a city is selected, never show addresses from another city.
         // normalizeCity treats Өскемен and Усть-Каменогорск as the same city.
-        .filter(p => !city || (p.city && cityKey(normalizeCity(p.city)) === cityKey(city)))
+        .filter(p => !city
+          || (p.city && cityKey(normalizeCity(p.city)) === cityKey(city))
+          // Photon sometimes omits locality metadata for nearby features. Accept
+          // only those inside the supplied Belousovka extract bounds; explicit
+          // results from another named settlement remain excluded.
+          || (cityKey(city) === cityKey('Белоусовка') && !p.city && isBelousovkaGeoCoordinate(p.lat, p.lon)))
         .slice(0, 10);
       $('bookingSearchStatus').textContent = visibleResults.length ? 'Выберите адрес или улицу. Проверьте населённый пункт.'
         : !$('bookingCitySuggestions').hidden ? 'Выберите населённый пункт или продолжайте ввод улицы и адреса.'
@@ -677,10 +712,61 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       updateSuggestionPanel();
     }
 
-    // Search the selected locality first so a useful local match appears promptly.
-    const localPromise = geocoder.search(localQuery, center).catch(() => null);
-    // Keep a wider Kazakhstan search running as a fallback; it must not delay
-    // or erase a successful local result.
+    // Белоусовка: сначала используем загруженные локальные адреса и улицы.
+    // При локальном совпадении Photon не вызывается.
+    if (cityKey(city) === cityKey('Белоусовка')) {
+      const entranceMatch = query.match(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*([0-9a-zа-яё/-]+)$/iu);
+      const houseQuery = entranceMatch ? query.slice(0, entranceMatch.index).trim() : query;
+      let localHouseGroups = [];
+      let parsedHouse = null;
+      if (/\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(houseQuery)) {
+        const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
+        if (!current()) return;
+        parsedHouse = houseSearch?.parseBelousovkaHouseQuery(houseQuery) || null;
+        if (parsedHouse) localHouseGroups = houseSearch.findBelousovkaHouseSuggestions(parsedHouse.query, undefined, 8);
+      }
+      if (localHouseGroups.length) {
+        const typedHouse = parsedHouse.houseNumber.trim().toLocaleLowerCase('ru');
+        const exactGroups = localHouseGroups.filter(group =>
+          String(group.houseNumber).trim().toLocaleLowerCase('ru') === typedHouse
+        );
+        if (exactGroups.length === 1 && exactGroups[0].primaryCandidate) {
+          const exactGroup = exactGroups[0];
+          const candidate = exactGroup.primaryCandidate;
+          applyPoint({
+            address: `${exactGroup.street}, ${exactGroup.houseNumber}`,
+            street: exactGroup.street,
+            house: [exactGroup.houseNumber, entranceMatch ? `подъезд ${entranceMatch[1]}` : ''].filter(Boolean).join(', '),
+            city: 'Белоусовка',
+            lat: candidate.lat,
+            lon: candidate.lon,
+            localGeocoding: true
+          });
+          $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике.';
+          return;
+        }
+        // Partial house numbers may match several different addresses. Show
+        // one row per distinct street + number, never one row per OSM object.
+        await renderCatalogSuggestions();
+        if (!current()) return;
+        $('bookingSearchStatus').textContent = 'Уточните номер дома в списке адресов.';
+        return;
+      }
+      const streetQuery = parsedHouse?.streetQuery || houseQuery.replace(/[ ,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
+      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
+      if (localStreet) {
+        results = [{ address: query, street: localStreet.name, city: 'Белоусовка',
+          lat: localStreet.lat, lon: localStreet.lon, localGeoAnchor: true }];
+        renderResults(false, false);
+        $('bookingSearchStatus').textContent = 'Улица найдена в местном справочнике.';
+        return;
+      }
+    }
+
+    // Для остальных населённых пунктов и адресов вне локального каталога — Photon.
+    const localPromise = geocoder.search(query, center, city).catch(() => null);
+    // Keep a free-text query (including locality) as a fallback for stops and
+    // POIs, which are not necessarily indexed as streets in Photon.
     const broadPromise = city
       ? geocoder.search(broadQuery, center).catch(() => null)
       : localPromise;
@@ -698,6 +784,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
 
+  const compactLocalStreet = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е')
+    .replace(/\s*(?:улица|ул\.?|көшесі|көше)(?=\s*\d*$)\s*/iu, '').replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, '');
   const cityKey = value => String(value || '')
     .normalize('NFKC')
     .toLocaleLowerCase('ru')
@@ -732,6 +820,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
   function chooseCitySuggestion(name) {
+    selectedLocalGeoAnchor = null;
     const city = normalizeCity(name);
     const point = citySuggestionPoints.get(cityKey(city));
     citySuggestRevision++;
@@ -802,6 +891,21 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       .map(name => ({ name, point: null }));
 
     showCitySuggestions(items);
+
+    // Если ввод совпадает с локальной улицей Белоусовки, не отправляем
+    // этот фрагмент в Photon как поиск населённого пункта.
+    const selectedCity = normalizeCity($('bookingSearchCity').value);
+    const localStreetQuery = raw
+      .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
+      .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
+      .trim();
+    const compactRawStreet = compactLocalStreet(raw);
+    const hasLocalBelousovkaStreet = (!selectedCity || cityKey(selectedCity) === cityKey('Белоусовка'))
+      && (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')
+        || BELOUSOVKA_LOCAL_GEO.anchors.some(anchor => anchor.type === 'street'
+          && compactRawStreet.startsWith(compactLocalStreet(anchor.name))));
+    if (hasLocalBelousovkaStreet) return;
+
     const results = await geocoder.search(raw).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
 
@@ -814,31 +918,97 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     showCitySuggestions(items);
   }
 
-  function renderCatalogSuggestions() {
+  async function renderCatalogSuggestions() {
     const box = $('bookingCatalogSuggestions');
-    const query = $('bookingSearchInput').value.trim();
+    const rawQuery = $('bookingSearchInput').value.trim();
+    const entrance = rawQuery.match(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*([0-9a-zа-яё/-]+)$/iu)?.[1] || '';
+    const query = rawQuery.replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '').trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
-    const suggestions = city === 'Белоусовка' ? findBelousovkaSuggestions(query, 8) : [];
+    let houseGroups = [];
+    if (city === 'Белоусовка' && /\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
+      // Load the source catalog only when a Belousovka house number is entered.
+      const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
+      if (rawQuery !== $('bookingSearchInput').value.trim() || city !== normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '')) return;
+      const parsedHouse = houseSearch?.parseBelousovkaHouseQuery(query);
+      houseGroups = parsedHouse ? houseSearch.findBelousovkaHouseSuggestions(parsedHouse.query, undefined, 8) : [];
+    }
+    const localAnchors = city === 'Белоусовка' ? findBelousovkaGeoSuggestions(query, 8) : [];
+    // Keep the older text catalog for names that are not represented by an exact
+    // OSM anchor. This avoids duplicate suggestions and preserves existing aliases.
+    const catalogItems = city === 'Белоусовка'
+      ? findBelousovkaSuggestions(query, 8).filter(item => !findGeoAnchorsForCatalogEntry(item).length)
+      : [];
+    const suggestions = [
+      ...houseGroups.map(houseGroup => ({ houseGroup })),
+      ...localAnchors.map(anchor => ({ anchor, query: anchor.name, displayName: anchor.name })),
+      ...catalogItems
+    ].slice(0, 8);
     box.replaceChildren();
     for (const item of suggestions) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'booking-result booking-catalog-suggestion';
       const icon = document.createElement('i');
-      icon.className = item.kind === 'shop' ? 'fas fa-store' : item.kind === 'place' ? 'fas fa-landmark' : 'fas fa-road';
+      icon.className = item.houseGroup
+        ? 'fas fa-house'
+        : item.anchor
+          ? item.anchor.type === 'street' ? 'fas fa-road' : item.anchor.type === 'stop' ? 'fas fa-bus' : item.anchor.category?.startsWith('shop:') ? 'fas fa-store' : 'fas fa-landmark'
+          : item.kind === 'shop' ? 'fas fa-store' : item.kind === 'place' ? 'fas fa-landmark' : 'fas fa-road';
       icon.setAttribute('aria-hidden', 'true');
       const copy = document.createElement('span');
       const title = document.createElement('strong');
-      title.textContent = item.displayName;
+      title.textContent = item.houseGroup
+        ? `${item.houseGroup.street}, дом ${item.houseGroup.houseNumber}`
+        : item.anchor ? item.anchor.name : item.displayName;
       const meta = document.createElement('small');
-      meta.textContent = item.kind === 'shop'
-        ? 'Магазин · Белоусовка · адресную точку уточним поиском'
-        : item.kind === 'place'
-          ? 'Учреждение или объект · Белоусовка · адресную точку уточним поиском'
-          : 'Улица · Белоусовка · дом можно уточнить отдельно';
+      if (item.houseGroup) {
+        meta.textContent = 'Белоусовка · адрес найден в местном справочнике';
+      } else if (item.anchor) {
+        const type = item.anchor.type === 'street'
+          ? item.anchor.roadKind === 'lane' ? 'Переулок' : 'Улица'
+          : item.anchor.type === 'stop' ? 'Остановка' : 'Место / организация';
+        meta.textContent = `${type} · Белоусовка · ориентир OSM; точку подачи уточните по адресу или на карте`;
+      } else {
+        meta.textContent = item.kind === 'shop'
+          ? 'Магазин · Белоусовка · адресную точку уточним поиском'
+          : item.kind === 'place'
+            ? 'Учреждение или объект · Белоусовка · адресную точку уточним поиском'
+            : 'Улица · Белоусовка · дом можно уточнить отдельно';
+      }
       copy.append(title, meta);
       button.append(icon, copy);
       button.addEventListener('click', () => {
+        if (item.houseGroup) {
+          const candidate = item.houseGroup.primaryCandidate;
+          if (!candidate) return;
+          selectedLocalGeoAnchor = null;
+          $('bookingSearchCity').value = 'Белоусовка';
+          $('bookingSearchInput').value = [`${item.houseGroup.street}, ${item.houseGroup.houseNumber}`, entrance ? `подъезд ${entrance}` : ''].filter(Boolean).join(', ');
+          applyPoint({
+            address: `${item.houseGroup.street}, ${item.houseGroup.houseNumber}`,
+            street: item.houseGroup.street,
+            house: [item.houseGroup.houseNumber, entrance ? `подъезд ${entrance}` : ''].filter(Boolean).join(', '),
+            city: 'Белоусовка',
+            lat: candidate.lat,
+            lon: candidate.lon,
+            localGeocoding: true
+          });
+          $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике.';
+          return;
+        }
+        if (item.anchor) {
+          selectedLocalGeoAnchor = item.anchor;
+          $('bookingSearchCity').value = 'Белоусовка';
+          $('bookingSearchInput').value = item.anchor.name;
+          box.replaceChildren();
+          box.hidden = true;
+          $('bookingSearchStatus').textContent = 'Ориентир OSM выбран. Ищем адресную точку рядом; координата ориентира не является входом или точкой подачи.';
+          window.simMap?.setView([item.anchor.lat, item.anchor.lon], 17);
+          clearTimeout(searchSuggestTimer);
+          void search();
+          return;
+        }
+        selectedLocalGeoAnchor = null;
         $('bookingSearchInput').value = item.query;
         box.replaceChildren();
         box.hidden = true;
@@ -907,13 +1077,36 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (pickMarker) pickMarker.setLatLng(center);
     else pickMarker = window.L.marker(center, { icon: window.L.divIcon({ className: 'booking-pin', html: '+', iconSize: [36, 36] }), interactive: false }).addTo(window.simMap);
   }
+  async function localReverseGeocode(lat, lon) {
+    if (!isBelousovkaGeoCoordinate(lat, lon)) return null;
+    const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
+    const nearestHouse = houseSearch?.findNearestBelousovkaHouse(lat, lon, 650);
+    if (nearestHouse?.street) {
+      return { address: nearestHouse.street, street: nearestHouse.street, city: 'Белоусовка',
+        lat, lon, localGeocoding: true };
+    }
+    const rad = Math.PI / 180;
+    let nearest = null, nearestDistance = Infinity;
+    for (const anchor of BELOUSOVKA_LOCAL_GEO.anchors) {
+      if (anchor.type !== 'street') continue;
+      const dLat = (anchor.lat - lat) * rad;
+      const dLon = (anchor.lon - lon) * rad;
+      const distance = 6371000 * Math.hypot(dLat, dLon * Math.cos((anchor.lat + lat) * rad / 2));
+      if (distance < nearestDistance) { nearest = anchor; nearestDistance = distance; }
+    }
+    return nearest && nearestDistance <= 900
+      ? { address: nearest.name, street: nearest.name, city: 'Белоусовка', lat, lon, localGeocoding: true }
+      : null;
+  }
+
   async function confirmMapPoint() {
     if (!pickedPoint || $('bookingPickConfirm').disabled) return;
     const revision = pickerRevision, target = pickerTarget, coordinates = { ...pickedPoint };
     $('bookingPickConfirm').disabled = true;
     $('bookingPickConfirm').textContent = 'Определяем адрес…';
     try {
-      const results = await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
+      const localPoint = await localReverseGeocode(coordinates.lat, coordinates.lon);
+      const results = localPoint ? [localPoint] : await geocoder.reverse(coordinates.lat, coordinates.lon).catch(() => []);
       if (revision !== pickerRevision || target !== pickerTarget || !opened) return;
       const point = results[0];
       const found = Boolean(point?.address);
@@ -936,7 +1129,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     $('bookingLocationStatus').textContent = 'Определяем улицу и дом…';
     try {
-      const results = await geocoder.reverse(lat, lon).catch(() => []);
+      const localPoint = await localReverseGeocode(lat, lon);
+      const results = localPoint ? [localPoint] : await geocoder.reverse(lat, lon).catch(() => []);
       if (!opened || request !== locationRequest || revision !== originRevision) return;
       locating = false;
       const point = results[0];
@@ -976,6 +1170,15 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   async function coordinates(address, city) {
     const key = pointKey(address, city); if (pointCache.has(key)) return pointCache.get(key);
     const selected = addressCoordinates(address); if (selected) return selected;
+    if (cityKey(city) === cityKey('Белоусовка')) {
+      const streetQuery = String(address).replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
+      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
+      if (localStreet) {
+        const value = { lat: localStreet.lat, lon: localStreet.lon };
+        pointCache.set(key, value);
+        return value;
+      }
+    }
     if (!city) return null; // Free text without locality must not be routed to an arbitrary matching town.
     const result = await geocoder.search(`${address}, ${city}, Казахстан`).catch(() => []);
     // Do not silently route to a similarly named street in another settlement.
@@ -1058,7 +1261,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         void window.initSimulationMap().then(() => {
           if (!opened) return;
           window.simMap?.off('move', movePickMarker); window.simMap?.on('move', movePickMarker);
-          window.simMap?.invalidateSize(); void drawRoute();
+          window.simMap?.invalidateSize();
+          // Delivery's any-store quote needs the simulated car positions created by initSimulationMap.
+          // The first sync runs before map initialization, so retry the quote once the cars are ready.
+          if (state.service.form === 'delivery') void window.updateDeliveryPrice?.();
+          void drawRoute();
         }).catch(() => { mapMessage.textContent = 'Карта временно недоступна. Адрес можно ввести вручную.'; });
       }, 150);
     } else selectService(id);
@@ -1099,7 +1306,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       from: { ...state.from }, to: { ...state.to }, stops: state.stops.map(point => ({ ...point })), wishes: state.note,
       coordinates: routeCoordinates([state.from, ...state.stops, state.to])
     } : null,
-    modeledCarCity: async point => (await geocoder.reverse(point.lat,point.lon))[0]?.city || null,
+    modeledCarCity: async point => {
+      const localPoint = await localReverseGeocode(point.lat, point.lon);
+      if (localPoint?.city) return localPoint.city;
+      return (await geocoder.reverse(point.lat, point.lon).catch(() => []))[0]?.city || null;
+    },
     renderDeliveryRoute: () => { if (opened && state.service.form === 'delivery') void drawRoute(); },
     getRouteDistance: async points => (await getRoute(points))?.distance ?? null,
     isCarpool: () => opened && state.mode === 'intercity' && state.intercityKind === 'seats', isOpen: () => opened, isPreview: () => preview,
@@ -1167,6 +1378,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
   });
   $('bookingSearchInput').addEventListener('input', () => {
+    selectedLocalGeoAnchor = null;
     clearTimeout(searchSuggestTimer);
     searchRevision++;
     citySuggestRevision++;
@@ -1181,6 +1393,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     updateSuggestionPanel();
   });
   $('bookingSearchCity').addEventListener('input', () => {
+    selectedLocalGeoAnchor = null;
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();

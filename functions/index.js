@@ -1,5 +1,6 @@
 const { logger } = require('firebase-functions');
 const { setGlobalOptions } = require('firebase-functions/v2');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
@@ -11,17 +12,13 @@ initializeApp();
 setGlobalOptions({ region: 'us-central1', maxInstances: 2 });
 
 const db = getFirestore();
-const INVALID_TOKEN_CODES = new Set([
-  'messaging/invalid-registration-token',
-  'messaging/registration-token-not-registered'
-]);
-const DRIVER_PORTAL_URL = 'https://taxiuspeh.github.io/landing-/drivers.html';
 
-function chunks(values, size) {
-  const result = [];
-  for (let index = 0; index < values.length; index += size) result.push(values.slice(index, index + size));
-  return result;
-}
+const { createTaxiSearchExpiryHandler } = require('./taxi-search-expiry.cjs');
+exports.pauseExpiredTaxiSearchOrders = onSchedule(
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Almaty', timeoutSeconds: 120, memory: '256MiB', retryCount: 3, maxRetrySeconds: 120, minBackoffSeconds: 10, maxBackoffSeconds: 30, maxDoublings: 2 },
+  createTaxiSearchExpiryHandler({ db, Timestamp, logger })
+);
+const DRIVER_PORTAL_URL = 'https://taxiuspeh.github.io/landing-/drivers.html';
 
 async function eligibleDriverPushSubscriptions(targetDriverUid = '', order = null, acceptsDriver = () => true) {
   const { eligiblePushDevice } = await import('./driver-services.mjs');
@@ -88,22 +85,16 @@ const carpoolActions = createCarpoolActions({ db, Timestamp, HttpsError });
 exports.carpoolCommand = onCall({ timeoutSeconds: 60 }, carpoolActions.command);
 
 
-const { carpoolBookingMessage, createPassengerRequestPush } = require('./carpool-push.cjs');
+const { createPassengerRequestPush } = require('./carpool-push.cjs');
+const { createCarpoolBookingPushHandler } = require('./carpool-booking-push.cjs');
 exports.notifyDriversOfPassengerRequest = onDocumentCreated(
   { document: 'passenger_requests/{requestId}', retry: true, timeoutSeconds: 60 },
   createPassengerRequestPush({ db, messaging: getMessaging(), Timestamp, eligibleSubscriptions: eligibleDriverPushSubscriptions })
 );
-exports.notifyCarpoolBooking = onDocumentWritten({ document: 'carpoolBookings/{bookingId}', retry: true }, async event => {
-  const before = event.data?.before.data(), after = event.data?.after.data();
-  const data = carpoolBookingMessage(before, after, event.params.bookingId);
-  if (!data) return;
-  const subscriptions = await eligibleDriverPushSubscriptions(after.driverUid);
-  for (const group of chunks(subscriptions, 500)) {
-    const response = await getMessaging().sendEachForMulticast({ data, tokens: group.map(s => s.data().token), webpush: { headers: { TTL: '300', Urgency: 'high' }, fcmOptions: { link: data.url } } });
-    await Promise.all(response.responses.map((r, i) => !r.success && INVALID_TOKEN_CODES.has(r.error?.code) ? group[i].ref.delete() : null));
-    if (response.responses.some(r => !r.success && !INVALID_TOKEN_CODES.has(r.error?.code))) throw new Error('Carpool push temporarily unavailable');
-  }
-});
+exports.notifyCarpoolBooking = onDocumentWritten(
+  { document: 'carpoolBookings/{bookingId}', retry: true, timeoutSeconds: 60 },
+  createCarpoolBookingPushHandler({ db, messaging: getMessaging(), Timestamp, eligibleSubscriptions: eligibleDriverPushSubscriptions, logger })
+);
 exports.pauseCarpoolWhenDriverDisabled = onDocumentUpdated('drivers/{driverId}', async event => {
   const driver = event.data?.after.data();
   if (!driver?.carpoolActiveTripId || (driver.status === 'active' && driver.carpoolEnabled === true && driver.passengerEnabled !== false && (driver.passengerStatus || 'active') === 'active')) return;

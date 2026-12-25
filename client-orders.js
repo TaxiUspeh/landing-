@@ -1,6 +1,6 @@
 import { carpoolAvailability } from './carpool-availability.js?v=85';
 import { taxiSearchPauseRetryDelay } from './taxi-search-retry.js?v=1';
-import { inspectPendingSubmissionRecord } from './pending-submission.js?v=1';
+import { inspectPendingSubmissionRecord, hasUnresolvedPendingSubmission, createPendingSubmissionRecord } from './pending-submission.js?v=1';
 import { describeSubmissionFailure, submissionFailureLabel, submissionFailureMessage } from './order-submission-diagnostics.js?v=1';
 import { initCarpoolClient } from './carpool-ui.js?v=85';
 import { createCarpoolApi } from './carpool-api.js?v=85';
@@ -752,10 +752,13 @@ function customerOrderPricing(service, calculated, offered, type) {
 const PENDING_SUBMISSION_KEY = 'taxi_uspeh_pending_submission_v67';
 function pendingSubmission() { try { return JSON.parse(readStoredValue(PENDING_SUBMISSION_KEY) || 'null'); } catch { return null; } }
 function customerOrderReference(user) {
-    if (!window.customerPricingReady) return doc(collection(db, 'orders'));
     const pending = pendingSubmission();
-    const id = pending?.uid === user.uid ? pending.id : `${user.uid}_${crypto.randomUUID()}`;
-    storeValue(PENDING_SUBMISSION_KEY, JSON.stringify(pending?.uid === user.uid ? pending : { id, uid: user.uid }));
+    if (hasUnresolvedPendingSubmission(pending)) {
+        throw new Error('Сначала проверьте предыдущую неподтверждённую заявку: повторите отправку или удалите её.');
+    }
+    if (!window.customerPricingReady) return doc(collection(db, 'orders'));
+    const id = pending?.uid === user.uid && pending.id ? pending.id : `${user.uid}_${crypto.randomUUID()}`;
+    storeValue(PENDING_SUBMISSION_KEY, JSON.stringify({ id, uid: user.uid }));
     return doc(db, 'orders', id);
 }
 function customerOrderBatch(orderRef, user) {
@@ -763,8 +766,12 @@ function customerOrderBatch(orderRef, user) {
     const writes = [];
     return { set(ref, data) { const { createdAt, updatedAt, priceUpdatedAt, ...body } = data; writes.push({ contact: ref.path?.startsWith('orderContacts/'), body }); },
       async commit() {
-        const previous = pendingSubmission();
-        const record = previous?.id === orderRef.id && previous.writes ? previous : { id: orderRef.id, uid: user.uid, writes };
+        const record = createPendingSubmissionRecord({
+            current: pendingSubmission(),
+            id: orderRef.id,
+            uid: user.uid,
+            writes
+        });
         storeValue(PENDING_SUBMISSION_KEY, JSON.stringify(record));
         await commitPendingSubmission(record);
       } };

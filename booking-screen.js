@@ -846,9 +846,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     let houseGroups = [];
     if (city === 'Белоусовка' && /(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
       // Load the 1.2 MB source catalog only when a Belousovka house number is entered.
-      const { findBelousovkaHouseSuggestions } = await import('./data/belousovka-house-search.js?v=1');
+      const houseSearch = await import('./data/belousovka-house-search.js?v=1').catch(() => null);
       if (query !== $('bookingSearchInput').value.trim() || city !== normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '')) return;
-      houseGroups = findBelousovkaHouseSuggestions(query, undefined, 8);
+      houseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
     }
     const localAnchors = city === 'Белоусовка' ? findBelousovkaGeoSuggestions(query, 8) : [];
     // Keep the older text catalog for names that are not represented by an exact
@@ -920,8 +920,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
               $('bookingSearchResults').replaceChildren();
               $('bookingSearchResults').hidden = true;
               $('bookingSearchStatus').textContent = 'Показан ориентир адресного объекта OSM. Перед подтверждением уточните точку подачи на карте.';
-              window.simMap?.setView([candidate.lat, candidate.lon], 18);
               pickOnMap();
+              window.simMap?.setView([candidate.lat, candidate.lon], 18);
+              movePickMarker();
             });
             box.append(choice);
           }

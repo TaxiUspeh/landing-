@@ -2083,3 +2083,13 @@
 - Версии: booking module `v112`, Service Worker cache `taxi-uspeh-v141-belousovka-house-confirmed-endpoints`; helper добавлен в app-shell precache, большой адресный каталог остаётся lazy-loaded.
 - Коммиты этой серии: `3e52914`, `40c231e`, `4847cdc`, `264d6db`, `2733ed1`, `d32c6e5`, `486a730`, `7f6be40`, плюс последующие коммиты текущей сессии.
 - Статус на момент записи: изменения внесены в ветку; обязательны актуальный `npm run check`, GitHub Actions и отдельная Firebase Preview проверка полного пути от адреса до маршрута/цены. Ни merge, ни production deploy не выполнялись.
+
+
+### Дополнение к сессии — устранение регрессии импорта и итог CI
+
+- В первой попытке CI выявил потерянный import generated catalog после выделения helper; import восстановлен в `data/belousovka-house-search.js`.
+- Вторая попытка подтвердила успешное выполнение:
+  - `check`: success — `scripts/check-site.mjs`, весь Node test suite с новым `belousovka-house-search.test.mjs`, DOM/client navigation.
+  - `customer-price-rules`: success — Firestore Emulator regression suite.
+- Итоговый проверенный HEAD: `68f9e1c8318873902c8f7a9a0be57dc42f0612f2`; GitHub Actions run #2276 / ID `51790077188`.
+- PR #161 остаётся Draft/open и основан на PR #160. Следующий этап — отдельная Firebase Hosting Preview из этой ветки и ручной тест полного сценария; production не менять.

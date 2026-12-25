@@ -19,6 +19,7 @@ test("OSM local geo layer contains the complete supplied anchor groups", () => {
   assert.equal(anchors.length, 164);
   assert.equal(BELOUSOVKA_LOCAL_GEO.source, "OpenStreetMap");
   assert.match(BELOUSOVKA_LOCAL_GEO.attribution, /OpenStreetMap contributors/);
+  assert.equal(BELOUSOVKA_LOCAL_GEO.license, "ODbL 1.0");
 });
 
 test("every anchor preserves a finite coordinate inside the supplied extract bounds", () => {

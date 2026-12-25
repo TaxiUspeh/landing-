@@ -716,7 +716,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
           address: `${group.street}, ${group.houseNumber}`,
           street: group.street, house: group.houseNumber, city: 'Белоусовка',
           lat: candidate.lat, lon: candidate.lon, localHouseCandidateId: candidate.id
-        }))));
+        })));
         renderResults(false, false);
         $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике. Выберите расположение дома.';
         return;

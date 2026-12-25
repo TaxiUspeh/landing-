@@ -1,4 +1,4 @@
-import { normalizeCity } from './booking-core.js?v=90';
+import { normalizeCity } from './booking-core.js?v=91';
 import { adjustmentText } from './pricing-adjustments.js?v=63';
 import { distanceFare } from './taxi-pricing.js?v=82';
 

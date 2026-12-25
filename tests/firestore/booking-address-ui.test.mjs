@@ -47,7 +47,7 @@ try {
  window.simMap={getCenter:()=>center,invalidateSize(){},setView(...args){mapViews.push(args);},removeLayer(){},fitBounds(){},off(){},on(){}};
  const pick=async()=>{get('bookingTo').click();get('bookingOnMap').click();get('bookingPickConfirm').click();await flush();await flush();};
  await pick();
- assert.equal(get('bookingToValue').textContent,'Центральная көшесі');
+ assert.equal(get('bookingToValue').textContent,'Центральная көшесі, Белоусовка');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,center.lat);
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lon,center.lng);
  // Empty directory responses and network failures still leave map ordering available.

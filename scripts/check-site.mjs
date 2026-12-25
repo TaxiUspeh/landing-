@@ -336,6 +336,37 @@ const tailwindStyles = await readFile('styles/tailwind.css', 'utf8');
 const tailwindConfig = await readFile('tailwind.config.cjs', 'utf8');
 const holidayCalendar = await readFile('holiday-calendar.js', 'utf8');
 const serviceWorkerSource = await readFile('service-worker.js', 'utf8');
+
+const moduleVersionFiles = [
+  'index.html', 'service-worker.js', 'booking-screen.js', 'booking-core.js',
+  'client-home.js', 'client-orders.js', 'driver-portal.js', 'delivery-pricing.js',
+  'taxi-pricing.js', 'sober-pricing.js'
+];
+const moduleVersions = new Map();
+for (const file of moduleVersionFiles) {
+  const source = file === 'index.html' ? index
+    : file === 'service-worker.js' ? serviceWorkerSource
+      : await readFile(file, 'utf8');
+  const pattern = /(?:\.\/)?(?:data\/)?(booking-core|taxi-pricing|delivery-pricing|street-aliases-kz)\.js(?:\?v=(\d+))?/g;
+  for (const match of source.matchAll(pattern)) {
+    const moduleName = match[1];
+    const version = match[2] || '';
+    if (!version) failures.push(file + ': missing cache version for ' + moduleName + '.js');
+    if (!moduleVersions.has(moduleName)) moduleVersions.set(moduleName, new Set());
+    moduleVersions.get(moduleName).add(version);
+  }
+}
+for (const [moduleName, versions] of moduleVersions) {
+  if (versions.size > 1) failures.push(moduleName + '.js: inconsistent cache versions ' + [...versions].join(', '));
+}
+if (!serviceWorkerSource.includes("'./client-order-history.js?v=1'")) {
+  failures.push('service-worker.js: client-order-history.js?v=1 is missing from APP_SHELL');
+}
+if (!serviceWorkerSource.includes("caches.match(event.request, { ignoreSearch: true })")
+  || !serviceWorkerSource.includes("const fallbackPage = driverPage ? './drivers.html' : './index.html'")) {
+  failures.push('service-worker.js: navigation fallback must preserve the driver cabinet route');
+}
+
 const driverPortalSource = await readFile('driver-portal.js', 'utf8');
 const dispatcherQuickSearchHtml = await readFile('dispatcher.html', 'utf8');
 const dispatcherQuickSearchScript = await readFile('dispatcher.js', 'utf8');

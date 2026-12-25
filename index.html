@@ -3089,7 +3089,11 @@
             if (taxiFareState !== 'pending' || routePoints.length < 2) return;
             setTaxiRouteHint('Считаем расстояние по маршруту…');
             try {
-                const coordinates = await Promise.all(routePoints.map(point => getCoordinates(point.address, point.city)));
+                const coordinates = await Promise.all(routePoints.map(point =>
+                    Number.isFinite(point.lat) && Number.isFinite(point.lon)
+                        ? { lat: point.lat, lon: point.lon }
+                        : getCoordinates(point.address, point.city)
+                ));
                 if (requestId !== taxiRouteCalculationId) return;
                 if (coordinates.every(Boolean)) {
                     const distMeters = await getRouteDistance(coordinates);

@@ -715,15 +715,16 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     if (cityKey(city) === cityKey('Белоусовка')) {
       const entranceMatch = query.match(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*([0-9a-zа-яё/-]+)$/iu);
       const houseQuery = entranceMatch ? query.slice(0, entranceMatch.index).trim() : query;
-      const houseMatch = houseQuery.match(/(?:^|[\s,]+)(\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?)$/iu);
       let localHouseGroups = [];
-      if (houseMatch) {
-        const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
+      let parsedHouse = null;
+      if (/\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(houseQuery)) {
+        const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
         if (!current()) return;
-        localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(houseQuery, undefined, 8) || [];
+        parsedHouse = houseSearch?.parseBelousovkaHouseQuery(houseQuery) || null;
+        if (parsedHouse) localHouseGroups = houseSearch.findBelousovkaHouseSuggestions(parsedHouse.query, undefined, 8);
       }
       if (localHouseGroups.length) {
-        const typedHouse = houseMatch[1].trim().toLocaleLowerCase('ru');
+        const typedHouse = parsedHouse.houseNumber.trim().toLocaleLowerCase('ru');
         const exactGroups = localHouseGroups.filter(group =>
           String(group.houseNumber).trim().toLocaleLowerCase('ru') === typedHouse
         );
@@ -749,7 +750,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         $('bookingSearchStatus').textContent = 'Уточните номер дома в списке адресов.';
         return;
       }
-      const streetQuery = houseQuery.replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
+      const streetQuery = parsedHouse?.streetQuery || houseQuery.replace(/[ ,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
       const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         results = [{ address: query, street: localStreet.name, city: 'Белоусовка',
@@ -917,11 +918,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const query = rawQuery.replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '').trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
     let houseGroups = [];
-    if (city === 'Белоусовка' && /(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
-      // Load the 1.2 MB source catalog only when a Belousovka house number is entered.
-      const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
+    if (city === 'Белоусовка' && /\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
+      // Load the source catalog only when a Belousovka house number is entered.
+      const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
       if (rawQuery !== $('bookingSearchInput').value.trim() || city !== normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '')) return;
-      houseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
+      const parsedHouse = houseSearch?.parseBelousovkaHouseQuery(query);
+      houseGroups = parsedHouse ? houseSearch.findBelousovkaHouseSuggestions(parsedHouse.query, undefined, 8) : [];
     }
     const localAnchors = city === 'Белоусовка' ? findBelousovkaGeoSuggestions(query, 8) : [];
     // Keep the older text catalog for names that are not represented by an exact

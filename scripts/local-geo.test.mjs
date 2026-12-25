@@ -71,6 +71,7 @@ test("same-name duplicates are absent; nearby distinct POIs remain separate", ()
 
 test("local search returns source anchors and catalog compatibility uses exact names only", () => {
   assert.equal(findBelousovkaGeoSuggestions("маяков")[0].name, "улица Маяковского");
+  assert.equal(findBelousovkaGeoSuggestions("Чапаева көшесі")[0].name, "улица Чапаева");
   assert.equal(findBelousovkaGeoSuggestions("терех")[0].type, "stop");
   assert.equal(findBelousovkaGeoSuggestions("автостанция")[0].name, "Автостанция Белоусовка");
   assert.deepEqual(findBelousovkaGeoSuggestions("несуществующая улица"), []);

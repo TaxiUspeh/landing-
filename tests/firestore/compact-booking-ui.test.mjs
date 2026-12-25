@@ -169,7 +169,7 @@ assert.equal(get('deliveryStore').value,'Любой магазин — выби�
 assert.equal(get('bookingDetails').hidden,true);assert.equal(get('bookingSwap').hidden,true);
 select('taxi');assert.equal(get('bookingAnyStore').hidden,true);
 assert.equal(get('taxiFrom').value,'','Any store must not become a taxi pickup');
-assert.equal(get('bookingDetails').hidden,false);assert.equal(get('bookingSwap').hidden,false);
+assert.equal(get('bookingDetails').hidden,true,'the combined address UI keeps the separate house field hidden for every service');assert.equal(get('bookingSwap').hidden,false);
 select('delivery');get('bookingAnyStore').click();
 assert.equal(get('bookingPicker').hidden,true);assert.equal(get('bookingStatus').textContent,'');
 assert.equal(window.bookingScreen.deliveryRoutePoints()[0].address,'Любой магазин');

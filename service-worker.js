@@ -109,7 +109,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(event.request).catch(async () => {
         const requestUrl = new URL(event.request.url);
-        const driverPage = /(?:^|\\/)drivers\\.html$/i.test(requestUrl.pathname);
+        const driverPage = requestUrl.pathname.endsWith('/drivers.html');
         const fallbackPage = driverPage ? './drivers.html' : './index.html';
         const cachedPage = await caches.match(event.request, { ignoreSearch: true });
         return cachedPage || await caches.match(fallbackPage) || fetch(fallbackPage);

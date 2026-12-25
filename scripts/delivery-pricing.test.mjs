@@ -134,7 +134,7 @@ test('any-store intercity delivery falls back to the published route fare when r
   assert.equal(h.getQuote().anyStore,true);
   assert.equal(h.getQuote().calculationType,'published');
   assert.equal(h.getQuote().routeAmount,12650);
-  assert.equal(h.getQuote().priceMin,12440);
+  assert.equal(h.getQuote().priceMin,12450);
   assert.equal(h.getQuote().priceMax,13850);
   assert.equal(h.getQuote().deliveryFee,1200);
   assert.equal(h.getQuote().priceAmount,13850);

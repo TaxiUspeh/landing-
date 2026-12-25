@@ -722,7 +722,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         return;
       }
       const streetQuery = query.replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '').trim();
-      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 1)[0];
+      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         results = [{ address: query, street: localStreet.name, city: 'Белоусовка',
           lat: localStreet.lat, lon: localStreet.lon, localGeoAnchor: true }];
@@ -1151,7 +1151,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const selected = addressCoordinates(address); if (selected) return selected;
     if (cityKey(city) === cityKey('Белоусовка')) {
       const streetQuery = String(address).replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '').trim();
-      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 1)[0];
+      const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         const value = { lat: localStreet.lat, lon: localStreet.lon };
         pointCache.set(key, value);

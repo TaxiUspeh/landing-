@@ -112,8 +112,8 @@ test("booking search exposes OSM anchors as geocoding hints, never as pickup coo
   assert.match(screen, /setView\(\[item\.anchor\.lat, item\.anchor\.lon\], 17\)/);
   assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);
   assert.doesNotMatch(screen, /applyPoint\(item\.anchor\)/);
-  assert.match(index, /booking-screen\.js\?v=109/);
-  assert.match(worker, /taxi-uspeh-v138-belousovka-local-geo-search/);
-  assert.match(worker, /booking-screen\.js\?v=109/);
+  assert.match(index, /booking-screen\\.js\\?v=110/);
+  assert.match(worker, /taxi-uspeh-v139-belousovka-photon-locality-search/);
+  assert.match(worker, /booking-screen\\.js\\?v=110/);
   assert.match(worker, /data\/local-geo\.js\?v=1/);
 });

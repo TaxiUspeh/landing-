@@ -98,3 +98,22 @@ test("coordinate review page is isolated from live services and uses only the lo
   assert.match(page, /не отправляет заказы/i);
   assert.match(page, /не гарантированные входы/i);
 });
+
+
+test("booking search exposes OSM anchors as geocoding hints, never as pickup coordinates", () => {
+  const screen = readFileSync(new URL("../booking-screen.js", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const worker = readFileSync(new URL("../service-worker.js", import.meta.url), "utf8");
+
+  assert.match(screen, /findBelousovkaGeoSuggestions/);
+  assert.match(screen, /findGeoAnchorsForCatalogEntry/);
+  assert.match(screen, /selectedLocalGeoAnchor/);
+  assert.match(screen, /координата ориентира не является входом или точкой подачи/i);
+  assert.match(screen, /setView\(\[item\.anchor\.lat, item\.anchor\.lon\], 17\)/);
+  assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);
+  assert.doesNotMatch(screen, /applyPoint\(item\.anchor\)/);
+  assert.match(index, /booking-screen\.js\?v=109/);
+  assert.match(worker, /taxi-uspeh-v138-belousovka-local-geo-search/);
+  assert.match(worker, /booking-screen\.js\?v=109/);
+  assert.match(worker, /data\/local-geo\.js\?v=1/);
+});

@@ -712,7 +712,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
       }
       if (localHouseGroups.length) {
-        results = mergeResults(localHouseGroups.flatMap(group => group.candidates.map(candidate => ({
+        results = localHouseGroups.flatMap(group => group.candidates.map(candidate => ({
           address: `${group.street}, ${group.houseNumber}`,
           street: group.street, house: group.houseNumber, city: 'Белоусовка',
           lat: candidate.lat, lon: candidate.lon, localHouseCandidateId: candidate.id

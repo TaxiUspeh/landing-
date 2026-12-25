@@ -152,7 +152,7 @@ window.getDeliveryEstimate=()=>({amountText:'2600 ₸',reason:'Без надба
 window.getDeliveryFareForOrder=()=>null;deliveryState='preview';
 get('deliveryPriceEstimate').textContent='2600 ₸';await flush();
 assert.equal(get('bookingPriceCaption').textContent,'Предварительная стоимость доставки');
-assert.equal(get('bookingPrice').textContent,'2600 ₸');assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingPrice').textContent,'2600 ₸');assert.equal(get('bookingPriceReason').hidden,false);assert.match(get('bookingPriceReason').textContent,/Без надбавки/);assert.equal(get('bookingDeliveryCalculation').hidden,false);assert.match(get('bookingDeliveryCalculation').textContent,/10 км/);
 assert.equal(get('bookingSubmit').textContent,'Указать место получения');
 let deliverySent=0;get('delivery-online-order-button').addEventListener('click',()=>deliverySent++);
 get('bookingSubmit').click();assert.equal(deliverySent,0);assert.equal(get('bookingPicker').hidden,false);

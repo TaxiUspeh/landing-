@@ -712,13 +712,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
       }
       if (localHouseGroups.length) {
-        results = localHouseGroups.flatMap(group => group.candidates.map(candidate => ({
-          address: `${group.street}, ${group.houseNumber}`,
-          street: group.street, house: group.houseNumber, city: 'Белоусовка',
-          lat: candidate.lat, lon: candidate.lon, localHouseCandidateId: candidate.id
-        })));
-        renderResults(false, false);
-        $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике. Выберите расположение дома.';
+        // Адресный объект — только ориентир. Каждый OSM-кандидат выбирается отдельно,
+        // затем клиент подтверждает фактическую точку на карте.
+        await renderCatalogSuggestions();
+        if (!current()) return;
+        $('bookingSearchStatus').textContent = 'Адрес найден в местном справочнике. Выберите расположение дома и подтвердите точку на карте.';
         return;
       }
       const streetQuery = query.replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '').trim();

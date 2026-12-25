@@ -872,6 +872,17 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       .map(name => ({ name, point: null }));
 
     showCitySuggestions(items);
+
+    // Белоусовка уже выбрана: если ввод совпадает с локальной улицей,
+    // не отправляем этот фрагмент в Photon как поиск населённого пункта.
+    const selectedCity = normalizeCity($('bookingSearchCity').value);
+    const localStreetQuery = raw
+      .replace(/[,\\s]+\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu, '')
+      .trim();
+    const hasLocalBelousovkaStreet = cityKey(selectedCity) === cityKey('Белоусовка')
+      && findBelousovkaGeoSuggestions(localStreetQuery, 1).length > 0;
+    if (hasLocalBelousovkaStreet) return;
+
     const results = await geocoder.search(raw).catch(() => []);
     if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
 

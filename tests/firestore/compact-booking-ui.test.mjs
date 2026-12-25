@@ -132,8 +132,10 @@ assert.equal(get('bookingPriceCaption').textContent,'Стоимость дост
 deliveryState='ready';deliveryQuote={amountText:'1600 ₸',reason:'×1,3 — Мало машин (модель)',calculation:'База 1200 ₸. После 3 км — 200 ₸/км.'};
 get('deliveryPriceEstimate').textContent='1600 ₸ · ×1,3 — Мало машин (модель)';await flush();
 assert.equal(get('bookingPrice').textContent,'1600 ₸');
-assert.equal(get('bookingDeliveryCalculation').hidden,true);
-assert.equal(get('bookingPriceReason').hidden,true);
+assert.equal(get('bookingDeliveryCalculation').hidden,false,'delivery breakdown is visible when a calculation is available');
+assert.match(get('bookingDeliveryCalculation').textContent,/База 1200 ₸/);
+assert.equal(get('bookingPriceReason').hidden,false,'delivery price reason is visible for the delivery service');
+assert.match(get('bookingPriceReason').textContent,/Мало машин/);
 assert.equal(get('bookingSubmit').disabled,false);
 deliveryState='unavailable';deliveryQuote=null;get('deliveryPriceEstimate').textContent='Уточните цену у диспетчера';await flush();
 assert.equal(get('bookingSubmit').disabled,true);assert.equal(get('bookingRetryPrice').hidden,false);

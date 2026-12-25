@@ -782,6 +782,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
 
 
+  const compactLocalStreet = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е')
+    .replace(/\\s*(?:улица|ул\\.?|көшесі|көше)\\s*$/iu, '').replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, '');
   const cityKey = value => String(value || '')
     .normalize('NFKC')
     .toLocaleLowerCase('ru')
@@ -895,8 +897,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
       .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
       .trim();
+    const compactRawStreet = compactLocalStreet(raw);
     const hasLocalBelousovkaStreet = (!selectedCity || cityKey(selectedCity) === cityKey('Белоусовка'))
-      && findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street');
+      && (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')
+        || BELOUSOVKA_LOCAL_GEO.anchors.some(anchor => anchor.type === 'street'
+          && compactRawStreet.startsWith(compactLocalStreet(anchor.name))));
     if (hasLocalBelousovkaStreet) return;
 
     const results = await geocoder.search(raw).catch(() => []);

@@ -201,7 +201,7 @@ try {
  assert.match(get('bookingSearchResults').textContent,/Глухая/,'the matching street result remains visible alongside the settlement hint');
  assert.equal(get('bookingSuggestionsPanel').hidden,false,'both result types share one dropdown panel');
  assert.ok(searchArguments.some(args=>args[0]==='Глу' && args[2]==='Белоусовка'),'address lookup is not suppressed by settlement matches');
- get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));
+ get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));
  assert.equal(get('bookingPicker').hidden,true);
  assert.equal(window.bookingScreen.orderRoute('taxi').from.city,'Глубокое');
  assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1);
@@ -211,7 +211,7 @@ try {
  await new Promise(resolve=>setTimeout(resolve,650));
  assert.equal(get('bookingCitySuggestions').hidden,false,'the same hints appear under the active Куда field');
  assert.equal(get('bookingCitySuggestions').querySelector('.booking-city-suggestion strong').textContent,'Усть-Каменогорск','Kazakh alias resolves to the canonical settlement');
- get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('pointerdown',{bubbles:true,cancelable:true}));
+ get('bookingCitySuggestions').firstElementChild.dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));
  assert.equal(window.bookingScreen.orderRoute('taxi').to.city,'Усть-Каменогорск');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,49.9);
  get('bookingPickerBack').click();

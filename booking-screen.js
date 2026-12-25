@@ -884,8 +884,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
     showCitySuggestions(items);
 
-    // Белоусовка уже выбрана: если ввод совпадает с локальной улицей,
-    // не отправляем этот фрагмент в Photon как поиск населённого пункта.
+    // Если ввод совпадает с локальной улицей Белоусовки, не отправляем
+    // этот фрагмент в Photon как поиск населённого пункта.
     const selectedCity = normalizeCity($('bookingSearchCity').value);
     const localStreetQuery = raw
       .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')

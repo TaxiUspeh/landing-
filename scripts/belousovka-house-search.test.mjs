@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findBelousovkaHouseSuggestions } from "../data/belousovka-house-search.js";
+import { findBelousovkaHouseSuggestions, findNearestBelousovkaHouse } from "../data/belousovka-house-search.js";
 import { createBelousovkaHousePoint } from "../data/belousovka-house-point.js";
 
 test("finds a house by Russian street spelling without the OSM Kazakh suffix", () => {
@@ -60,4 +60,14 @@ test("does not create a house endpoint without a valid selected object or confir
   assert.equal(createBelousovkaHousePoint({
     street: "Юбилейная", houseNumber: "12", id: "way/1"
   }, { lat: NaN, lon: 82.5 }), null);
+});
+
+
+test("finds the nearest local street address for reverse geocoding", () => {
+  const record = { lat: 50.13288, lon: 82.5321, street: "Центральная көшесі", houseNumber: "15", id: "fixture-local" };
+  const catalog = { records: [record] };
+  const nearest = findNearestBelousovkaHouse(record.lat, record.lon, 650, catalog);
+  assert.equal(nearest.id, record.id);
+  assert.equal(nearest.street, record.street);
+  assert.equal(nearest.distanceMeters, 0);
 });

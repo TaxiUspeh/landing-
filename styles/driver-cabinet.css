@@ -230,3 +230,17 @@ body:has(#driver-account) :focus-visible { outline: 3px solid #3b82f6; outline-o
 .dark .cabinet-order-created.is-waiting { color: #fbbf24; }
 .cabinet-order-scheduled { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--cabinet-blue, #2154ce); }
 .cabinet-order-scheduled[hidden] { display: none; }
+
+
+@media (max-width: 400px) {
+  .cabinet-wallet {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .cabinet-wallet #driver-profile-balance,
+  .cabinet-wallet-link {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

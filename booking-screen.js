@@ -59,8 +59,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
                 <button type="button" class="booking-address-button" id="bookingFrom"><span class="booking-marker">А</span><span class="booking-address-copy"><small id="bookingFromLabel">Откуда</small><strong id="bookingFromValue">Укажите место подачи</strong></span></button>
                 <button type="button" class="booking-icon-button" id="bookingAddStop" aria-label="Добавить остановку">+</button>
               </div>
-              <label for="bookingDetails" class="booking-detail-label">Дом и подъезд</label>
-              <input id="bookingDetails" class="booking-detail" placeholder="Например: 8, подъезд 2" maxlength="100" autocomplete="off">
+              <input id="bookingDetails" type="hidden" value="">
               <div id="bookingStops"></div>
               <div class="booking-address" id="bookingToRow">
                 <button type="button" class="booking-address-button" id="bookingTo"><span class="booking-marker booking-marker-destination">Б</span><span class="booking-address-copy"><small>Куда</small><strong id="bookingToValue">Укажите адрес назначения</strong></span></button>
@@ -104,7 +103,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       <section class="booking-picker" id="bookingPicker" aria-label="Выбор адреса" hidden>
         <div class="booking-picker-heading"><button type="button" id="bookingPickerBack" class="booking-icon-button" aria-label="Назад к заказу">‹</button><h3 id="bookingPickerTitle">Куда</h3><button type="button" id="bookingOnMap" class="booking-city">На карте</button></div>
         <label for="bookingSearchCity">Город или посёлок (если известен)</label><div class="booking-city-autocomplete"><input id="bookingSearchCity" list="bookingCityList" autocomplete="off" maxlength="100"><datalist id="bookingCityList"></datalist></div>
-        <label for="bookingSearchInput">Населённый пункт, улица или адрес</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Введите населённый пункт или улицу" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingSuggestionsPanel"><button type="button" id="bookingSearchButton">Найти</button></div>
+        <label for="bookingSearchInput">Улица и номер дома или населённый пункт</label><div class="booking-settlement-autocomplete"><div class="booking-search-row"><input id="bookingSearchInput" autocomplete="off" maxlength="200" placeholder="Например: Юбилейная, 12" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bookingSuggestionsPanel"><button type="button" id="bookingSearchButton">Найти</button></div>
           <div id="bookingSuggestionsPanel" class="booking-suggestions-panel" hidden>
             <div id="bookingCitySuggestions" class="booking-city-suggestions" role="listbox" hidden></div>
             <div id="bookingCatalogSuggestions" class="booking-catalog-suggestions" aria-label="Местные улицы и магазины" hidden></div>
@@ -288,9 +287,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingAnyStore').hidden = state.service.form !== 'delivery';
     $('bookingAnyStore').setAttribute('aria-pressed', String(anyStore));
     $('bookingAnyStore').textContent = anyStore ? 'Любой магазин · изменить' : 'Купить в любом магазине';
-    $('bookingDetails').hidden = anyStore;
-    document.querySelector('label[for="bookingDetails"]').hidden = anyStore;
-    $('bookingFromValue').textContent = anyStore ? 'Любой магазин — выбирает водитель' : state.from.address || 'Укажите место подачи';
+    $('bookingDetails').hidden = true;
+    $('bookingFromValue').textContent = anyStore ? 'Любой магазин — выбирает водитель' : [state.from.address, state.details].filter(Boolean).join(', ') || 'Укажите место подачи';
     $('bookingFromLabel').textContent = state.service.form === 'delivery' ? 'Откуда забрать' : state.service.form === 'assistance' ? 'Где нужна помощь' : 'Откуда';
     $('bookingToValue').textContent = state.to.address ? addressWithCity(state.to) : 'Укажите адрес назначения';
     $('bookingCity').querySelector('span').textContent = state.from.city || 'Выберите населённый пункт';
@@ -541,7 +539,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const point = currentPoint(target); if (!point) return;
     $('bookingPickerTitle').textContent = target === 'from' ? 'Откуда' : target === 'to' ? 'Куда' : 'Остановка';
     $('bookingSearchCity').value = point.city;
-    $('bookingSearchInput').value = point.address;
+    $('bookingSearchInput').value = target === 'from'
+      ? [point.address, state.details].filter(Boolean).join(', ')
+      : point.address;
     $('bookingSearchResults').replaceChildren();
     $('bookingSearchResults').hidden = true;
     updateSuggestionPanel();

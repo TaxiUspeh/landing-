@@ -1970,3 +1970,16 @@
 - Полный CI на кодовом HEAD 542c912 завершился success (run 51744947295). Для текущего docs-only HEAD запущен run 51747407104; на момент записи он queued.
 - После завершения run 51747407104 следующий операционный шаг — Firebase Hosting Preview из этой ветки. Команду запуска пользователь выполнит в Cloud Shell, так как в этой сессии нет прямого доступа к его Cloud Shell/Firebase CLI.
 - Не запускать deploy на LIVE; не объединять PR #158 или #157.
+
+## Сессия 2026-12-25 — интеграция OSM-якорей Белоусовки в адресный поиск
+
+- Пользователь подтвердил, что Preview-страница PR #158 корректно показывает 164 записи; вручную проверены поиск «Промышленная улица» (50.13098, 82.51979), фильтр остановок («Тереховка», 50.11945, 82.48141) и список мест/организаций.
+- Создана отдельная ветка `feature/belousovka-local-geo-booking-search` от HEAD PR #158 `7617bdc6b61ac24ad6a278b65800dee53a1550c4`; Draft PR #159: https://github.com/TaxiUspeh/landing-/pull/159. PR #158 и PR #157 не изменялись и не объединялись.
+- `booking-screen.js` подключает `data/local-geo.js?v=1`: локальные OSM-якоря добавлены в подсказки Белоусовки. Старый `belousovka-catalog.js` сохранён для имён без точного соответствия в OSM; точные дубли скрываются.
+- Выбранный OSM-якорь используется только как географический центр поиска Photon и для визуального перемещения карты. Его координаты не передаются в `state.from` / `state.to`, не становятся входом здания или конечной точкой маршрута. Для заказа требуется результат Photon либо отдельный выбор точки на карте.
+- Существующие Photon/geocoder, кэш, очередь ограничения частоты запросов, ручной ввод, выбор точки на карте, OSRM и Taxi API сохранены. Тарифы, функции маршрутизации и правила Firestore не менялись.
+- Версии клиента обновлены: `booking-screen.js?v=109`, Service Worker cache `taxi-uspeh-v138-belousovka-local-geo-search`; `data/local-geo.js?v=1` добавлен в app shell.
+- Добавлены regression checks в `scripts/local-geo.test.mjs` и DOM-сценарий в `tests/firestore/booking-address-ui.test.mjs`: выбор «Промышленная улица» передаёт её координаты только как search center / map center и не назначает их координатами заказа.
+- На code HEAD `df21e41ea936a02991e6728bd390a3a1b9154b11` GitHub Actions run `51749369470`: job `check` завершился success (site checks, полный Node.js suite, DOM/client navigation); job `customer-price-rules` на момент обновления журнала ещё выполняется. Полный CI пока не объявлять зелёным.
+- Следующий шаг: дождаться завершения Firestore Emulator regression job. После полного CI — развернуть отдельный Firebase Hosting Preview из ветки PR #159, открыть клиентский экран выбора адреса и проверить подсказки «Промышленная», «Тереховка», «1000 мелочей» и Photon fallback. Preview использует production Firebase config: не создавать реальные заказы и не менять push-токены.
+- PR #159 остаётся Draft и основан на PR #158. Не объединять PR #158/#159 и PR #157; не публиковать LIVE Firebase Hosting, GitHub Pages, Functions, Firestore Rules или Cloud Run без отдельного разрешения.

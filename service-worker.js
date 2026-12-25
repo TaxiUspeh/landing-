@@ -50,8 +50,6 @@ const APP_SHELL = [
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
   './data/local-geo.js?v=1',
-  './data/belousovka-house-search.js?v=1',
-  './data/belousovka-address-houses.generated.js',
   './taxi-pricing.js?v=82',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=82',

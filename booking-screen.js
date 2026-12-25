@@ -6,8 +6,8 @@ import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from '.
 import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=82';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=90';
-import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=91';
+import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=3';
 import { BELOUSOVKA_LOCAL_GEO, findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {

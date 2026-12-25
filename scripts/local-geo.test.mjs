@@ -118,9 +118,9 @@ test("booking search uses local Belousovka geocoding before Photon without dupli
   assert.match(screen, /setView\(\[item\.anchor\.lat, item\.anchor\.lon\], 17\)/);
   assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);
   assert.match(screen, /exactGroups\.length === 1/);
-  assert.match(index, /booking-screen\.js\?v=116/);
-  assert.match(worker, /taxi-uspeh-v145-single-address-line/);
-  assert.match(worker, /booking-screen\.js\?v=116/);
+  assert.match(index, /booking-screen\.js\?v=117/);
+  assert.match(worker, /taxi-uspeh-v146-house-number-autoparse/);
+  assert.match(worker, /booking-screen\.js\?v=117/);
   assert.match(worker, /data\/local-geo\.js\?v=1/);
   assert.match(worker, /belousovka-house-search/);
   assert.match(index, /Number\.isFinite\(point\.lat\)[\s\S]*getCoordinates\(point\.address, point\.city\)/);

@@ -120,6 +120,11 @@ try {
  assert.equal(get('bookingSearchResults').children.length,1,'local street prefix resolves to a selectable street result');
  const yubileynayaStreet = BELOUSOVKA_LOCAL_GEO.anchors.find(item => item.type === 'street' && item.name === 'Юбилейная улица');
  assert.ok(yubileynayaStreet,'the local street anchor is present');
+ const callsBeforeCarCity = calls.length;
+ assert.equal(await window.bookingScreen.modeledCarCity({lat:yubileynayaStreet.lat,lon:yubileynayaStreet.lon}), 'Белоусовка',
+   'simulated delivery car locality is resolved from the local reverse-geocoding layer');
+ assert.equal(calls.length,callsBeforeCarCity,'local simulated-car locality must not call Photon');
+
  get('bookingSearchResults').firstElementChild.click();
  assert.match(get('bookingToValue').textContent,/Юби/,'the customer-entered address text is preserved');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,yubileynayaStreet.lat,'the local street coordinate is passed to routing');

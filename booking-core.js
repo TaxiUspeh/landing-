@@ -1,4 +1,4 @@
-import { STREET_ALIASES_KZ } from './data/street-aliases-kz.js';
+import { STREET_ALIASES_KZ } from './data/street-aliases-kz.js?v=1';
 
 export const BOOKING_SERVICES = [
   { id: 'taxi', label: 'Легковой', icon: 'taxi', form: 'taxi', online: true },

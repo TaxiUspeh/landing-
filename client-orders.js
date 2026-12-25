@@ -1079,7 +1079,7 @@ async function createOnlineCargoOrder() {
         batch.set(orderRef, {
             orderNumber: createOrderNumber(), serviceType: 'cargo', source: 'online', clientUid: user.uid,
             fromAddress, toAddress, stops: route?.stops.map(point => addressWithCity(point)) || [], ...coordinateFields(route),
-            wishes: route?.wishes || '', scheduledFor, direction: route?.to.city || '', serviceDetails: { description, cargoDescription: description, movers: Number(document.getElementById('cargoMovers').value) || 0 },
+            wishes: route?.wishes || '', scheduledFor, direction: route?.to.city || '', serviceDetails: cargoServiceDetails({ description, movers: Number(document.getElementById('cargoMovers').value) || 0, cargoFare }),
             cargoFare, priceAmount, priceText, status: 'searching', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'orderContacts', orderRef.id), {
@@ -1437,7 +1437,7 @@ async function createOnlineAuctionOrder() {
             fromAddress, toAddress, stops: auctionData?.stops || [], ...coordinateFields(route),
             wishes: auctionData?.wishes || '', scheduledFor: '', direction: '',
             proposedPrice, priceAmount: proposedPrice, priceText: priceLabel(proposedPrice),
-            serviceDetails: { proposedPrice, priceSource: 'customer_offer' }, auctionRound: 1,
+            serviceDetails: auctionServiceDetails(proposedPrice), auctionRound: 1,
             status: 'bidding', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'orderContacts', orderRef.id), {

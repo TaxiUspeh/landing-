@@ -531,7 +531,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
     submitting = true; refresh();
     onlineButton.click();
-    setTimeout(() => { submitting = false; refresh(); }, 1000);
+    // Online handlers disable the button synchronously and emit a completion
+    // event when their network transaction finishes. If the handler declined
+    // the request before starting, release the local lock immediately.
+    if (!onlineButton.disabled) {
+      submitting = false;
+      refresh();
+    }
   }
 
   function openPicker(target) {
@@ -1340,6 +1346,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingAddStop').onclick = () => { if (state.stops.length >= 3) return; state.stops.push({ ...emptyPoint(), city: state.from.city }); changed(); openPicker(state.stops.length - 1); };
   $('bookingSwap').onclick = () => { originRevision++; locating = false; const formerFrom = { ...state.from, address: [state.from.address, state.details].filter(Boolean).join(', ') }; state.from = state.to; state.to = formerFrom; state.details = ''; changed(); };
   $('bookingSubmit').onclick = () => submit();
+  window.addEventListener('taxi-order-submission-finished', () => {
+    if (!submitting) return;
+    submitting = false;
+    refresh();
+  });
   $('auctionPrice').addEventListener('input', refresh);
   $('bookingPickerBack').onclick = closePicker;
   $('bookingSearchButton').onclick = () => void search({ allowCityChange: true });

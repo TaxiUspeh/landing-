@@ -87,7 +87,9 @@ try {
  search=async()=>[];
  get('bookingSearchButton').click();await flush();await flush();
  assert.equal(calls.includes('Перекрёсток'),false,'a local place match must not call Photon');
- assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,BELOUSOVKA_LOCAL_GEO.anchors.find(item=>item.name==='Перекрёсток').lat,'local place coordinates are used for routing');
+ assert.equal(get('bookingSearchResults').children.length,1,'local place appears as a selectable address result');
+ get('bookingSearchResults').firstElementChild.click();
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,BELOUSOVKA_LOCAL_GEO.anchors.find(item=>item.name==='Перекрёсток').lat,'selected local place coordinates are used for routing');
  // Local street anchors resolve approximate coordinates for route calculation.
  const industrial = BELOUSOVKA_LOCAL_GEO.anchors.find(item => item.name === 'Промышленная улица');
  assert.ok(industrial,'the source OSM anchor is present');
@@ -100,7 +102,9 @@ try {
  get('bookingCatalogSuggestions').firstElementChild.click();
  await flush();await flush();
  assert.equal(calls.includes('Промышленная улица'),false,'a local street match must not call Photon');
- assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,industrial.lat,'the local street coordinate is available to routing');
+ assert.equal(get('bookingSearchResults').children.length,1,'local street appears as a selectable address result');
+ get('bookingSearchResults').firstElementChild.click();
+ assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,industrial.lat,'the selected local street coordinate is available to routing');
  assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
 
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.

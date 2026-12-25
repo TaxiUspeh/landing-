@@ -154,7 +154,7 @@ const SHOP_NAMES = [
   ["Юлия",["Юлия маг.Юбилейная","Юлия магазин Юбилейная"]]
 ];
 
-function normalize(value) {
+export function normalize(value) {
   return String(value || "")
     .normalize("NFKC")
     .toLocaleLowerCase("ru")

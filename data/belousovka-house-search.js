@@ -36,13 +36,8 @@ export function findBelousovkaHouseSuggestions(query, catalog = BELOUSOVKA_ADDRE
     return street.startsWith(typedStreet) && house.startsWith(typedHouse);
   });
 
-  return groups.slice(0, Math.max(0, limit)).map(group => ({
-    key: group.key,
-    street: group.street,
-    houseNumber: group.houseNumber,
-    candidateCount: group.candidateCount,
-    requiresLocationChoice: group.requiresLocationChoice,
-    candidates: group.candidateIds.map(id => {
+  return groups.slice(0, Math.max(0, limit)).map(group => {
+    const candidates = group.candidateIds.map(id => {
       const record = catalog.records.find(item => item.id === id);
       return record ? {
         id: record.id,
@@ -52,8 +47,24 @@ export function findBelousovkaHouseSuggestions(query, catalog = BELOUSOVKA_ADDRE
         building: record.building,
         buildingLevels: record.buildingLevels
       } : null;
-    }).filter(Boolean)
-  }));
+    }).filter(Boolean);
+    // Several OSM records can describe organizations or address points in one
+    // building. Keep every source record, but use one building coordinate for
+    // routing and never ask the customer to choose between duplicate records.
+    const primaryCandidate = candidates.find(item => item.building)
+      || candidates.find(item => item.coordinateSource === "geometry-center")
+      || candidates[0]
+      || null;
+    return {
+      key: group.key,
+      street: group.street,
+      houseNumber: group.houseNumber,
+      candidateCount: group.candidateCount,
+      requiresLocationChoice: false,
+      primaryCandidate,
+      candidates
+    };
+  });
 }
 
 /** Return the nearest address record for rough local reverse geocoding. */

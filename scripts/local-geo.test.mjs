@@ -55,6 +55,8 @@ test("streets and lanes retain their source wording without automatic typo corre
 test("same-name duplicates are absent; nearby distinct POIs remain separate", () => {
   const keys = anchors.map(item => `${item.type}:${normalize(item.name)}`);
   assert.equal(new Set(keys).size, keys.length);
+  const coordinateKeys = anchors.map(item => `${item.lat},${item.lon}`);
+  assert.equal(new Set(coordinateKeys).size, coordinateKeys.length);
   assert.ok(anchors.some(item => item.name === "Врачебная амбулатория"));
   assert.ok(anchors.some(item => item.name === "Врачебная амбулатория №1"));
   assert.ok(anchors.some(item => item.name === "СПТУ"));

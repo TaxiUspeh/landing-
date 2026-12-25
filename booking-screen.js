@@ -883,6 +883,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
           box.hidden = true;
           $('bookingSearchStatus').textContent = 'Ориентир OSM выбран. Ищем адресную точку рядом; координата ориентира не является входом или точкой подачи.';
           window.simMap?.setView([item.anchor.lat, item.anchor.lon], 17);
+          clearTimeout(searchSuggestTimer);
           void search();
           return;
         }

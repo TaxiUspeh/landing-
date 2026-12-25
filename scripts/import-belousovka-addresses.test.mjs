@@ -57,7 +57,7 @@ test("groups duplicate address labels but retains all candidate buildings and me
   const group = catalog.addressGroups.find(item => item.key === "тоқтаров көшесі|119");
   assert.equal(catalog.stats.duplicateAddressKeys, 1);
   assert.equal(group.candidateCount, 2);
-  assert.deepEqual(group.candidateIds, ["way/635471473", "way/14"]);
+  assert.deepEqual(group.candidateIds, ["way/14", "way/635471473"]);
   assert.equal(group.requiresLocationChoice, true);
   assert.ok(group.maxCandidateDistanceMeters > 100);
   assert.equal(catalog.records.filter(item => item.houseNumber === "119").length, 2);

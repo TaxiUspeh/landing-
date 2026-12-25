@@ -2138,6 +2138,6 @@
 - Ручной выбор точки на карте сохранён как отдельная возможность по желанию клиента. Обратное геокодирование точки сначала ищет ближайший локальный адрес/улицу; Photon вызывается только если локального результата нет. Если оба источника не дали адрес, сохраняется точка с координатами.
 - Маршрутизация, тарифы, повышение цены, отправка заказа, звонок водителю и остальные рабочие сценарии не менялись.
 - Обновлены booking-screen.js до v114 и Service Worker cache до v143.
-- Изменения только в feature/belousovka-house-address-search, Draft PR #161. Новый GitHub Actions run 51799065894 запущен на HEAD 972742cf9ca0e17b9538fc273594115c3c4970f3 и ожидает проверки. Firebase Preview новой версии ещё не развёрнут.
+- Изменения только в feature/belousovka-house-address-search, Draft PR #161. GitHub Actions run 51799065894 на кодовом HEAD 972742cf9ca0e17b9538fc273594115c3c4970f3: job check завершился success (216/216 Node.js тестов и DOM/client-navigation suite прошли); job customer-price-rules ещё выполняет Firestore security regression suite. Документация состояния обновлена отдельным commit b507c7664e9876199d68c516bbc41df5cc54d2a0. Firebase Preview новой версии ещё не развёрнут.
 - LIVE Firebase Hosting, GitHub Pages, Cloud Run, Functions, Firestore Rules и реальные заказы не изменялись.
 - Следующий шаг: дождаться CI, исправить замечания, затем подготовить отдельный Firebase Preview и проверить ввод «Юбилейная, 12», обычный адрес, локальное reverse geocoding и Photon fallback. Production не развёртывать без отдельного разрешения.

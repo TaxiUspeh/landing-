@@ -3,10 +3,10 @@ import { taxiRoute } from './taxi-api.js?v=1';
 import { hasCoordinates, coordinatePoint, addressCoordinates, routeCoordinates } from './booking-route.js?v=78';
 import { createPriceControl } from './customer-price-control.js?v=79';
 import { DEFAULT_CUSTOMER_PRICING, adjustedDeliveryMinimum, priceLabel } from './customer-pricing.js?v=79';
-import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=81';
+import { deliveryCityKey, deliveryPickupMode } from './delivery-pricing.js?v=82';
 import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
-import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
+import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=90';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 import { BELOUSOVKA_LOCAL_GEO, findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
 

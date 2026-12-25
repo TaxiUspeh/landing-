@@ -17,7 +17,7 @@ function normalizeHouse(value) {
 
 function compactStreet(value) {
   return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е")
-    .replace(/\s*(?:улица|ул\.?|көшесі|көше)\s*$/iu, "")
+    .replace(/\s*(?:улица|ул\.?|көшесі|көше)(?=\s*\d*$)\s*/iu, "")
     .replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, "");
 }
 

@@ -140,6 +140,21 @@ try {
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,yubileynaya.primaryCandidate.lat);
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lon,yubileynaya.primaryCandidate.lon);
  assert.equal(get('bookingCatalogSuggestions').textContent.includes('Вариант'),false,'duplicate OSM records are never exposed as customer choices');
+ // Origin street + house is presented and edited as one address line.
+ const callsBeforeOriginHouse = calls.length;
+ get('bookingFrom').click();
+ get('bookingSearchCity').value = 'Белоусовка';
+ get('bookingSearchInput').value = 'Юбилейная, 12';
+ get('bookingSearchButton').click();
+ await flush(); await flush();
+ assert.equal(calls.length, callsBeforeOriginHouse, 'local origin house lookup must not call Photon');
+ assert.equal(get('bookingPicker').hidden, true, 'exact origin house is applied directly');
+ assert.equal(get('bookingFromValue').textContent, 'Юбилейная көшесі, 12', 'street and house are displayed together');
+ assert.equal(get('bookingDetails').value, '12', 'house number remains available to the legacy order fields');
+ assert.equal(get('bookingDetails').hidden, true, 'the separate house field is no longer shown');
+ get('bookingFrom').click();
+ assert.equal(get('bookingSearchInput').value, 'Юбилейная көшесі, 12', 'editing reopens with the complete address');
+ get('bookingPickerBack').click();
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

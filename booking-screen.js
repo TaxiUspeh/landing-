@@ -9,6 +9,7 @@ import { categoryForService, categoryCaption } from './vehicle-categories.js?v=7
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
+import { findBelousovkaHouseSuggestions } from './data/belousovka-house-search.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -843,6 +844,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const box = $('bookingCatalogSuggestions');
     const query = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
+    const houseGroups = city === 'Белоусовка' ? findBelousovkaHouseSuggestions(query, undefined, 8) : [];
     const localAnchors = city === 'Белоусовка' ? findBelousovkaGeoSuggestions(query, 8) : [];
     // Keep the older text catalog for names that are not represented by an exact
     // OSM anchor. This avoids duplicate suggestions and preserves existing aliases.
@@ -850,6 +852,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       ? findBelousovkaSuggestions(query, 8).filter(item => !findGeoAnchorsForCatalogEntry(item).length)
       : [];
     const suggestions = [
+      ...houseGroups.map(houseGroup => ({ houseGroup })),
       ...localAnchors.map(anchor => ({ anchor, query: anchor.name, displayName: anchor.name })),
       ...catalogItems
     ].slice(0, 8);
@@ -859,15 +862,23 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       button.type = 'button';
       button.className = 'booking-result booking-catalog-suggestion';
       const icon = document.createElement('i');
-      icon.className = item.anchor
-        ? item.anchor.type === 'street' ? 'fas fa-road' : item.anchor.type === 'stop' ? 'fas fa-bus' : item.anchor.category?.startsWith('shop:') ? 'fas fa-store' : 'fas fa-landmark'
-        : item.kind === 'shop' ? 'fas fa-store' : item.kind === 'place' ? 'fas fa-landmark' : 'fas fa-road';
+      icon.className = item.houseGroup
+        ? 'fas fa-house'
+        : item.anchor
+          ? item.anchor.type === 'street' ? 'fas fa-road' : item.anchor.type === 'stop' ? 'fas fa-bus' : item.anchor.category?.startsWith('shop:') ? 'fas fa-store' : 'fas fa-landmark'
+          : item.kind === 'shop' ? 'fas fa-store' : item.kind === 'place' ? 'fas fa-landmark' : 'fas fa-road';
       icon.setAttribute('aria-hidden', 'true');
       const copy = document.createElement('span');
       const title = document.createElement('strong');
-      title.textContent = item.anchor ? item.anchor.name : item.displayName;
+      title.textContent = item.houseGroup
+        ? `${item.houseGroup.street}, дом ${item.houseGroup.houseNumber}`
+        : item.anchor ? item.anchor.name : item.displayName;
       const meta = document.createElement('small');
-      if (item.anchor) {
+      if (item.houseGroup) {
+        meta.textContent = item.houseGroup.candidateCount > 1
+          ? `Белоусовка · найдено вариантов расположения: ${item.houseGroup.candidateCount} · выберите нужный объект`
+          : 'Белоусовка · адресный объект OSM · точку подачи подтвердите на карте';
+      } else if (item.anchor) {
         const type = item.anchor.type === 'street'
           ? item.anchor.roadKind === 'lane' ? 'Переулок' : 'Улица'
           : item.anchor.type === 'stop' ? 'Остановка' : 'Место / организация';
@@ -882,6 +893,37 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       copy.append(title, meta);
       button.append(icon, copy);
       button.addEventListener('click', () => {
+        if (item.houseGroup) {
+          box.replaceChildren();
+          for (const [index, candidate] of item.houseGroup.candidates.entries()) {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.className = 'booking-result booking-catalog-suggestion';
+            const choiceCopy = document.createElement('span');
+            const choiceTitle = document.createElement('strong');
+            choiceTitle.textContent = item.houseGroup.candidateCount > 1
+              ? `Вариант ${index + 1} из ${item.houseGroup.candidateCount}`
+              : `Дом ${item.houseGroup.houseNumber}`;
+            const choiceMeta = document.createElement('small');
+            choiceMeta.textContent = `OSM ${candidate.id} · ${candidate.coordinateSource === 'node' ? 'адресная точка' : 'центр геометрии здания'} · проверьте расположение на карте`;
+            choiceCopy.append(choiceTitle, choiceMeta);
+            choice.append(choiceCopy);
+            choice.addEventListener('click', () => {
+              selectedLocalGeoAnchor = null;
+              $('bookingSearchCity').value = 'Белоусовка';
+              $('bookingSearchInput').value = `${item.houseGroup.street}, ${item.houseGroup.houseNumber}`;
+              $('bookingSearchResults').replaceChildren();
+              $('bookingSearchResults').hidden = true;
+              $('bookingSearchStatus').textContent = 'Показан ориентир адресного объекта OSM. Перед подтверждением уточните точку подачи на карте.';
+              window.simMap?.setView([candidate.lat, candidate.lon], 18);
+              pickOnMap();
+            });
+            box.append(choice);
+          }
+          box.hidden = false;
+          updateSuggestionPanel();
+          return;
+        }
         if (item.anchor) {
           selectedLocalGeoAnchor = item.anchor;
           $('bookingSearchCity').value = 'Белоусовка';

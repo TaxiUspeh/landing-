@@ -131,7 +131,7 @@ try {
  const callsBeforeHouse = calls.length;
  get('bookingTo').click();
  get('bookingSearchCity').value='Белоусовка';
- get('bookingSearchInput').value='Юбилейная, 12';
+ get('bookingSearchInput').value='Юбилейная12';
  get('bookingSearchButton').click();
  await flush();await flush();
  assert.equal(calls.length,callsBeforeHouse,'a local house match must not call Photon');
@@ -144,7 +144,7 @@ try {
  const callsBeforeOriginHouse = calls.length;
  get('bookingFrom').click();
  get('bookingSearchCity').value = 'Белоусовка';
- get('bookingSearchInput').value = 'Юбилейная, 12';
+ get('bookingSearchInput').value = 'Юбилейная12';
  get('bookingSearchButton').click();
  await flush(); await flush();
  assert.equal(calls.length, callsBeforeOriginHouse, 'local origin house lookup must not call Photon');
@@ -165,6 +165,17 @@ try {
  assert.equal(get('bookingFromValue').textContent, 'Юбилейная көшесі, 12, подъезд 2');
  assert.equal(get('taxiHouse').value, '12', 'house number remains in the legacy structured field');
  assert.equal(get('taxiApt').value, '2', 'entrance remains in the legacy structured field');
+ // Intermediate stops use the same no-punctuation street + house parser.
+ const callsBeforeStopHouse = calls.length;
+ get('bookingAddStop').click();
+ get('bookingSearchCity').value = 'Белоусовка';
+ get('bookingSearchInput').value = 'Юбилейная12';
+ get('bookingSearchButton').click();
+ await flush(); await flush();
+ assert.equal(calls.length, callsBeforeStopHouse, 'local intermediate house lookup must not call Photon');
+ assert.equal(window.bookingScreen.orderRoute('taxi').stops[0].address, 'Юбилейная көшесі', 'intermediate stop stores the street while retaining house data in the shared address flow');
+ assert.equal(window.bookingScreen.orderRoute('taxi').stops[0].lat, yubileynaya.primaryCandidate.lat);
+
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

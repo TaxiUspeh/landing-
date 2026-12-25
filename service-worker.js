@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taxi-uspeh-v146-house-number-autoparse';
+const CACHE_NAME = 'taxi-uspeh-v147-audit-fixes';
 const APP_SHELL = [
   './carpool-availability.js?v=85',
   './passenger-request-alerts.js?v=85',
@@ -46,7 +46,7 @@ const APP_SHELL = [
   './taxi-api.js?v=1',
   './booking-route.js?v=78',
   './booking-sheet.js?v=54',
-  './booking-core.js?v=89',
+  './booking-core.js?v=90',
   './data/street-aliases-kz.js?v=1',
   './data/belousovka-catalog.js?v=2',
   './data/local-geo.js?v=1',
@@ -56,6 +56,7 @@ const APP_SHELL = [
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=82',
   './client-orders.js?v=92',
+  './client-order-history.js?v=1',
   './pending-submission.js?v=1',
   './order-submission-diagnostics.js?v=1',
   './taxi-search-retry.js?v=1',
@@ -106,8 +107,11 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(async () => {
-        const cachedPage = await caches.match(event.request);
-        return cachedPage || caches.match('./index.html');
+        const requestUrl = new URL(event.request.url);
+        const driverPage = /(?:^|\\/)drivers\\.html$/i.test(requestUrl.pathname);
+        const fallbackPage = driverPage ? './drivers.html' : './index.html';
+        const cachedPage = await caches.match(event.request, { ignoreSearch: true });
+        return cachedPage || await caches.match(fallbackPage) || fetch(fallbackPage);
       })
     );
     return;

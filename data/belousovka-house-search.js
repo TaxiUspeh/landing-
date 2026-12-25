@@ -60,17 +60,17 @@ export function findBelousovkaHouseSuggestions(query, catalog = BELOUSOVKA_ADDRE
 export function findNearestBelousovkaHouse(lat, lon, maxDistanceMeters = 650, catalog = BELOUSOVKA_ADDRESS_HOUSES) {
   const latitude = Number(lat), longitude = Number(lon);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  const meters = (a, b) => {
+  const meters = record => {
     const rad = Math.PI / 180;
-    const dLat = (a.lat - latitude) * rad;
-    const dLon = (a.lon - longitude) * rad;
-    const x = dLon * Math.cos((a.lat + latitude) * rad / 2);
+    const dLat = (record.lat - latitude) * rad;
+    const dLon = (record.lon - longitude) * rad;
+    const x = dLon * Math.cos((record.lat + latitude) * rad / 2);
     return 6371000 * Math.hypot(dLat, x);
   };
   let nearest = null, nearestDistance = Infinity;
   for (const record of catalog.records) {
     if (!record.street || !Number.isFinite(record.lat) || !Number.isFinite(record.lon)) continue;
-    const distance = meters(record, record);
+    const distance = meters(record);
     if (distance < nearestDistance) { nearest = record; nearestDistance = distance; }
   }
   return nearest && nearestDistance <= maxDistanceMeters

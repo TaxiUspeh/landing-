@@ -5,14 +5,14 @@ function normalizeStreet(value) {
     .normalize("NFKC")
     .toLocaleLowerCase("ru")
     .replace(/ё/g, "е")
-    .replace(/(?:^|\\s)(?:улица|ул\\.?|көше|көшесі)\\s*/giu, " ")
+    .replace(/(?:^|\s)(?:улица|ул\.?|көше|көшесі)\s*/giu, " ")
     .replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, " ")
     .trim()
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 }
 
 function normalizeHouse(value) {
-  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\\s+/g, "");
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, "");
 }
 
 /**
@@ -23,11 +23,11 @@ function normalizeHouse(value) {
 export function findBelousovkaHouseSuggestions(query, catalog = BELOUSOVKA_ADDRESS_HOUSES, limit = 12) {
   const raw = String(query ?? "").trim();
   if (!raw) return [];
-  const match = raw.match(/(?:^|[\\s,]+)(\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?)$/iu);
+  const match = raw.match(/(?:^|[\s,]+)(\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?)$/iu);
   if (!match) return [];
 
   const typedHouse = normalizeHouse(match[1]);
-  const typedStreet = normalizeStreet(raw.slice(0, match.index).replace(/[\\s,]+$/u, ""));
+  const typedStreet = normalizeStreet(raw.slice(0, match.index).replace(/[\s,]+$/u, ""));
   if (typedStreet.length < 2 || !typedHouse) return [];
 
   const groups = catalog.addressGroups.filter(group => {

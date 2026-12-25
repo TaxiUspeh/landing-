@@ -1079,7 +1079,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   }
   async function localReverseGeocode(lat, lon) {
     if (!isBelousovkaGeoCoordinate(lat, lon)) return null;
-    const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
+    const houseSearch = await import('./data/belousovka-house-search.js?v=3').catch(() => null);
     const nearestHouse = houseSearch?.findNearestBelousovkaHouse(lat, lon, 650);
     if (nearestHouse?.street) {
       return { address: nearestHouse.street, street: nearestHouse.street, city: 'Белоусовка',

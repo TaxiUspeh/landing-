@@ -104,13 +104,14 @@ test("booking search exposes OSM anchors as geocoding hints, never as pickup coo
   const screen = readFileSync(new URL("../booking-screen.js", import.meta.url), "utf8");
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const worker = readFileSync(new URL("../service-worker.js", import.meta.url), "utf8");
+  const housePoint = readFileSync(new URL("../data/belousovka-house-point.js", import.meta.url), "utf8");
 
   assert.match(screen, /findBelousovkaGeoSuggestions/);
   assert.match(screen, /findGeoAnchorsForCatalogEntry/);
   assert.match(screen, /selectedLocalGeoAnchor/);
   assert.match(screen, /selectedBelousovkaHouse/);
   assert.match(screen, /createBelousovkaHousePoint/);
-  assert.match(screen, /coordinateConfirmedByCustomer/);
+  assert.match(housePoint, /coordinateConfirmedByCustomer/);
   assert.match(screen, /координата ориентира не является входом или точкой подачи/i);
   assert.match(screen, /setView\(\[item\.anchor\.lat, item\.anchor\.lon\], 17\)/);
   assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);

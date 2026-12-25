@@ -6,8 +6,17 @@ const source = await readFile(new URL('../service-worker.js', import.meta.url), 
 function fixture({ failImportCalls = 0 } = {}) {
     const handlers = {}; const notifications = []; const opened = []; let background; let importCalls = 0;
     const firebaseApps = [];
+    const cacheLookups = [];
     const context = vm.createContext({
-        URL, console, importScripts() { importCalls += 1; if (importCalls <= failImportCalls) throw new Error('temporary SDK load failure'); },
+        URL, console, fetch: async () => { throw new Error('offline'); },
+        caches: { match: async (request, options) => {
+            cacheLookups.push({ request, options });
+            if (options?.ignoreSearch && String(request.url || request).includes('/drivers.html')) return { page: 'drivers' };
+            if (request === './drivers.html') return { page: 'drivers' };
+            if (request === './index.html') return { page: 'client' };
+            return null;
+        } },
+        importScripts() { importCalls += 1; if (importCalls <= failImportCalls) throw new Error('temporary SDK load failure'); },
         firebase: { apps: firebaseApps, initializeApp() { firebaseApps.push({}); }, messaging: () => ({ onBackgroundMessage: fn => { background = fn; } }) },
         self: {
             registration: { scope:'https://example.test/landing-/', showNotification: async (...args) => notifications.push(args),
@@ -18,7 +27,12 @@ function fixture({ failImportCalls = 0 } = {}) {
     });
     vm.runInContext(source, context);
     return {
-        handlers, notifications, opened,
+        handlers, notifications, opened, cacheLookups,
+        async navigate(url) {
+            let response;
+            handlers.fetch({ request: { method: 'GET', mode: 'navigate', url }, respondWith: promise => { response = promise; } });
+            return response;
+        },
         receive: payload => background(payload),
         async messagingStatus() {
             let status;
@@ -27,6 +41,14 @@ function fixture({ failImportCalls = 0 } = {}) {
         }
     };
 }
+
+test('offline navigation with order query keeps the driver cabinet instead of opening the client app', async () => {
+    const f = fixture();
+    const page = await f.navigate('https://example.test/landing-/drivers.html?order=order-123#driver-online-orders');
+    assert.deepEqual(page, { page: 'drivers' });
+    assert.ok(f.cacheLookups.some(item => item.options?.ignoreSearch === true));
+});
+
 test('background order data produces one visible notification linked to its order', async () => {
     const f = fixture();
     await f.receive({ data: { orderId:'order-7', title:'Новый онлайн-заказ', body:'Откройте кабинет', url:'./drivers.html?order=order-7#driver-online-orders' } });

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   BELOUSOVKA_LOCAL_GEO,
   findBelousovkaGeoSuggestions,
@@ -81,4 +82,13 @@ test("OSM categories remain source metadata and do not change anchor types", () 
   assert.equal(station.category, "amenity:bus_station");
   assert.equal(pharmacy.category, "amenity:pharmacy");
   assert.equal(anchors.find(item => item.name === "Тереховка").type, "stop");
+});
+
+
+test("coordinate review page is isolated from live services and uses only the local data module", () => {
+  const page = readFileSync(new URL("../preview/belousovka-local-geo.html", import.meta.url), "utf8");
+  assert.match(page, /\.\.\/data\/local-geo\.js/);
+  assert.doesNotMatch(page, /firebase|firestore|taxi-api|photon|serviceWorker|navigator\.geolocation|fetch\s*\(/i);
+  assert.match(page, /не отправляет заказы/i);
+  assert.match(page, /не гарантированные входы/i);
 });

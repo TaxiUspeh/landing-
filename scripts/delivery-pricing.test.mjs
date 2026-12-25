@@ -8,9 +8,11 @@ const taxiTariff={BASE_PRICE:800,BASE_DISTANCE_KM:2,PRICE_PER_KM:120,INTERCITY_P
 const standard={code:'standard',label:'Без надбавки',multiplier:1};
 const scarcity={code:'modeled_scarcity',label:'Мало машин (модель)',multiplier:1.3};
 const rates=[
+  {name:'Усть-Каменогорск',min:4800,max:6210},
   {name:'Прогресс',keys:['прогрес'],min:2990,max:3500},
   {name:'Глубокое',min:4200,max:4200},
-  {name:'Белокаменка',min:3500,max:3500}
+  {name:'Белокаменка',min:3500,max:3500},
+  {name:'Секисовка',min:6440,max:6440}
 ];
 const points=(...cities)=>cities.map((city,index)=>({address:`Улица ${index+1}`,city}));
 const intercity=items=>new Set(items.map(item=>item.city)).size>1;
@@ -34,6 +36,31 @@ test('local delivery uses the existing local taxi distance fare plus exactly 120
   assert.equal(quote.routeAmount,1760);
   assert.equal(quote.deliveryFee,1200);
   assert.equal(quote.priceAmount,2960);
+});
+test('a long route across Belousovka increases delivery fare by the local per-kilometre tariff',()=>{
+  const shortRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),1000,taxiTariff,standard,{isIntercityRoute:intercity});
+  const longRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),30000,taxiTariff,standard,{isIntercityRoute:intercity});
+  assert.equal(shortRoute.local,true);
+  assert.equal(shortRoute.routeAmount,800);
+  assert.equal(shortRoute.priceAmount,2000);
+  assert.equal(longRoute.local,true);
+  assert.equal(longRoute.routeAmount,4160);
+  assert.equal(longRoute.priceAmount,5360);
+  assert.ok(longRoute.priceAmount>shortRoute.priceAmount);
+});
+test('Belousovka any-store delivery preview uses the simulated car route distance plus one fixed fee',async()=>{
+  const h=harness(['Белоусовка','Белоусовка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Белоусовка';
+  h.state.meters=30000;
+  h.state.cars=[{lat:50.13,lon:82.52}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().local,true);
+  assert.equal(h.getQuote().routeAmount,4160);
+  assert.equal(h.getQuote().deliveryFee,1200);
+  assert.equal(h.getQuote().priceAmount,5360);
+  assert.equal(h.getQuote().anyStore,true);
 });
 test('intercity delivery uses the existing intercity road fare plus exactly 1200 ₸',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
@@ -95,6 +122,36 @@ test('any-store delivery retries one transient road-routing failure without inve
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().anyStore,true);
   assert.equal(h.getQuote().priceAmount,2960);
+});
+test('any-store intercity delivery falls back to the published route fare when road routing is unavailable',async()=>{
+  const h=harness(['Секисовка','Секисовка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Усть-Каменогорск';
+  h.state.meters=null;
+  h.state.cars=[{lat:49.95,lon:82.62}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().anyStore,true);
+  assert.equal(h.getQuote().calculationType,'published');
+  assert.equal(h.getQuote().routeAmount,12650);
+  assert.equal(h.getQuote().priceMin,12450);
+  assert.equal(h.getQuote().priceMax,13850);
+  assert.equal(h.getQuote().deliveryFee,1200);
+  assert.equal(h.getQuote().priceAmount,13850);
+  assert.equal(h.getQuote().distanceMeters,null);
+  assert.match(h.getQuote().calculation,/справочник межгородских тарифов/);
+});
+test('any-store delivery from Belousovka to Belokamenka uses the published fare plus one 1200 ₸ fee when routing fails',async()=>{
+  const h=harness(['Белокаменка','Белокаменка']);
+  h.state.points[0].address='Любой магазин';
+  h.state.city='Белоусовка';
+  h.state.meters=null;
+  h.state.cars=[{lat:50.13,lon:82.52}];
+  await h.update();
+  assert.equal(h.getState(),'ready');
+  assert.equal(h.getQuote().calculationType,'published');
+  assert.equal(h.getQuote().routeAmount,3500);
+  assert.equal(h.getQuote().priceAmount,4700);
 });
 test('route timeout remains unavailable and an explicit retry can recover',async()=>{
   const h=harness(['Белоусовка','Прогресс'],5),slow=deferred();h.state.meters=()=>slow.promise;

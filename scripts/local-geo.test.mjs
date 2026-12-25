@@ -71,6 +71,7 @@ test("same-name duplicates are absent; nearby distinct POIs remain separate", ()
 
 test("local search returns source anchors and catalog compatibility uses exact names only", () => {
   assert.equal(findBelousovkaGeoSuggestions("маяков")[0].name, "улица Маяковского");
+  assert.equal(findBelousovkaGeoSuggestions("Чапаева көшесі")[0].name, "улица Чапаева");
   assert.equal(findBelousovkaGeoSuggestions("терех")[0].type, "stop");
   assert.equal(findBelousovkaGeoSuggestions("автостанция")[0].name, "Автостанция Белоусовка");
   assert.deepEqual(findBelousovkaGeoSuggestions("несуществующая улица"), []);
@@ -100,20 +101,27 @@ test("coordinate review page is isolated from live services and uses only the lo
 });
 
 
-test("booking search exposes OSM anchors as geocoding hints, never as pickup coordinates", () => {
+test("booking search uses local Belousovka geocoding before Photon without duplicate house choices", () => {
   const screen = readFileSync(new URL("../booking-screen.js", import.meta.url), "utf8");
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const worker = readFileSync(new URL("../service-worker.js", import.meta.url), "utf8");
 
   assert.match(screen, /findBelousovkaGeoSuggestions/);
+  assert.match(screen, /localReverseGeocode/);
+  assert.match(screen, /При локальном совпадении Photon не вызывается/);
   assert.match(screen, /findGeoAnchorsForCatalogEntry/);
   assert.match(screen, /selectedLocalGeoAnchor/);
+  assert.match(screen, /primaryCandidate/);
+  assert.match(screen, /Адрес найден в местном справочнике/);
+  assert.doesNotMatch(screen, /selectedBelousovkaHouse|createBelousovkaHousePoint|выберите расположение дома и подтвердите точку на карте/i);
   assert.match(screen, /координата ориентира не является входом или точкой подачи/i);
   assert.match(screen, /setView\(\[item\.anchor\.lat, item\.anchor\.lon\], 17\)/);
   assert.match(screen, /const center = localAnchor[\s\S]*localAnchor\.lat[\s\S]*localAnchor\.lon/);
-  assert.doesNotMatch(screen, /applyPoint\(item\.anchor\)/);
-  assert.match(index, /booking-screen\.js\?v=110/);
-  assert.match(worker, /taxi-uspeh-v139-belousovka-photon-locality-search/);
-  assert.match(worker, /booking-screen\.js\?v=110/);
+  assert.match(screen, /exactGroups\.length === 1/);
+  assert.match(index, /booking-screen\.js\?v=117/);
+  assert.match(worker, /taxi-uspeh-v146-house-number-autoparse/);
+  assert.match(worker, /booking-screen\.js\?v=117/);
   assert.match(worker, /data\/local-geo\.js\?v=1/);
+  assert.match(worker, /belousovka-house-search/);
+  assert.match(index, /Number\.isFinite\(point\.lat\)[\s\S]*getCoordinates\(point\.address, point\.city\)/);
 });

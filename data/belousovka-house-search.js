@@ -1,3 +1,5 @@
+import { BELOUSOVKA_ADDRESS_HOUSES } from "./belousovka-address-houses.generated.js";
+
 function normalizeStreet(value) {
   return String(value ?? "")
     .normalize("NFKC")

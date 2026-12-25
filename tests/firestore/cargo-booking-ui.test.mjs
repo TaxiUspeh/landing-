@@ -6,6 +6,7 @@ import { initClientHome } from '../../client-home.js';
 import { initialCargoFare, cargoAmount } from '../../cargo-fare.js';
 import { createCargoWorkControls } from '../../cargo-controls.js';
 import { addressWithCity } from '../../booking-core.js';
+import { cargoServiceDetails } from '../../order-service-schema.js';
 const dom=new JSDOM(await readFile(new URL('../../index.html',import.meta.url),'utf8'),{url:'https://example.test/',pretendToBeVisual:true});
 for(const key of ['window','document','MutationObserver','Option','HTMLElement']) globalThis[key]=key==='window'?dom.window:dom.window[key];
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});
@@ -30,7 +31,7 @@ const writes=[],statuses=[],seen=[];let busy=false;
 const view={customerPhone:get('cargoCustomerPhone'),customerName:get('cargoCustomerName'),form:get('cargoForm')};
 const context={window,document,ONLINE_ORDERS_ENABLED:true,actionInProgress:false,activeOrderView:'',resumeExistingOrder:()=>false,orderView:()=>view,
  setStatus:message=>statuses.push(message),combineAddress:()=>get('cargoFrom').value,normalizePhone:value=>value,validPhone:value=>value.length>8,
- initialCargoFare,cargoAmount,addressWithCity,coordinateFields:route=>({routeCoordinates:route.coordinates}),prepareClientOrderSound:async()=>{},
+ initialCargoFare,cargoAmount,addressWithCity,cargoServiceDetails,coordinateFields:route=>({routeCoordinates:route.coordinates}),prepareClientOrderSound:async()=>{},
  setActionBusy:value=>{busy=value;},ensureSignedIn:()=>authReady,customerOrderReference:()=>({id:'cargo-test'}),customerOrderBatch:()=>({set:(ref,data)=>writes.push({ref,data}),commit:async()=>{}}),
  doc:(_db,...path)=>({id:path.join('/')}),db:{},createOrderNumber:()=> 'TU-CARGO',serverTimestamp:()=> 'server-time',storeValue:()=>{},
  CUSTOMER_NAME_STORAGE_KEY:'name',CUSTOMER_PHONE_STORAGE_KEY:'phone',startOrderWatch:id=>seen.push(id),pendingSubmission:()=>null,console};

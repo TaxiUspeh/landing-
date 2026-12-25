@@ -12,6 +12,7 @@ import { priceSettings, offerFields, priceDescription, increaseOrderPrice, price
 import { createPriceControl } from './customer-price-control.js?v=78';
 import { orderCategorySummary } from './vehicle-categories.js?v=78';
 import { selectAuctionOffer, currentAuctionOffer, validAuctionPrice } from './auction-core.js?v=79';
+import { cargoServiceDetails, auctionServiceDetails } from './order-service-schema.js?v=1';
 import { auth, db, ensureFirebaseUser } from './firebase-config.js';
 import {
     getDocFromServer,

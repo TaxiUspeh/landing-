@@ -56,6 +56,28 @@ export function findBelousovkaHouseSuggestions(query, catalog = BELOUSOVKA_ADDRE
   }));
 }
 
+/** Return the nearest address record for rough local reverse geocoding. */
+export function findNearestBelousovkaHouse(lat, lon, maxDistanceMeters = 650, catalog = BELOUSOVKA_ADDRESS_HOUSES) {
+  const latitude = Number(lat), longitude = Number(lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  const meters = (a, b) => {
+    const rad = Math.PI / 180;
+    const dLat = (a.lat - latitude) * rad;
+    const dLon = (a.lon - longitude) * rad;
+    const x = dLon * Math.cos((a.lat + latitude) * rad / 2);
+    return 6371000 * Math.hypot(dLat, x);
+  };
+  let nearest = null, nearestDistance = Infinity;
+  for (const record of catalog.records) {
+    if (!record.street || !Number.isFinite(record.lat) || !Number.isFinite(record.lon)) continue;
+    const distance = meters(record, record);
+    if (distance < nearestDistance) { nearest = record; nearestDistance = distance; }
+  }
+  return nearest && nearestDistance <= maxDistanceMeters
+    ? { street: nearest.street, houseNumber: nearest.houseNumber, id: nearest.id, distanceMeters: Math.round(nearestDistance) }
+    : null;
+}
+
 export function isBelousovkaHouseQuery(query) {
   return findBelousovkaHouseSuggestions(query, BELOUSOVKA_ADDRESS_HOUSES, 1).length > 0;
 }

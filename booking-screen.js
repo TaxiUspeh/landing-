@@ -621,9 +621,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
         .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
         .trim();
-      if (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')) {
-        city = 'Белоусовка';
-      }
+      const compactQuery = compactLocalStreet(query);
+      const hasLocalStreet = findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')
+        || BELOUSOVKA_LOCAL_GEO.anchors.some(anchor => anchor.type === 'street'
+          && compactQuery.startsWith(compactLocalStreet(anchor.name)));
+      if (hasLocalStreet) city = 'Белоусовка';
     }
     $('bookingSearchCity').value = city;
     $('bookingSearchInput').value = query;

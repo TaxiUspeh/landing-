@@ -19,7 +19,7 @@ globalThis.fetch = async () => new Promise(resolve => { reverseResolve = () => r
 const get = id => document.getElementById(id);
 const select = id => document.querySelector('[data-booking-service="' + id + '"]').click();
 const flush = () => new Promise(resolve=>setTimeout(resolve,0));
-const position = {coords:{latitude:50.13,longitude:82.53,accuracy:20}};
+const position = {coords:{latitude:50.16,longitude:82.55,accuracy:20}};
 get('taxiCustomerPhone').value = '+7 700 000 00 00';
 const originalPhone = get('taxiCustomerPhone'), originalOtherPhone = get('passengerPhone');
 initBookingScreen({ geocoder:createGeocoder({ interval:0, timeout:100 }) }); window.openModal('taxiModal');
@@ -67,7 +67,7 @@ get('bookingTaxiType').click(); assert.equal(get('bookingCarCategories').hidden,
 
 // Do not let an older reverse-geocoder response replace a manually entered origin.
 get('bookingLocate').click();
-requests.at(-1).success({coords:{latitude:50.14,longitude:82.54,accuracy:20}}); await flush();
+requests.at(-1).success({coords:{latitude:50.16,longitude:82.55,accuracy:20}}); await flush();
 const lateResolve = reverseResolve;
 get('bookingFrom').click(); get('bookingSearchCity').value='Глубокое'; get('bookingSearchInput').value='Центральная, 8'; get('bookingManualAddress').click();
 lateResolve(); await flush();

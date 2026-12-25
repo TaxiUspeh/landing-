@@ -2044,3 +2044,14 @@
 - Документация `docs/belousovka-house-address-catalog.md` и описание PR #160 дополнены сведениями об аудите.
 - Никаких изменений в LIVE, Firebase Hosting, GitHub Pages, Functions, Firestore Rules, Cloud Run, тарифах и реальных заказах не выполнялось.
 - Следующий шаг: синхронизировать Cloud Shell ветку с GitHub, добавить проверенный generated JS в PR #160, затем развернуть только Firebase Preview и визуально проверить неоднозначные адреса. После ручной проверки — завершить аудит и лишь затем подключать каталог к клиентскому поиску.
+
+
+## Сессия 2026-12-25 — каталог домов добавлен в ветку PR #160
+
+- Сгенерированный файл `data/belousovka-address-houses.generated.js` добавлен и отправлен в GitHub коммитом `5cb3e1a61645225b929a2c98a815145079834b3b`.
+- Автор новых коммитов Git настроен как `TaxiUspeh <vitalsidorov1974@gmail.com>`; предыдущие коммиты не переписывались.
+- Перед коммитом пользователь выполнил `npm run check`: проверки сайта прошли, 211 тестов успешно, 0 ошибок; `git diff --check` без замечаний.
+- GitHub Actions run `51760757371` на commit `5cb3e1a` запущен; на момент последней проверки оба задания `check` и `customer-price-rules` ещё выполнялись. Ранние шаги прошли; итоговый CI пока не подтверждён.
+- PR #160 остаётся Draft/open, base `feature/belousovka-local-geo-booking-search`; mergeable=true. Не объединять без отдельного разрешения.
+- Следующий шаг: дождаться итогового CI, затем развернуть отдельный Firebase Hosting Preview (не LIVE) с `preview/belousovka-address-duplicates.html` и визуально проверить 29 повторяющихся групп. Каталог пока не подключён к клиентскому поиску.
+- LIVE Firebase Hosting, GitHub Pages, Functions, Firestore Rules, Cloud Run, тарифы и реальные заказы не изменялись.

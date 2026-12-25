@@ -8,7 +8,7 @@ import { createBookingSheet } from './booking-sheet.js?v=54';
 import { categoryForService, categoryCaption } from './vehicle-categories.js?v=78';
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
-import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry } from './data/local-geo.js?v=1';
+import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -630,8 +630,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const center = localAnchor
       ? { lat: localAnchor.lat, lon: localAnchor.lon }
       : Number.isFinite(state.from.lat) ? state.from : undefined;
-    const localQuery = city ? (cityKey(query) === cityKey(city) ? `${city}, Казахстан` : `${query}, ${city}`) : `${query}, Казахстан`;
-    const broadQuery = `${query}, Казахстан`;
+    const broadQuery = city ? `${query}, ${city}, Казахстан` : `${query}, Казахстан`;
     let results = [];
     const current = () => revision === searchRevision && !$('bookingPicker').hidden;
     const mergeResults = (...groups) => {
@@ -672,7 +671,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         .filter(p => !p.country || p.country.toUpperCase() === 'KZ')
         // When a city is selected, never show addresses from another city.
         // normalizeCity treats Өскемен and Усть-Каменогорск as the same city.
-        .filter(p => !city || (p.city && cityKey(normalizeCity(p.city)) === cityKey(city)))
+        .filter(p => !city
+          || (p.city && cityKey(normalizeCity(p.city)) === cityKey(city))
+          // Photon sometimes omits locality metadata for nearby features. Accept
+          // only those inside the supplied Belousovka extract bounds; explicit
+          // results from another named settlement remain excluded.
+          || (cityKey(city) === cityKey('Белоусовка') && !p.city && isBelousovkaGeoCoordinate(p.lat, p.lon)))
         .slice(0, 10);
       $('bookingSearchStatus').textContent = visibleResults.length ? 'Выберите адрес или улицу. Проверьте населённый пункт.'
         : !$('bookingCitySuggestions').hidden ? 'Выберите населённый пункт или продолжайте ввод улицы и адреса.'
@@ -695,9 +699,12 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     // Search the selected locality first so a useful local match appears promptly.
-    const localPromise = geocoder.search(localQuery, center).catch(() => null);
-    // Keep a wider Kazakhstan search running as a fallback; it must not delay
-    // or erase a successful local result.
+    // Use Photon structured search for the selected locality: city and street
+    // must be separate parameters, not one combined free-text query. This is
+    // especially important for rural settlements such as Belousovka.
+    const localPromise = geocoder.search(query, center, city).catch(() => null);
+    // Keep a free-text query (including locality) as a fallback for stops and
+    // POIs, which are not necessarily indexed as streets in Photon.
     const broadPromise = city
       ? geocoder.search(broadQuery, center).catch(() => null)
       : localPromise;

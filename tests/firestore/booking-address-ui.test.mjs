@@ -173,7 +173,7 @@ try {
  get('bookingSearchButton').click();
  await flush(); await flush();
  assert.equal(calls.length, callsBeforeStopHouse, 'local intermediate house lookup must not call Photon');
- assert.equal(window.bookingScreen.orderRoute('taxi').stops[0].address, 'Юбилейная көшесі', 'intermediate stop stores the street while retaining house data in the shared address flow');
+ assert.equal(window.bookingScreen.orderRoute('taxi').stops[0].address, 'Юбилейная көшесі, 12', 'intermediate stop stores the street while retaining house data in the shared address flow');
  assert.equal(window.bookingScreen.orderRoute('taxi').stops[0].lat, yubileynaya.primaryCandidate.lat);
 
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.

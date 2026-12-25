@@ -32,6 +32,7 @@ test("imports OSM address records and preserves house identity and geometry-cent
   assert.equal(catalog.stats.withStreet, 3);
   assert.equal(catalog.stats.geometryCenters, 2);
   assert.equal(catalog.stats.nodeCoordinates, 1);
+  assert.equal(catalog.stats.uniqueAddressKeys, 3);
   assert.equal(catalog.stats.rejected.otherCity, 1);
   assert.equal(catalog.stats.rejected.outsideBounds, 1);
   assert.equal(catalog.stats.rejected.missingCoordinates, 1);
@@ -46,13 +47,29 @@ test("imports OSM address records and preserves house identity and geometry-cent
   assert.equal(catalog.license, "ODbL 1.0");
 });
 
-test("keeps duplicate address candidates visible instead of silently dropping OSM objects", () => {
+test("groups duplicate address labels but retains all candidate buildings and measures spread", () => {
   const data = structuredClone(fixture);
   data.elements.push({
     type: "way", id: 14, center: { lat: 50.121, lon: 82.491 },
     tags: { "addr:housenumber": "119", "addr:street": "Тоқтаров көшесі", building: "yes" }
   });
   const catalog = buildBelousovkaAddressCatalog(data);
+  const group = catalog.addressGroups.find(item => item.key === "тоқтаров көшесі|119");
   assert.equal(catalog.stats.duplicateAddressKeys, 1);
+  assert.equal(group.candidateCount, 2);
+  assert.deepEqual(group.candidateIds, ["way/635471473", "way/14"]);
+  assert.equal(group.requiresLocationChoice, true);
+  assert.ok(group.maxCandidateDistanceMeters > 100);
   assert.equal(catalog.records.filter(item => item.houseNumber === "119").length, 2);
+});
+
+test("does not create searchable address groups for records without a street", () => {
+  const data = structuredClone(fixture);
+  data.elements.push({
+    type: "node", id: 15, lat: 50.121, lon: 82.491,
+    tags: { "addr:housenumber": "6" }
+  });
+  const catalog = buildBelousovkaAddressCatalog(data);
+  assert.equal(catalog.records.some(item => item.osmId === 15), true);
+  assert.equal(catalog.addressGroups.some(item => item.houseNumber === "6"), false);
 });

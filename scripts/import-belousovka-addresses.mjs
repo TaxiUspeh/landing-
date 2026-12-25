@@ -21,11 +21,54 @@ function coordinatesFor(element) {
   return null;
 }
 
+function distanceMeters(a, b) {
+  const radians = value => value * Math.PI / 180;
+  const lat1 = radians(a.lat);
+  const lat2 = radians(b.lat);
+  const dLat = lat2 - lat1;
+  const dLon = radians(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function groupAddressRecords(records) {
+  const groups = new Map();
+  for (const record of records) {
+    if (!record.streetKey || !record.houseNumberKey) continue;
+    const key = `${record.streetKey}|${record.houseNumberKey}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(record);
+  }
+
+  return [...groups.entries()].map(([key, candidates]) => {
+    const distances = [];
+    for (let i = 0; i < candidates.length; i++) {
+      for (let j = i + 1; j < candidates.length; j++) {
+        distances.push(distanceMeters(candidates[i], candidates[j]));
+      }
+    }
+    return {
+      key,
+      street: candidates[0].street,
+      streetKey: candidates[0].streetKey,
+      houseNumber: candidates[0].houseNumber,
+      houseNumberKey: candidates[0].houseNumberKey,
+      candidateCount: candidates.length,
+      maxCandidateDistanceMeters: distances.length ? Math.round(Math.max(...distances) * 10) / 10 : 0,
+      requiresLocationChoice: candidates.length > 1,
+      candidateIds: candidates.map(candidate => candidate.id)
+    };
+  }).sort((a, b) =>
+    a.streetKey.localeCompare(b.streetKey, "ru") ||
+    a.houseNumberKey.localeCompare(b.houseNumberKey, "ru")
+  );
+}
+
 export function buildBelousovkaAddressCatalog(data) {
   if (!Array.isArray(data?.elements)) throw new Error("В исходном Overpass JSON отсутствует массив elements.");
   const records = [];
   const rejected = { missingHouseNumber: 0, missingCoordinates: 0, outsideBounds: 0, otherCity: 0 };
-  const seen = new Map();
 
   for (const element of data.elements) {
     const tags = element.tags ?? {};
@@ -43,7 +86,7 @@ export function buildBelousovkaAddressCatalog(data) {
     }
 
     const street = String(tags["addr:street"] ?? "").trim();
-    const record = {
+    records.push({
       id: `${element.type}/${element.id}`,
       osmType: element.type,
       osmId: element.id,
@@ -58,11 +101,7 @@ export function buildBelousovkaAddressCatalog(data) {
       coordinateSource: point.coordinateSource,
       building: String(tags.building ?? "").trim() || null,
       buildingLevels: String(tags["building:levels"] ?? "").trim() || null
-    };
-
-    const key = `${record.streetKey}| ${record.houseNumberKey}`;
-    seen.set(key, (seen.get(key) ?? 0) + 1);
-    records.push(record);
+    });
   }
 
   records.sort((a, b) =>
@@ -71,7 +110,10 @@ export function buildBelousovkaAddressCatalog(data) {
     a.id.localeCompare(b.id)
   );
 
-  const duplicateAddressKeys = [...seen.entries()].filter(([, count]) => count > 1).map(([key, count]) => ({ key, count }));
+  const addressGroups = groupAddressRecords(records);
+  const duplicateAddressKeys = addressGroups
+    .filter(group => group.candidateCount > 1)
+    .map(group => ({ key: group.key, count: group.candidateCount }));
   const stats = {
     sourceElements: data.elements.length,
     addressRecords: records.length,
@@ -80,6 +122,7 @@ export function buildBelousovkaAddressCatalog(data) {
     buildingRecords: records.filter(item => item.building).length,
     geometryCenters: records.filter(item => item.coordinateSource === "geometry-center").length,
     nodeCoordinates: records.filter(item => item.coordinateSource === "node").length,
+    uniqueAddressKeys: addressGroups.length,
     duplicateAddressKeys: duplicateAddressKeys.length,
     rejected
   };
@@ -91,6 +134,7 @@ export function buildBelousovkaAddressCatalog(data) {
     sourceTimestamp: data.osm3s?.timestamp_osm_base ?? null,
     bounds: BOUNDS,
     stats,
+    addressGroups,
     duplicateAddressKeys,
     records
   };

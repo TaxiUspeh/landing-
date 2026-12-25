@@ -611,8 +611,19 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       updateSuggestionPanel();
       return;
     }
-    city = selection.city;
+    city = selection.city || city;
     query = selection.address;
+    // A local Belousovka street is an unambiguous locality signal when the
+    // customer leaves the optional city field empty. Resolve it locally before
+    // either address lookup or settlement autocomplete can call Photon.
+    if (!city) {
+      const localStreetQuery = query
+        .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
+        .trim();
+      if (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')) {
+        city = 'Белоусовка';
+      }
+    }
     $('bookingSearchCity').value = city;
     $('bookingSearchInput').value = query;
 
@@ -879,8 +890,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const localStreetQuery = raw
       .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
       .trim();
-    const hasLocalBelousovkaStreet = cityKey(selectedCity) === cityKey('Белоусовка')
-      && findBelousovkaGeoSuggestions(localStreetQuery, 1).length > 0;
+    const hasLocalBelousovkaStreet = (!selectedCity || cityKey(selectedCity) === cityKey('Белоусовка'))
+      && findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street');
     if (hasLocalBelousovkaStreet) return;
 
     const results = await geocoder.search(raw).catch(() => []);

@@ -183,7 +183,7 @@ function aliasesForStreet(name, aliases) {
     && [entry.canonical, ...entry.aliases].some(candidate =>
       normalize(candidate) === normalize(name)
       || aliases.some(alias => normalize(alias) === normalize(candidate))));
-  return uniqueAliases([name, \`ул. \${name}\`, \`улица \${name}\`, ...aliases,
+  return uniqueAliases([name, `ул. ${name}`, `улица ${name}`, ...aliases,
     ...related.flatMap(entry => [entry.canonical, ...entry.aliases])]);
 }
 
@@ -192,7 +192,7 @@ function streetDisplayName(name, aliases) {
   const prefix = /(?:переулок|\bпер\.?)(?:\s|$)/u.test(all)
     ? "пер."
     : /(?:проезд|\bпр-д)(?:\s|$)/u.test(all) ? "пр-д" : "ул.";
-  return \`\${prefix} \${name}\`;
+  return `${prefix} ${name}`;
 }
 
 export const BELOUSOVKA_ADDRESS_CATALOG = [

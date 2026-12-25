@@ -63,7 +63,7 @@ for (const expected of [
   'href="./drivers.html"',
   'Заказать онлайн',
   'Через WhatsApp',
-  'src="./client-orders.js?v=92"'
+  'src="./client-orders.js?v=93"'
 ]) {
   if (!index.includes(expected)) failures.push('index.html: missing hybrid online order behavior ' + expected);
 }
@@ -418,7 +418,7 @@ for (const expected of [
   "'./dispatcher.html'",
   "'./dispatcher.js?v=88'",
   "'./firebase-config.js'",
-  "'./client-orders.js?v=92'",
+  "'./client-orders.js?v=93'",
   "'./client-home.js?v=85'",
   "'./styles/client-home.css?v=85'",
   'const cachedPage = await caches.match(event.request)'

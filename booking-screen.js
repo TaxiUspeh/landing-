@@ -9,7 +9,6 @@ import { categoryForService, categoryCaption } from './vehicle-categories.js?v=7
 import { BOOKING_SERVICES, normalizeCity, parseHouseDetails, mergeHouseDetails, addressWithCity, serviceWishes, createGeocoder, resolveManualAddress, selectManualAddress } from './booking-core.js?v=89';
 import { findBelousovkaSuggestions } from './data/belousovka-catalog.js?v=2';
 import { findBelousovkaGeoSuggestions, findGeoAnchorsForCatalogEntry, isBelousovkaGeoCoordinate } from './data/local-geo.js?v=1';
-import { findBelousovkaHouseSuggestions } from './data/belousovka-house-search.js?v=1';
 
 export function initBookingScreen({ preview = false, geocoder = createGeocoder() } = {}) {
   const $ = id => document.getElementById(id);
@@ -840,11 +839,17 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     showCitySuggestions(items);
   }
 
-  function renderCatalogSuggestions() {
+  async function renderCatalogSuggestions() {
     const box = $('bookingCatalogSuggestions');
     const query = $('bookingSearchInput').value.trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
-    const houseGroups = city === 'Белоусовка' ? findBelousovkaHouseSuggestions(query, undefined, 8) : [];
+    let houseGroups = [];
+    if (city === 'Белоусовка' && /(?:^|[\\s,]+)\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu.test(query)) {
+      // Load the 1.2 MB source catalog only when a Belousovka house number is entered.
+      const { findBelousovkaHouseSuggestions } = await import('./data/belousovka-house-search.js?v=1');
+      if (query !== $('bookingSearchInput').value.trim() || city !== normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '')) return;
+      houseGroups = findBelousovkaHouseSuggestions(query, undefined, 8);
+    }
     const localAnchors = city === 'Белоусовка' ? findBelousovkaGeoSuggestions(query, 8) : [];
     // Keep the older text catalog for names that are not represented by an exact
     // OSM anchor. This avoids duplicate suggestions and preserves existing aliases.

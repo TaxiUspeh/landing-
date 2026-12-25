@@ -17,7 +17,7 @@ function normalizeHouse(value) {
 
 function compactStreet(value) {
   return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е")
-    .replace(/\\s*(?:улица|ул\\.?|көшесі|көше)\\s*$/iu, "")
+    .replace(/\s*(?:улица|ул\.?|көшесі|көше)\s*$/iu, "")
     .replace(/[^a-zа-яәіңғүұқөһ0-9]+/giu, "");
 }
 
@@ -25,9 +25,9 @@ function compactStreet(value) {
 export function parseBelousovkaHouseQuery(query, catalog = BELOUSOVKA_ADDRESS_HOUSES) {
   const raw = String(query ?? "").trim();
   if (!raw) return null;
-  const separated = raw.match(/(?:^|[\\s,]+)(\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?)$/iu);
+  const separated = raw.match(/(?:^|[\s,]+)(\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?)$/iu);
   if (separated) {
-    const streetQuery = raw.slice(0, separated.index).replace(/[\\s,]+$/u, "").trim();
+    const streetQuery = raw.slice(0, separated.index).replace(/[\s,]+$/u, "").trim();
     return streetQuery ? { streetQuery, houseNumber: separated[1], query: streetQuery + ", " + separated[1] } : null;
   }
   const compact = compactStreet(raw);
@@ -38,7 +38,7 @@ export function parseBelousovkaHouseQuery(query, catalog = BELOUSOVKA_ADDRESS_HO
     const prefix = compactStreet(street);
     if (prefix.length < 2 || !compact.startsWith(prefix)) continue;
     const suffix = compact.slice(prefix.length);
-    if (!/^\\d+[a-zа-яё]?(?:[/-]\\d+[a-zа-яё]?)?$/iu.test(suffix)) continue;
+    if (!/^\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(suffix)) continue;
     return { streetQuery: street, houseNumber: suffix, query: street + ", " + suffix };
   }
   return null;

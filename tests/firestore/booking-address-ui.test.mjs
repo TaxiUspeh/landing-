@@ -29,7 +29,7 @@ try {
  assert.equal(get('bookingFromValue').textContent,'Гвардейская көшесі','local reverse geocoding is preferred to Photon');
  assert.equal(get('bookingDetails').value,'','local reverse lookup reports the street without guessing a house number');
  assert.equal(window.bookingScreen.orderRoute('taxi').from.lat,50.1301,'GPS coordinate is not replaced with geocoder centroid');
- // A known village without a street remains a named place with an exact location.
+ // Local reverse lookup returns the nearest street while preserving the exact GPS coordinate.
  reverse=async()=>[settlement];get('bookingLocate').click();
  await window.bookingScreen.onLocation({coords:{latitude:50.131,longitude:82.531,accuracy:20}});
  assert.equal(get('bookingFromValue').textContent,'Чапаев көшесі');
@@ -88,7 +88,7 @@ try {
  get('bookingSearchButton').click();await flush();await flush();
  assert.equal(calls.includes('Перекрёсток'),false,'a local place match must not call Photon');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,BELOUSOVKA_LOCAL_GEO.anchors.find(item=>item.name==='Перекрёсток').lat,'local place coordinates are used for routing');
- // OSM anchors are searchable and only guide Photon/map centering; they never become route endpoints.
+ // Local street anchors resolve approximate coordinates for route calculation.
  const industrial = BELOUSOVKA_LOCAL_GEO.anchors.find(item => item.name === 'Промышленная улица');
  assert.ok(industrial,'the source OSM anchor is present');
  get('bookingTo').click();
@@ -96,14 +96,13 @@ try {
  get('bookingSearchInput').value='Промыш';
  get('bookingSearchInput').dispatchEvent(new window.Event('input',{bubbles:true}));
  assert.match(get('bookingCatalogSuggestions').textContent,/Промышленная улица/);
- let localSearchCenter;
- search=async(query,center,selectedCity)=>{localSearchCenter=center;return [];};
+ search=async()=>[];
  get('bookingCatalogSuggestions').firstElementChild.click();
  await flush();await flush();
  assert.equal(calls.includes('Промышленная улица'),false,'a local street match must not call Photon');
  assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,industrial.lat,'the local street coordinate is available to routing');
  assert.deepEqual(mapViews.at(-1),[[industrial.lat,industrial.lon],17],'the map is centered on the selected local reference');
- assert.equal(window.bookingScreen.orderRoute('taxi').to.lat,null,'an OSM anchor never becomes a pickup or destination coordinate');
+
  // Settlement autocomplete is attached to the active address field and shared by origin/destination.
  const glubokoe = photonPoint({geometry:{coordinates:[82.3,50.1]},properties:{osm_key:'place',osm_value:'village',name:'Глубокое',countrycode:'KZ'}});
  const glubokoeStreet = photonPoint({geometry:{coordinates:[82.31,50.11]},properties:{city:'Белоусовка',street:'Глухая',housenumber:'5',countrycode:'KZ'}});

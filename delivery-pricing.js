@@ -189,8 +189,11 @@ export function createDeliveryPricing({ taxiTariff, tariff = taxiTariff, readInp
         if (revision !== requestId || JSON.stringify(input()) !== nextKey) return;
         let result = deliveryRouteQuote(points,meters,taxiTariff || tariff,data.adjustment,{isIntercityRoute,publishedFare,deliveryFee});
         if (fromCar) {
-          result = result && meters !== null ? {...result,preview,anyStore:!preview,origin:points[0],distanceMeters:meters,
-            calculation: `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте (движение смоделировано): ≈ ${(meters/1000).toLocaleString('ru-RU',{maximumFractionDigits:2})} км по дороге. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}` } : null;
+          result = result ? {...result,preview,anyStore:!preview,origin:points[0],distanceMeters:meters,
+            calculation: meters !== null
+              ? `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте (движение смоделировано): ≈ ${(meters/1000).toLocaleString('ru-RU',{maximumFractionDigits:2})} км по дороге. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}`
+              : `${preview ? 'Предварительный расчёт' : 'Любой магазин — расчёт'} от случайной онлайн-машины на карте. Дорожный маршрут недоступен, поэтому применён существующий справочник межгородских тарифов. Точка расчёта закреплена; это не назначение водителя. ${result.calculation}`
+          } : null;
         }
         publish(result ? (preview ? 'preview' : 'ready') : 'unavailable',result);
       } finally {

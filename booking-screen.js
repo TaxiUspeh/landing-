@@ -618,6 +618,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     // either address lookup or settlement autocomplete can call Photon.
     if (!city) {
       const localStreetQuery = query
+        .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
         .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
         .trim();
       if (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')) {
@@ -712,15 +713,17 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     // Белоусовка: сначала используем загруженные локальные адреса и улицы.
     // При локальном совпадении Photon не вызывается.
     if (cityKey(city) === cityKey('Белоусовка')) {
-      const houseMatch = query.match(/(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu);
+      const entranceMatch = query.match(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*([0-9a-zа-яё/-]+)$/iu);
+      const houseQuery = entranceMatch ? query.slice(0, entranceMatch.index).trim() : query;
+      const houseMatch = houseQuery.match(/(?:^|[\s,]+)(\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?)$/iu);
       let localHouseGroups = [];
       if (houseMatch) {
         const houseSearch = await import('./data/belousovka-house-search.js?v=2').catch(() => null);
         if (!current()) return;
-        localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(query, undefined, 8) || [];
+        localHouseGroups = houseSearch?.findBelousovkaHouseSuggestions(houseQuery, undefined, 8) || [];
       }
       if (localHouseGroups.length) {
-        const typedHouse = houseMatch[0].replace(/^[,\\s]+/u, '').trim().toLocaleLowerCase('ru');
+        const typedHouse = houseMatch[1].trim().toLocaleLowerCase('ru');
         const exactGroups = localHouseGroups.filter(group =>
           String(group.houseNumber).trim().toLocaleLowerCase('ru') === typedHouse
         );
@@ -730,7 +733,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
           applyPoint({
             address: `${exactGroup.street}, ${exactGroup.houseNumber}`,
             street: exactGroup.street,
-            house: exactGroup.houseNumber,
+            house: [exactGroup.houseNumber, entranceMatch ? `подъезд ${entranceMatch[1]}` : ''].filter(Boolean).join(', '),
             city: 'Белоусовка',
             lat: candidate.lat,
             lon: candidate.lon,
@@ -746,7 +749,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
         $('bookingSearchStatus').textContent = 'Уточните номер дома в списке адресов.';
         return;
       }
-      const streetQuery = query.replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
+      const streetQuery = houseQuery.replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '').trim();
       const localStreet = findBelousovkaGeoSuggestions(streetQuery, 8).find(anchor => anchor.type === 'street' || cityKey(streetQuery) === cityKey(anchor.name));
       if (localStreet) {
         results = [{ address: query, street: localStreet.name, city: 'Белоусовка',
@@ -888,6 +891,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     // этот фрагмент в Photon как поиск населённого пункта.
     const selectedCity = normalizeCity($('bookingSearchCity').value);
     const localStreetQuery = raw
+      .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
       .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
       .trim();
     const hasLocalBelousovkaStreet = (!selectedCity || cityKey(selectedCity) === cityKey('Белоусовка'))
@@ -908,7 +912,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
 
   async function renderCatalogSuggestions() {
     const box = $('bookingCatalogSuggestions');
-    const query = $('bookingSearchInput').value.trim();
+    const rawQuery = $('bookingSearchInput').value.trim();
+    const entrance = rawQuery.match(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*([0-9a-zа-яё/-]+)$/iu)?.[1] || '';
+    const query = rawQuery.replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '').trim();
     const city = normalizeCity($('bookingSearchCity').value || state.from.city || state.to.city || '');
     let houseGroups = [];
     if (city === 'Белоусовка' && /(?:^|[\s,]+)\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu.test(query)) {
@@ -968,11 +974,11 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
           if (!candidate) return;
           selectedLocalGeoAnchor = null;
           $('bookingSearchCity').value = 'Белоусовка';
-          $('bookingSearchInput').value = `${item.houseGroup.street}, ${item.houseGroup.houseNumber}`;
+          $('bookingSearchInput').value = [`${item.houseGroup.street}, ${item.houseGroup.houseNumber}`, entrance ? `подъезд ${entrance}` : ''].filter(Boolean).join(', ');
           applyPoint({
             address: `${item.houseGroup.street}, ${item.houseGroup.houseNumber}`,
             street: item.houseGroup.street,
-            house: item.houseGroup.houseNumber,
+            house: [item.houseGroup.houseNumber, entrance ? `подъезд ${entrance}` : ''].filter(Boolean).join(', '),
             city: 'Белоусовка',
             lat: candidate.lat,
             lon: candidate.lon,

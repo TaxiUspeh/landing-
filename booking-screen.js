@@ -438,7 +438,9 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     $('bookingRetryPrice').hidden = !unknownFare || awaitingFare;
     const deliveryFare = service.form === 'delivery' ? (window.getDeliveryEstimate?.() || window.getDeliveryFareForOrder?.()) : null;
     const full = service.form === 'delivery' ? state.to.address : state.from.address && (service.form === 'assistance' || state.to.address);
-    let price = service.form === 'taxi' ? $('taxiPriceEstimate').textContent : service.form === 'delivery' ? $('deliveryPriceEstimate').textContent : service.form === 'cargo' ? $('cargoTotalPrice').textContent : service.form === 'auction' ? ($('auctionPrice').value ? `${$('auctionPrice').value} ₸` : 'Ваша цена') : service.form === 'assistance' ? 'от 1 500 ₸' : $('soberDriverPriceEstimate').textContent;
+    const auctionAmount = Number($('auctionPrice').value);
+    const auctionPriceText = Number.isSafeInteger(auctionAmount) && auctionAmount >= 500 && auctionAmount <= 1000000 ? priceLabel(auctionAmount) : 'Ваша цена';
+    let price = service.form === 'taxi' ? $('taxiPriceEstimate').textContent : service.form === 'delivery' ? $('deliveryPriceEstimate').textContent : service.form === 'cargo' ? $('cargoTotalPrice').textContent : service.form === 'auction' ? auctionPriceText : service.form === 'assistance' ? 'от 1 500 ₸' : $('soberDriverPriceEstimate').textContent;
     if (deliveryFare) price = deliveryFare.amountText;
     if (hasOffer) price = priceLabel(selectedPrice);
     else if (awaitingFare) price = 'Рассчитываем стоимость…';
@@ -448,7 +450,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       'is-calculating',
       full && awaitingFare && !hasOffer && ['taxi', 'delivery', 'soberDriver'].includes(service.form)
     );
-    $('bookingDeliveryCalculation').hidden = service.form === 'delivery' || !full || !deliveryFare?.calculation;
+    $('bookingDeliveryCalculation').hidden = !full || !deliveryFare?.calculation;
     $('bookingDeliveryCalculation').querySelector('p').textContent = deliveryFare?.calculation || '';
     if (service.form === 'soberDriver' && full) {
       const description = soberFareDescription({ serviceType: 'soberDriver', priceAmount: selectedPrice, soberFare: soberFareForPrice(window.getSoberExpenses?.(), selectedPrice) });
@@ -459,7 +461,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       $('bookingDeliveryCalculation').hidden = false;
       $('bookingDeliveryCalculation').querySelector('p').textContent = $('cargoPriceNote').textContent;
     }
-    $('bookingPriceReason').hidden = service.form === 'delivery' || !full || !deliveryFare;
+    $('bookingPriceReason').hidden = !full || !deliveryFare;
     $('bookingPriceReason').textContent = deliveryFare
       ? `${deliveryFare.reason}. ${deliveryFare.preview ? 'От случайной машины на карте (модель). Укажите место получения или выберите любой магазин.' : deliveryFare.anyStore ? 'Любой магазин. Расчёт от случайной машины на карте (модель). Товары оплачиваются отдельно.' : 'Один наибольший коэффициент. Товары оплачиваются отдельно.'}` : '';
     $('bookingPriceCaption').textContent = hasOffer ? 'Ваша цена' : service.form === 'assistance' ? 'Минимальная стоимость' : service.form === 'cargo' ? 'Предварительная стоимость' : service.form === 'auction' ? 'Предложение водителю' : service.form === 'taxi' ? 'Стоимость поездки' : service.form === 'delivery' ? (!state.from.address || deliveryFare?.preview ? 'Предварительная стоимость доставки' : 'Стоимость доставки') : 'Примерная стоимость';
@@ -584,7 +586,7 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     else state.stops[Number(pickerTarget)] = point;
     changed(); closePicker();
   }
-  async function search() {
+  async function search({ allowCityChange = false } = {}) {
     let query = $('bookingSearchInput').value.trim();
     let city = normalizeCity($('bookingSearchCity').value);
     if (query.length < 2) { $('bookingSearchStatus').textContent = 'Введите хотя бы две буквы.'; return; }
@@ -595,6 +597,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     const resolved = resolveManualAddress(query, city, knownCities);
     if (resolved.status === 'ambiguous') {
       $('bookingSearchStatus').textContent = 'В адресе указано несколько населённых пунктов: ' + resolved.cities.join(', ') + '. Укажите один населённый пункт отдельно, а в адресе оставьте улицу или объект.';
+      $('bookingSearchResults').replaceChildren();
+      $('bookingSearchResults').hidden = true;
+      updateSuggestionPanel();
+      return;
+    }
+    if (resolved.requiresConfirmation && !allowCityChange) {
+      $('bookingSearchStatus').textContent = 'В адресе найден населённый пункт «' + resolved.city + '». Нажмите «Найти», чтобы подтвердить смену города.';
       $('bookingSearchResults').replaceChildren();
       $('bookingSearchResults').hidden = true;
       updateSuggestionPanel();
@@ -764,23 +773,29 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
     }
 
     // Для остальных населённых пунктов и адресов вне локального каталога — Photon.
-    const localPromise = geocoder.search(query, center, city).catch(() => null);
-    // Keep a free-text query (including locality) as a fallback for stops and
-    // POIs, which are not necessarily indexed as streets in Photon.
-    const broadPromise = city
-      ? geocoder.search(broadQuery, center).catch(() => null)
-      : localPromise;
-
-    const localResults = await localPromise;
+    const localResults = await geocoder.search(query, center, city).catch(() => null);
     if (!current()) return;
     results = mergeResults(localResults || []);
+    lastAddressSearchQuery = cityKey(query);
+    lastAddressSearchResults = results;
     renderResults(Boolean(city), localResults === null && !city);
+    if (results.length) {
+      suggestCities();
+      return;
+    }
 
-    if (!city) return;
-    const broadResults = await broadPromise;
+    if (!city) {
+      suggestCities();
+      return;
+    }
+    // The broad free-text fallback is only needed when structured/local lookup
+    // returned no candidates. This avoids a second Photon request for a match.
+    const broadResults = await geocoder.search(broadQuery, center).catch(() => null);
     if (!current()) return;
     results = mergeResults(results, broadResults || []);
+    lastAddressSearchResults = results;
     renderResults(false, localResults === null && broadResults === null);
+    suggestCities();
   }
 
 
@@ -799,6 +814,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   let activeCitySuggestion = -1;
 
   const citySuggestionPoints = new Map();
+  let lastAddressSearchQuery = '';
+  let lastAddressSearchResults = [];
 
   function updateSuggestionPanel() {
     const panel = $('bookingSuggestionsPanel');
@@ -862,27 +879,21 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       const type = document.createElement('small');
       type.textContent = 'Населённый пункт';
       button.append(name, type);
-      button.addEventListener('pointerdown', event => {
-        event.preventDefault();
-        chooseCitySuggestion(item.name);
-      });
+      button.addEventListener('click', () => chooseCitySuggestion(item.name));
       box.append(button);
     }
 
-    box.hidden = unique.length === 0;
+    box.hidden = unique.size === 0;
     updateSuggestionPanel();
   }
 
-  async function suggestCities() {
-    const input = $('bookingSearchInput');
-    const raw = input.value.trim();
+  function suggestCities() {
+    const raw = $('bookingSearchInput').value.trim();
     if (raw.length < 3) {
       hideCitySuggestions();
-      if (raw.length >= 2) scheduleAddressSearch();
       return;
     }
 
-    const revision = ++citySuggestRevision;
     const rawKey = cityKey(raw);
     const list = $('bookingCityList');
     const items = Array.from(list.options)
@@ -890,30 +901,14 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       .filter(name => name && cityKey(name).startsWith(rawKey))
       .map(name => ({ name, point: null }));
 
-    showCitySuggestions(items);
-
-    // Если ввод совпадает с локальной улицей Белоусовки, не отправляем
-    // этот фрагмент в Photon как поиск населённого пункта.
-    const selectedCity = normalizeCity($('bookingSearchCity').value);
-    const localStreetQuery = raw
-      .replace(/\s*,?\s*(?:подъезд|подъез|под\.|п-д)\s*[0-9a-zа-яё/-]+$/iu, '')
-      .replace(/[,\s]+\d+[a-zа-яё]?(?:[/-]\d+[a-zа-яё]?)?$/iu, '')
-      .trim();
-    const compactRawStreet = compactLocalStreet(raw);
-    const hasLocalBelousovkaStreet = (!selectedCity || cityKey(selectedCity) === cityKey('Белоусовка'))
-      && (findBelousovkaGeoSuggestions(localStreetQuery, 8).some(anchor => anchor.type === 'street')
-        || BELOUSOVKA_LOCAL_GEO.anchors.some(anchor => anchor.type === 'street'
-          && compactRawStreet.startsWith(compactLocalStreet(anchor.name))));
-    if (hasLocalBelousovkaStreet) return;
-
-    const results = await geocoder.search(raw).catch(() => []);
-    if (revision !== citySuggestRevision || $('bookingPicker').hidden) return;
-
-    for (const point of results) {
-      if (!point?.isSettlement) continue;
-      const name = normalizeCity(point.city || point.address || '');
-      if (!name || name.length < 2) continue;
-      items.push({ name, point });
+    // Reuse settlements returned by the address lookup. City autocomplete
+    // must not start a second independent Photon request for the same input.
+    if (lastAddressSearchQuery === rawKey) {
+      for (const point of lastAddressSearchResults) {
+        if (!point?.isSettlement) continue;
+        const name = normalizeCity(point.city || point.address || '');
+        if (name && name.length >= 2) items.push({ name, point });
+      }
     }
     showCitySuggestions(items);
   }
@@ -1340,14 +1335,14 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   $('bookingFrom').onclick = () => openPicker('from'); $('bookingCity').onclick = () => { openPicker('from'); $('bookingSearchCity').focus(); };
   $('bookingTo').onclick = () => openPicker('to');
   $('bookingDetails').oninput = event => { state.details = event.target.value; originRevision++; locating = false; state.revision++; sync(); if (state.service.form === 'delivery') void drawRoute(); };
-  $('bookingPassengerCount').oninput = event => { state.passengerCount = Number(event.target.value); };
+  $('bookingPassengerCount').oninput = event => { state.passengerCount = Number(event.target.value); changed(); };
   $('bookingNote').oninput = event => { state.note = event.target.value; state.revision++; sync(); };
   $('bookingAddStop').onclick = () => { if (state.stops.length >= 3) return; state.stops.push({ ...emptyPoint(), city: state.from.city }); changed(); openPicker(state.stops.length - 1); };
   $('bookingSwap').onclick = () => { originRevision++; locating = false; const formerFrom = { ...state.from, address: [state.from.address, state.details].filter(Boolean).join(', ') }; state.from = state.to; state.to = formerFrom; state.details = ''; changed(); };
   $('bookingSubmit').onclick = () => submit();
   $('auctionPrice').addEventListener('input', refresh);
   $('bookingPickerBack').onclick = closePicker;
-  $('bookingSearchButton').onclick = search;
+  $('bookingSearchButton').onclick = () => void search({ allowCityChange: true });
   $('bookingSearchInput').addEventListener('keydown', event => {
     const panel = $('bookingSuggestionsPanel');
     const options = Array.from(panel.querySelectorAll('button')).filter(button => !button.disabled);
@@ -1374,12 +1369,13 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
       updateSuggestionPanel();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      void search();
+      void search({ allowCityChange: true });
     }
   });
   $('bookingSearchInput').addEventListener('input', () => {
     selectedLocalGeoAnchor = null;
     clearTimeout(searchSuggestTimer);
+    clearTimeout(citySuggestTimer);
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();
@@ -1394,6 +1390,8 @@ export function initBookingScreen({ preview = false, geocoder = createGeocoder()
   });
   $('bookingSearchCity').addEventListener('input', () => {
     selectedLocalGeoAnchor = null;
+    clearTimeout(citySuggestTimer);
+    clearTimeout(searchSuggestTimer);
     searchRevision++;
     citySuggestRevision++;
     hideCitySuggestions();

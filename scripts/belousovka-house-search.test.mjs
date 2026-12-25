@@ -15,6 +15,13 @@ test("preserves all six OSM objects for Yubileynaya 12", () => {
   assert.equal(results.length, 1);
   assert.equal(results[0].candidateCount, 6);
   assert.equal(results[0].candidates.length, 6);
+  assert.equal(results[0].primaryCandidate.building, "apartments");
+  assert.equal(results[0].primaryCandidate.coordinateSource, "geometry-center");
+  assert.deepEqual(
+    [results[0].primaryCandidate.lat, results[0].primaryCandidate.lon],
+    [50.1358496, 82.5310669],
+    "one building coordinate is selected for routing while all six OSM records remain in the catalog"
+  );
 });
 
 test("supports partial house number input without choosing a candidate", () => {

@@ -2055,3 +2055,17 @@
 - PR #160 остаётся Draft/open, base `feature/belousovka-local-geo-booking-search`; mergeable=true. Не объединять без отдельного разрешения.
 - Следующий шаг: дождаться итогового CI, затем развернуть отдельный Firebase Hosting Preview (не LIVE) с `preview/belousovka-address-duplicates.html` и визуально проверить 29 повторяющихся групп. Каталог пока не подключён к клиентскому поиску.
 - LIVE Firebase Hosting, GitHub Pages, Functions, Firestore Rules, Cloud Run, тарифы и реальные заказы не изменялись.
+
+
+## Сессия 2026-12-25 — первый этап поиска домов Белоусовки
+
+- Создана отдельная ветка `feature/belousovka-house-address-search` от каталога домов PR #160; открыт Draft PR #161: https://github.com/TaxiUspeh/landing-/pull/161. Base — `feature/belousovka-address-house-catalog`; PR #160 должен быть проверен/объединён раньше.
+- Пользователь подтвердил бизнес-правило: все 29 групп повторяющихся адресов сохранять; несколько учреждений/объектов по одному адресу допустимы. Не удалять, не объединять и не выбирать автоматически. Клиенту показывать все варианты, дать уточнить точку на карте или связаться с водителем.
+- Контрольная выборка из generated OSM catalog подтверждена: Центральная 15/17/19 — по 2 объекта, Юбилейная 12 — 6 объектов, Пушкин 59 — 2 объекта. Все candidate OSM IDs/координаты сохранены.
+- Добавлен `data/belousovka-house-search.js`: поиск по сочетанию улица + номер, без обязательного суффикса `көшесі`; поддерживает частичный ввод номера. Возвращает все кандидаты группы без схлопывания.
+- Добавлены тесты `scripts/belousovka-house-search.test.mjs` и тест включён в `npm run check`.
+- `booking-screen.js` интегрирован с локальным поиском. Для совпадений UI показывает адресную группу и все варианты. При выборе варианта карта центрируется на OSM-объекте и открывается существующий режим уточнения точки; координата OSM не назначается напрямую в `state.from`/`state.to`. Существующие Photon, ручной ввод, map picker и вызов водителя сохранены.
+- Большой generated catalog (1.2 MB, около 72 KB gzip) загружается динамически только при вводе номера дома для Белоусовки; не добавлен в app-shell precache. Cache version: `taxi-uspeh-v140-belousovka-house-address-search`; booking module `v111`.
+- GitHub Actions run `51763223438` (run #2246) был в статусе in_progress на раннем commit; после последующих правок окончательная проверка актуального HEAD ещё не подтверждена. Требуется выполнить `npm run check` в Cloud Shell на актуальной ветке и проверить Preview.
+- PR #161 остаётся Draft/open; не объединён. Firebase Preview этой ветки пока не опубликован. Production Hosting, GitHub Pages, Functions, Firestore Rules, Cloud Run, тарифы и реальные заказы не изменялись.
+- Следующий шаг: синхронизировать Cloud Shell командой `git pull --ff-only origin feature/belousovka-house-address-search`, выполнить `npm run check`, затем исправить найденные проблемы до Preview. После зелёных тестов — отдельный Preview и ручная проверка поиска `Центральная 15`, `Юбилейная 12`, `Пушкин 59` и уточнения точки на карте.

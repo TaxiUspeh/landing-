@@ -21,7 +21,7 @@ function harness(category = 'wagon') {
     calculateTaxiDatabaseFallback: () => state.fallback, getTaxiRoutePoints: () => state.points, getTaxiRatePoints: () => state.points,
     setTaxiRouteHint: () => {}, debouncedOSRM: () => {}, countFilledAddresses: () => state.points.length,
     getCoordinates: async () => state.waitCoordinates ? state.waitCoordinates : ({ lat: 50, lon: 82 }), getRouteDistance: async () => { state.routeStarted?.(); return state.waitDistance || state.distance; },
-    CONFIG: { TAXI: { BASE_PRICE: 800, BASE_DISTANCE_KM: 2, PRICE_PER_KM: 120, INTERCITY_PRICE_PER_KM: 230, MANY_STOPS_MIN: 1200, MANY_STOPS_MAX: 1500, MIN_PRICE_RANGE_OFFSET: 200 } }
+    CONFIG: { TAXI: { FIRST_KM_PRICE: 800, PRICE_PER_ADDITIONAL_KM: 250, BASE_PRICE: 800, BASE_DISTANCE_KM: 2, PRICE_PER_KM: 120, INTERCITY_PRICE_PER_KM: 230, MANY_STOPS_MIN: 1200, MANY_STOPS_MAX: 1500, MIN_PRICE_RANGE_OFFSET: 200 } }
   });
   vm.runInContext(routeTypeSource + '\nlet taxiRouteCalculationId = 0; let priceMultiplier = 1; let isLuckyDiscount = false;\n' + pricingSource, context);
   return { state, update: () => window.updateTaxiPrice(), route: () => vm.runInContext('calculateTaxiPriceOSRM()', context), quote: () => window.getTaxiFareForOrder(), demand: value => vm.runInContext(`priceMultiplier = ${value}`, context) };
@@ -56,7 +56,7 @@ test('districts of Ust-Kamenogorsk use the city tariff; routes between settlemen
 
 test('multi-stop road distance and existing demand multiplier each apply once', async () => {
   const h = harness(); h.state.fallback = null; h.state.points.push({ address: 'Stop', city: 'Белоусовка' }); h.state.distance = 10000;
-  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050); assert.equal(h.quote().priceMax, 3650);
+  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050); assert.equal(h.quote().priceMax, 3700);
   h.demand(1.5); h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 4575); assert.equal(h.quote().priceMax, 5500);
 });
 test('late route response cannot restore the price of a previous category', async () => {

@@ -2265,3 +2265,12 @@
 - Автоматические проверки запущены в GitHub Actions; результаты и Firebase Preview ещё не подтверждены. Следующий шаг — завершить проверки, затем опубликовать отдельный Preview для ручной проверки.
 
 - Серверная проверка Firestore обновлена в обоих правилах `validCategorizedFare`: все категории проверяются с округлением вверх до 50 ₸; добавлены проверки нестандартных сумм для седана, универсала и минивэна.
+
+
+### Результат проверок 2026-12-26
+- GitHub Actions run #2595 / ID `51917369428` на HEAD `1a6c3258d741b960d8340c98e664b865433b8a88` завершился полностью успешно.
+- Job `check`: static site checks, полный Node.js набор тестов и DOM/client-navigation проверки — success.
+- Job `customer-price-rules`: Firestore Emulator security regression suite — success. Исправлена тестовая фикстура: проверки тарифов используют отдельные документы, чтобы create-тесты не превращались в update.
+- PR #165 остаётся open, не объединён; `main` не менялся.
+- Firebase Preview ещё не опубликован: прямого доступа к Cloud Shell пользователя в этой сессии нет, а подключённого инструмента Firebase Hosting deploy нет. Следующий шаг — пользователь запускает Preview deploy из Cloud Shell на ветке `feature/taxi-unified-800-250-round-50`, после чего проверяем интерфейс и примеры тарифов.
+- LIVE Firebase Hosting и GitHub Pages не менялись. Слияние PR и production deploy не выполнялись.

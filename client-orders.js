@@ -10,7 +10,7 @@ import { soberFareForPrice } from './sober-fare.js?v=74';
 import { addressWithCity } from './booking-core.js?v=84';
 import { priceSettings, offerFields, priceDescription, increaseOrderPrice } from './customer-pricing.js?v=78';
 import { createPriceControl } from './customer-price-control.js?v=78';
-import { orderCategorySummary } from './vehicle-categories.js?v=78';
+import { orderCategorySummary } from './vehicle-categories.js?v=79';
 import { selectAuctionOffer, currentAuctionOffer, validAuctionPrice } from './auction-core.js?v=79';
 import { auth, db, ensureFirebaseUser } from './firebase-config.js';
 import {

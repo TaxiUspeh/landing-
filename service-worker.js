@@ -52,6 +52,7 @@ const APP_SHELL = [
   './data/local-geo.js?v=1',
   './data/belousovka-house-search.js?v=3',
   './data/belousovka-house-point.js?v=1',
+  './taxi-pricing.js?v=82',
   './taxi-pricing.js?v=83',
   './pricing-adjustments.js?v=63',
   './delivery-pricing.js?v=82',

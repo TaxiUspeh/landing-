@@ -70,8 +70,9 @@ for (const expected of [
 for (const expected of [
   "selectedTaxiCity('taxiFromCitySelect')",
   "selectedTaxiCity('taxiCitySelect')",
-  'INTERCITY_PRICE_PER_KM: 230',
-  'distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity)',
+  'FIRST_KM_PRICE: 800',
+  'PRICE_PER_ADDITIONAL_KM: 250',
+  'taxiDistanceFare(distMeters, multiplier, CONFIG.TAXI.FIRST_KM_PRICE, CONFIG.TAXI.PRICE_PER_ADDITIONAL_KM)',
   'function isIntercityTaxiRoute(points)',
   'Справочные цены для ручной сверки.',
   'buildTaxiGeocodingQuery(address, city)',

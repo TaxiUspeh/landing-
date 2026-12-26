@@ -48,7 +48,7 @@ test('actual local route and intercity route apply category after the ordinary t
   h.state.category = 'minivan'; h.state.points[1].city = 'Усть-Каменогорск'; h.state.distance = 20000;
   h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 5550); assert.equal(h.quote().priceMax, 8350);
 });
-test('districts of Ust-Kamenogorsk use the city tariff; routes between settlements use intercity tariff', async () => {
+test('city and intercity road routes use the same unified taxi tariff', async () => {
   const h = harness(); h.state.points[0].city = 'Кшт'; h.state.points[1].city = 'Усть-Каменогорск'; h.state.distance = 10000;
   h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050);
   h.state.points[1].city = 'Глубокое'; h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050);

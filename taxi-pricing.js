@@ -56,6 +56,6 @@ export function taxiDistanceFare(meters, multiplier = 1, firstKmPrice = 800, add
       || !Number.isFinite(additionalKmPrice) || additionalKmPrice <= 0) return null;
   const km = meters / 1000;
   const routeBase = firstKmPrice + Math.max(0, km - 1) * additionalKmPrice;
-  const amount = Math.round(routeBase * multiplier);
+  const amount = Math.ceil(routeBase * multiplier);
   return Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000 ? amount : null;
 }

@@ -35,6 +35,7 @@ const APP_SHELL = [
   './styles/customer-pricing.css?v=67',
   './client-home.js?v=85',
   './styles/client-home.css?v=85',
+  './vehicle-categories.js?v=78',
   './vehicle-categories.js?v=79',
   './vehicle-category-controls.js?v=79',
   './styles/vehicle-categories.css?v=69',

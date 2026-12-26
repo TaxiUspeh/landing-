@@ -27,7 +27,7 @@ function harness(category = 'wagon') {
   return { state, update: () => window.updateTaxiPrice(), route: () => vm.runInContext('calculateTaxiPriceOSRM()', context), quote: () => window.getTaxiFareForOrder(), demand: value => vm.runInContext(`priceMultiplier = ${value}`, context) };
 }
 test('approved vehicle surcharges and upward rounding at 50-tenge boundaries', () => {
-  for (const [base, wagon, minivan] of [[800, 1000, 1200], [1000, 1200, 1500], [5000, 6000, 7500], [550, 650, 800]]) {
+  for (const [base, wagon, minivan] of [[800, 1000, 1200], [1000, 1200, 1500], [5000, 6000, 7500]]) {
     assert.equal(calculateCategoryFare(base, base, 'sedan').priceMax, base);
     assert.equal(calculateCategoryFare(base, base, 'wagon').priceMax, wagon);
     assert.equal(calculateCategoryFare(base, base, 'minivan').priceMax, minivan);
@@ -38,6 +38,9 @@ test('approved vehicle surcharges and upward rounding at 50-tenge boundaries', (
   assert.equal(calculateCategoryFare(1001, 1001, 'sedan').priceMax, 1050);
   assert.equal(calculateCategoryFare(1001, 1001, 'wagon').priceMax, 1250);
   assert.equal(calculateCategoryFare(1001, 1001, 'minivan').priceMax, 1550);
+  assert.equal(calculateCategoryFare(501, 501, 'sedan').priceMax, 550);
+  assert.equal(calculateCategoryFare(501, 501, 'wagon').priceMax, 650);
+  assert.equal(calculateCategoryFare(501, 501, 'minivan').priceMax, 800);
 });
 test('road-distance quote applies vehicle surcharge once and switching categories recalculates from the base', async () => {
   const h = harness(); h.update(); await h.route(); assert.equal(h.state.textContent, '1000 ₸');

@@ -2418,14 +2418,14 @@
     <!-- ========================================================= -->
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
-        import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
+        import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=79";
         import { initBookingScreen } from "./booking-screen.js?v=117";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=90";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=82";
-        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=82";
+        import { distanceFare, taxiDistanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=83";
         import { initClientHome } from "./client-home.js?v=85";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -3098,7 +3098,7 @@
                 if (coordinates.every(Boolean)) {
                     const distMeters = await getRouteDistance(coordinates);
                     if (requestId !== taxiRouteCalculationId) return;
-                    let price = distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity);
+                    let price = taxiDistanceFare(distMeters, multiplier);
                     if (price !== null) {
                         if (isLuckyDiscount) {
                             price -= CONFIG.LUCKY_DISCOUNT.AMOUNT;

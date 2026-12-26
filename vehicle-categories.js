@@ -15,7 +15,7 @@ export function calculateCategoryFare(basePriceMin, basePriceMax, vehicleCategor
   if (!info || !Number.isInteger(basePriceMin) || !Number.isInteger(basePriceMax)
       || basePriceMin < 0 || basePriceMax < basePriceMin || basePriceMax > 10000000) return null;
   // Integer arithmetic: surcharge is applied to the base, never to a previous quote.
-  const amount = base => info.surchargePercent ? Math.ceil(base * (100 + info.surchargePercent) / 10000) * 100 : base;
+  const amount = base => Math.ceil(base * (100 + info.surchargePercent) / 5000) * 50;
   const priceMin = amount(basePriceMin), priceMax = amount(basePriceMax);
   if (priceMax > 10000000) return null;
   return { vehicleCategory, basePriceMin, basePriceMax, priceMin, priceMax };

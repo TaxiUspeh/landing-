@@ -27,6 +27,17 @@ export function publishedRouteFare(points, rates, hub = 'Белоусовка') 
   } : null;
 }
 
+// Unified customer taxi tariff: first kilometre is 800 KZT, each following
+// kilometre is 250 KZT. Kept separate from distanceFare because delivery
+// continues to use the existing local/intercity tariff configuration.
+export function taxiDistanceFare(meters, multiplier = 1) {
+  if (!Number.isFinite(meters) || meters <= 0 || !Number.isFinite(multiplier) || multiplier <= 0) return null;
+  const km = meters / 1000;
+  const routeBase = 800 + Math.max(0, km - 1) * 250;
+  const amount = Math.round(routeBase * multiplier);
+  return Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000 ? amount : null;
+}
+
 export function distanceFare(meters, tariff, multiplier, intercity, fixedFee = 0) {
   if (!Number.isFinite(meters) || meters <= 0 || !Number.isFinite(multiplier) || multiplier <= 0
       || !Number.isFinite(fixedFee) || fixedFee < 0

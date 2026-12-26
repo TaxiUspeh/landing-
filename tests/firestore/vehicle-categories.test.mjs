@@ -40,6 +40,21 @@ try {
   });
   await test('client fare must match category and rounding', async () => {
     await assertSucceeds(create('wagon', 1));
+    const wagon50 = calculateCategoryFare(1001, 1001, 'wagon');
+    const minivan50 = calculateCategoryFare(1001, 1001, 'minivan');
+    const sedan50 = calculateCategoryFare(1001, 1001, 'sedan');
+    assert.equal(wagon50.priceMax, 1250);
+    assert.equal(minivan50.priceMax, 1550);
+    assert.equal(sedan50.priceMax, 1050);
+    await assertSucceeds(setDoc(doc(db('client'), 'orders', 'wagon-50'), {
+      ...orderData('wagon'), basePriceMin: 1001, basePriceMax: 1001, priceAmount: wagon50.priceMax
+    }));
+    await assertSucceeds(setDoc(doc(db('client'), 'orders', 'minivan-50'), {
+      ...orderData('minivan', 5), basePriceMin: 1001, basePriceMax: 1001, priceAmount: minivan50.priceMax
+    }));
+    await assertSucceeds(setDoc(doc(db('client'), 'orders', 'sedan-50'), {
+      ...orderData('sedan'), basePriceMin: 1001, basePriceMax: 1001, priceAmount: sedan50.priceMax
+    }));
     for (const patch of [{ priceAmount: 1000 }, { priceAmount: 1300 }, { vehicleCategory: 'unknown' }, { passengerCount: 0 }, { passengerCount: 9 }, { basePriceMax: 799 }, { serviceType: 'delivery' }]) {
       await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'orders', 'order-a'), {}));
       await assertFails(setDoc(doc(db('client'), 'orders', 'invalid-' + Math.random().toString(36).slice(2)), { ...orderData(), ...patch }));

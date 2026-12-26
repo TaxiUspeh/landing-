@@ -12,7 +12,7 @@ import { serviceEnabled, allowedOrderServices, profileForOrder, assignmentVehicl
 import { priceDescription, retryPriceConflict } from './customer-pricing.js?v=78';
 import { initDriverCabinet } from './driver-cabinet.js?v=79';
 import { financeSettings, hasFinanceSettings, fundingFor, hasOrderFunds, reserveCommission, orderCommission, commissionReason, reservedCommission } from './driver-finance.js?v=79';
-import { driverCanServeOrder, driverCategorySummary, orderCategorySummary } from './vehicle-categories.js?v=78';
+import { driverCanServeOrder, driverCategorySummary, orderCategorySummary } from './vehicle-categories.js?v=79';
 import { auctionOfferId, currentAuctionOffer, validAuctionPrice, validArrivalMinutes, OFFER_LIFETIME_MS } from './auction-core.js?v=79';
 import { app, auth, db, googleProvider } from './firebase-config.js';
 import {

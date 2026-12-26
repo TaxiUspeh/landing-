@@ -165,5 +165,6 @@ test('unified taxi route formula handles fractional kilometres and applies multi
   assert.equal(taxiDistanceFare(4500, 1), 1675);
   assert.equal(taxiDistanceFare(18800, 1), 5250);
   assert.equal(taxiDistanceFare(4500, 1.3), 2178);
+  assert.equal(taxiDistanceFare(3080.8, 1.25), 1651, 'round the adjusted base upward before category rounding');
   assert.equal(taxiDistanceFare(0, 1), null);
 });

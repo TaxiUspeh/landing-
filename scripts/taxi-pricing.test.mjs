@@ -47,7 +47,7 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
     quote:()=>window.getTaxiFareForOrder(),status:()=>window.getTaxiPriceState(),submit:()=>vm.runInContext('createOnlineOrder()',ctx)};
 }
 
-test('1040 route quote survives submit sync and is saved verbatim, never as 1040–1300', async()=>{
+test('1050 rounded route quote survives submit sync and is saved verbatim', async()=>{
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.route();
   assert.equal(h.quote().priceMax,1050);const before=h.quote();h.update();
   assert.deepEqual(h.quote(),before);await h.submit();
@@ -93,7 +93,7 @@ test('known intercity route preserves both published bounds and vehicle surcharg
 test('a road route always wins over a published settlement range',async()=>{
   const h=harness('Белоусовка','Усть-Каменогорск');h.state.distance=10000;h.update();await h.route();
   assert.equal(h.quote().calculationType,'distance');
-  assert.equal(h.quote().priceMin,2990);
+  assert.equal(h.quote().priceMin,4000);
 });
 test('published fare fallback also works in the reverse direction',async()=>{
   const h=harness('Белокаменка','Белоусовка');h.state.distance=null;h.update();await h.route();

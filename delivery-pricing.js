@@ -1,6 +1,6 @@
 import { normalizeCity } from './booking-core.js?v=90';
 import { adjustmentText } from './pricing-adjustments.js?v=63';
-import { distanceFare } from './taxi-pricing.js?v=82';
+import { taxiDistanceFare } from './taxi-pricing.js?v=83';
 
 export function deliveryCityKey(city) {
   const value = normalizeCity(city).toLocaleLowerCase('ru-RU').replace(/^(?:село|с\.|деревня|д\.)\s+/u, '');
@@ -40,21 +40,26 @@ export function deliveryRouteQuote(points, meters, taxiTariff, adjustment, {
   const number = value => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
   if (Number.isFinite(meters) && meters > 0) {
-    const routeBaseAmount = distanceFare(meters, taxiTariff, 1, !local);
-    const priceAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local, deliveryFee);
-    if (routeBaseAmount === null || priceAmount === null) return null;
+    // A routed delivery uses the same unified 800 + 250 taxi distance fare
+    // regardless of local/intercity classification. The settlement table is
+    // reserved for the no-route fallback below.
+    const firstKmPrice = taxiTariff?.FIRST_KM_PRICE ?? 800;
+    const additionalKmPrice = taxiTariff?.PRICE_PER_ADDITIONAL_KM ?? 250;
+    const routeBaseAmount = taxiDistanceFare(meters, 1, firstKmPrice, additionalKmPrice);
+    const routeAmount = taxiDistanceFare(meters, adjustment.multiplier, firstKmPrice, additionalKmPrice);
+    if (routeBaseAmount === null || routeAmount === null) return null;
     const baseAmount = routeBaseAmount + deliveryFee;
+    const priceAmount = Math.ceil(baseAmount * adjustment.multiplier / 50) * 50;
     if (!Number.isSafeInteger(priceAmount) || priceAmount <= 0 || priceAmount > 10000000) return null;
     const distanceText = `≈ ${number(meters / 1000)} км по дороге`;
     const reason = adjustmentText(adjustment);
-    const routeAmount = distanceFare(meters, taxiTariff, adjustment.multiplier, !local);
     return {
       priceAmount, priceMin: priceAmount, priceMax: priceAmount,
       amountText: `${priceAmount.toLocaleString('ru-RU')} ₸`,
       priceText: `${priceAmount.toLocaleString('ru-RU')} ₸ · ${reason}`,
       reason, local, distanceMeters: meters, baseAmount, routeAmount, deliveryFee,
       distanceText,
-      calculation: `${distanceText}. Базовая стоимость маршрута: ${routeBaseAmount.toLocaleString('ru-RU')} ₸ + работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸ = ${baseAmount.toLocaleString('ru-RU')} ₸. Коэффициент ${adjustment.multiplier} применён ко всей сумме.`
+      calculation: `${distanceText}. Единый тариф маршрута: ${routeBaseAmount.toLocaleString('ru-RU')} ₸ + работа водителя ${deliveryFee.toLocaleString('ru-RU')} ₸ = ${baseAmount.toLocaleString('ru-RU')} ₸. Коэффициент ${adjustment.multiplier} применён ко всей сумме; итог округлён вверх до 50 ₸.`
     };
   }
 

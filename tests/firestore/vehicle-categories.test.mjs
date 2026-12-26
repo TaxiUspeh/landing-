@@ -39,16 +39,16 @@ try {
     for (const profile of [{ serviceCategories: ['sedan', 'minivan'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'wagon'], passengerSeats: 9 }, { serviceCategories: ['sedan', 'helicopter'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'sedan'], passengerSeats: 4 }]) await assertFails(updateDoc(doc(db('admin'), 'drivers', 'd-a'), profile));
   });
   await test('client fare must match category and 50-tenge rounding', async () => {
-    await assertSucceeds(create('wagon', 1));
-    await assertSucceeds(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2050, priceText: '~ 2050 ₸' }));
-    await assertSucceeds(create('minivan', 1, { basePriceMin: 2178, basePriceMax: 2178, priceAmount: 3300, priceText: '~ 3300 ₸' }));
-    await assertSucceeds(create('sedan', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 1700, priceText: '~ 1700 ₸' }));
-    await assertFails(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2000, priceText: '~ 2000 ₸' }));
+    console.log('CHECK fare 1: wagon default'); await assertSucceeds(create('wagon', 1));
+    console.log('CHECK fare 2: wagon 1675'); await assertSucceeds(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2050, priceText: '~ 2050 ₸' }));
+    console.log('CHECK fare 3: minivan 2178'); await assertSucceeds(create('minivan', 1, { basePriceMin: 2178, basePriceMax: 2178, priceAmount: 3300, priceText: '~ 3300 ₸' }));
+    console.log('CHECK fare 4: sedan 1675'); await assertSucceeds(create('sedan', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 1700, priceText: '~ 1700 ₸' }));
+    console.log('CHECK fare 5: reject incorrect wagon'); await assertFails(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2000, priceText: '~ 2000 ₸' }));
     for (const patch of [{ priceAmount: 1000 }, { priceAmount: 1300 }, { vehicleCategory: 'unknown' }, { passengerCount: 0 }, { passengerCount: 9 }, { basePriceMax: 799 }, { serviceType: 'delivery' }]) {
       await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'orders', 'order-a'), {}));
       await assertFails(setDoc(doc(db('client'), 'orders', 'invalid-' + Math.random().toString(36).slice(2)), { ...orderData(), ...patch }));
     }
-    await assertSucceeds(setDoc(doc(db('client'), 'orders', 'minivan'), orderData('minivan', 7)));
+    console.log('CHECK fare 6: minivan 7 passengers'); await assertSucceeds(setDoc(doc(db('client'), 'orders', 'minivan'), orderData('minivan', 7)));
   });
   await test('sedan cannot accept wagon, eligible wagon can', async () => {
     await create('wagon', 1);

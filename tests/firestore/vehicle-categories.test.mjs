@@ -38,8 +38,12 @@ try {
     await assertFails(updateDoc(doc(db('driver-a'), 'drivers', 'd-a'), { serviceCategories: ['sedan', 'minivan'], passengerSeats: 8 }));
     for (const profile of [{ serviceCategories: ['sedan', 'minivan'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'wagon'], passengerSeats: 9 }, { serviceCategories: ['sedan', 'helicopter'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'sedan'], passengerSeats: 4 }]) await assertFails(updateDoc(doc(db('admin'), 'drivers', 'd-a'), profile));
   });
-  await test('client fare must match category and rounding', async () => {
+  await test('client fare must match category and 50-tenge rounding', async () => {
     await assertSucceeds(create('wagon', 1));
+    await assertSucceeds(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2050, priceText: '~ 2050 ₸' }));
+    await assertSucceeds(create('minivan', 1, { basePriceMin: 2178, basePriceMax: 2178, priceAmount: 3300, priceText: '~ 3300 ₸' }));
+    await assertSucceeds(create('sedan', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 1700, priceText: '~ 1700 ₸' }));
+    await assertFails(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2000, priceText: '~ 2000 ₸' }));
     for (const patch of [{ priceAmount: 1000 }, { priceAmount: 1300 }, { vehicleCategory: 'unknown' }, { passengerCount: 0 }, { passengerCount: 9 }, { basePriceMax: 799 }, { serviceType: 'delivery' }]) {
       await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'orders', 'order-a'), {}));
       await assertFails(setDoc(doc(db('client'), 'orders', 'invalid-' + Math.random().toString(36).slice(2)), { ...orderData(), ...patch }));

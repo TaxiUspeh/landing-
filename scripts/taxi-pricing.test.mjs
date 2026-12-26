@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { normalizeCity } from '../booking-core.js';
-import { publishedRouteFare, distanceFare, formatTaxiFare } from '../taxi-pricing.js';
+import { publishedRouteFare, distanceFare, taxiDistanceFare, formatTaxiFare } from '../taxi-pricing.js';
 import { calculateCategoryFare } from '../vehicle-categories.js';
 import { reserveCommission, orderCommission } from '../driver-finance.js';
 
@@ -25,7 +25,7 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
   const nodes = { taxiPriceEstimate:state, taxiHouse:{value:'12'}, taxiTo:{value:'Панфилова, 8'}, taxiFromCitySelect:{value:normalizeCity(from)}, taxiCitySelect:{value:normalizeCity(to)}, taxiDateTime:{value:''}, taxiWishes:{value:''} };
   const window = { bookingScreen:{vehicleRequest:()=>({vehicleCategory:state.category,passengerCount:1}),isPreview:()=>false} };
   const timers = new Map(); let timerId = 0;
-  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,formatTaxiFare,publishedRouteFare,INTERCITY_RATES:intercityRates,calculateCategoryFare,
+  const ctx = vm.createContext({window,console,normalizeCity,distanceFare,taxiDistanceFare,formatTaxiFare,publishedRouteFare,INTERCITY_RATES:intercityRates,calculateCategoryFare,
     setTimeout:(callback,ms)=>{const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id),
     document:{getElementById:id=>nodes[id]}, getTaxiRatePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
     getTaxiRoutePoints:()=>state.points.map(p=>({...p,city:normalizeCity(p.city)})),
@@ -47,16 +47,16 @@ function harness(from = 'Белоусовка', to = 'Белоусовка') {
     quote:()=>window.getTaxiFareForOrder(),status:()=>window.getTaxiPriceState(),submit:()=>vm.runInContext('createOnlineOrder()',ctx)};
 }
 
-test('1040 route quote survives submit sync and is saved verbatim, never as 1040–1300', async()=>{
+test('1050 rounded route quote survives submit sync and is saved verbatim', async()=>{
   const h=harness();h.update();assert.equal(h.status(),'pending');await h.route();
-  assert.equal(h.quote().priceMax,1040);const before=h.quote();h.update();
+  assert.equal(h.quote().priceMax,1050);const before=h.quote();h.update();
   assert.deepEqual(h.quote(),before);await h.submit();
-  assert.equal(h.state.writes[0].priceAmount,1040);assert.equal(h.state.writes[0].priceText,before.priceText);
+  assert.equal(h.state.writes[0].priceAmount,1050);assert.equal(h.state.writes[0].priceText,before.priceText);
 });
 test('reference prices never override the actual road distance in either direction',async()=>{
   for(const cities of [['Belokamenka','Белоусовка'],['Белоусовка','Белокаменка']]){
     const h=harness(...cities);h.state.distance=8000;h.update();await h.route();h.update();await h.submit();
-    assert.equal(h.state.routes,1);assert.equal(h.state.writes[0].priceAmount,2392);
+    assert.equal(h.state.routes,1);assert.equal(h.state.writes[0].priceAmount,3350);
   }
 });
 test('a taxi route that exceeds 10 seconds becomes unavailable and ignores a late OSRM result',async()=>{
@@ -87,13 +87,13 @@ test('known intercity route preserves both published bounds and vehicle surcharg
   h.state.category='wagon';h.state.distance=null;h.update();await h.route();
   assert.equal(h.status(),'ready');
   assert.equal(h.quote().priceMin,7500);
-  assert.equal(h.quote().priceMax,9800);
+  assert.equal(h.quote().priceMax,9750);
   assert.equal(h.quote().vehicleCategory,'wagon');
 });
 test('a road route always wins over a published settlement range',async()=>{
   const h=harness('Белоусовка','Усть-Каменогорск');h.state.distance=10000;h.update();await h.route();
   assert.equal(h.quote().calculationType,'distance');
-  assert.equal(h.quote().priceMin,2990);
+  assert.equal(h.quote().priceMin,4000);
 });
 test('published fare fallback also works in the reverse direction',async()=>{
   const h=harness('Белокаменка','Белоусовка');h.state.distance=null;h.update();await h.route();
@@ -113,9 +113,9 @@ test('unknown intercity settlement still has no invented automatic price',async(
   const h=harness('Белоусовка','Неизвестный посёлок');h.state.distance=null;h.update();await h.route();
   assert.equal(h.status(),'unavailable');assert.equal(h.quote(),null);
 });
-test('230 per road km has an 800 minimum; route failure never invents a local price',async()=>{
+test('unified taxi fare uses 800 for the first km and 250 for each following km',async()=>{
   const h=harness('Неизвестный посёлок');h.state.distance=10000;h.update();await h.route();
-  assert.equal(h.quote().priceMax,2990);
+  assert.equal(h.quote().priceMax,4000);
   const local=harness();local.state.distance=null;local.update();await local.route();
   assert.equal(local.quote(),null); assert.equal(local.status(),'unavailable'); await local.submit(); assert.equal(local.state.writes.length,0);
 });
@@ -157,4 +157,14 @@ test('configured percentages including 0% apply to the stored price and remain f
     assert.equal(orderCommission(order).rate,rate);assert.equal(orderCommission(order).amount,Math.round(1040*rate)/100);
     assert.throws(()=>reserveCommission(driver,0),/диспетчер/);
   }
+});
+
+test('unified taxi route formula handles fractional kilometres and applies multiplier once', () => {
+  assert.equal(taxiDistanceFare(1000, 1), 800);
+  assert.equal(taxiDistanceFare(2000, 1), 1050);
+  assert.equal(taxiDistanceFare(4500, 1), 1675);
+  assert.equal(taxiDistanceFare(18800, 1), 5250);
+  assert.equal(taxiDistanceFare(4500, 1.3), 2178);
+  assert.equal(taxiDistanceFare(3080.8, 1.25), 1651, 'round the adjusted base upward before category rounding');
+  assert.equal(taxiDistanceFare(0, 1), null);
 });

@@ -14,8 +14,9 @@ export function calculateCategoryFare(basePriceMin, basePriceMax, vehicleCategor
   const info = VEHICLE_CATEGORIES[vehicleCategory];
   if (!info || !Number.isInteger(basePriceMin) || !Number.isInteger(basePriceMax)
       || basePriceMin < 0 || basePriceMax < basePriceMin || basePriceMax > 10000000) return null;
-  // Integer arithmetic: surcharge is applied to the base, never to a previous quote.
-  const amount = base => info.surchargePercent ? Math.ceil(base * (100 + info.surchargePercent) / 10000) * 100 : base;
+  // Apply the vehicle surcharge to the same base, then round every taxi category
+  // upward to the same 50-tenge step (including the regular sedan fare).
+  const amount = base => Math.ceil(base * (100 + info.surchargePercent) / 100 / 50) * 50;
   const priceMin = amount(basePriceMin), priceMax = amount(basePriceMax);
   if (priceMax > 10000000) return null;
   return { vehicleCategory, basePriceMin, basePriceMax, priceMin, priceMax };

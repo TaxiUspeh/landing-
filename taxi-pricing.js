@@ -45,3 +45,17 @@ export function distanceFare(meters, tariff, multiplier, intercity, fixedFee = 0
 export function formatTaxiFare(fare) {
   return fare.priceMin === fare.priceMax ? `${fare.priceMax} ₸` : `${fare.priceMin}–${fare.priceMax} ₸`;
 }
+
+
+// Taxi «Успех»: first kilometre is 800 ₸, each following kilometre is 250 ₸.
+// Kept separate from distanceFare because delivery and sober-driver calculations
+// intentionally retain their existing tariffs.
+export function taxiDistanceFare(meters, multiplier = 1, firstKmPrice = 800, additionalKmPrice = 250) {
+  if (!Number.isFinite(meters) || meters <= 0 || !Number.isFinite(multiplier) || multiplier <= 0
+      || !Number.isFinite(firstKmPrice) || firstKmPrice <= 0
+      || !Number.isFinite(additionalKmPrice) || additionalKmPrice <= 0) return null;
+  const km = meters / 1000;
+  const routeBase = firstKmPrice + Math.max(0, km - 1) * additionalKmPrice;
+  const amount = Math.ceil(routeBase * multiplier);
+  return Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000 ? amount : null;
+}

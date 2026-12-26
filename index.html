@@ -2418,14 +2418,14 @@
     <!-- ========================================================= -->
     <script type="module">
         import { getHolidayForDate, formatLocalDateKey } from "./holiday-calendar.js";
-        import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=78";
+        import { calculateCategoryFare, formatCategoryFare, categoryLabel } from "./vehicle-categories.js?v=79";
         import { initBookingScreen } from "./booking-screen.js?v=117";
         import { taxiRoute, taxiTable } from "./taxi-api.js?v=1";
         import { normalizeCity } from "./booking-core.js?v=90";
         import { selectPriceAdjustment, adjustmentText } from "./pricing-adjustments.js?v=63";
         import { createSoberPricing } from './sober-pricing.js?v=80';
         import { createDeliveryPricing } from "./delivery-pricing.js?v=82";
-        import { distanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=82";
+        import { distanceFare, taxiDistanceFare, formatTaxiFare, publishedRouteFare } from "./taxi-pricing.js?v=83";
         import { initClientHome } from "./client-home.js?v=85";
         import { loadMyClientOrders } from "./client-order-history.js?v=1";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2436,8 +2436,10 @@
         const CONFIG = {
             PHONE_NUMBER: '77770649648',
             TAXI: {
-                BASE_PRICE: 800,      // Базовая цена (до 2 км)
-                BASE_DISTANCE_KM: 2,  // Включенные км
+                FIRST_KM_PRICE: 800, // Первый километр
+                PRICE_PER_ADDITIONAL_KM: 250, // Каждый следующий километр
+                BASE_PRICE: 800,      // Legacy tariff for delivery and sober-driver calculations
+                BASE_DISTANCE_KM: 2,  // Legacy tariff for delivery and sober-driver calculations
                 PRICE_PER_KM: 120,    // Цена за км сверх нормы
                 INTERCITY_PRICE_PER_KM: 230, // Межгород: расчёт по построенному маршруту
                 MIN_PRICE_RANGE_OFFSET: 200, // Разброс "800-1000"
@@ -3098,7 +3100,7 @@
                 if (coordinates.every(Boolean)) {
                     const distMeters = await getRouteDistance(coordinates);
                     if (requestId !== taxiRouteCalculationId) return;
-                    let price = distanceFare(distMeters, CONFIG.TAXI, multiplier, isIntercity);
+                    let price = taxiDistanceFare(distMeters, multiplier, CONFIG.TAXI.FIRST_KM_PRICE, CONFIG.TAXI.PRICE_PER_ADDITIONAL_KM);
                     if (price !== null) {
                         if (isLuckyDiscount) {
                             price -= CONFIG.LUCKY_DISCOUNT.AMOUNT;

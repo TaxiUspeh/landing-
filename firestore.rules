@@ -1206,19 +1206,18 @@ service cloud.firestore {
       function validCategorizedFare(data) {
         let category = data.get('vehicleCategory', 'sedan');
         let fare = data.get('calculatedPrice', data.priceAmount);
-        let factor = category == 'wagon' ? 120 : 150;
+        let factor = category == 'wagon' ? 120 : category == 'minivan' ? 150 : 100;
         return (data.serviceType == 'taxi'
             && data.keys().hasAll(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax'])
             && category in ['sedan', 'wagon', 'minivan']
             && data.passengerCount is int && data.passengerCount >= 1 && data.passengerCount <= 8
             && data.basePriceMin is int && data.basePriceMin >= 0
             && data.basePriceMax is int && data.basePriceMax >= data.basePriceMin && data.basePriceMax <= 10000000
-            && (fare == null || (fare is int && fare <= 10000000))
-            && (fare == null || ((category == 'sedan' && fare == data.basePriceMax)
-              || (category != 'sedan' && data.basePriceMin > 0
-                && fare % 100 == 0
-                && fare * 100 >= data.basePriceMax * factor
-                && (fare - 100) * 100 < data.basePriceMax * factor))));
+            && (fare == null || (fare is int && fare > 0 && fare <= 10000000))
+            && (fare == null || (data.basePriceMax > 0
+              && fare % 50 == 0
+              && fare * 100 >= data.basePriceMax * factor
+              && (fare - 50) * 100 < data.basePriceMax * factor)));
       }
 
       function adminAssignsSuitableVehicle(data) {
@@ -1939,19 +1938,18 @@ service cloud.firestore {
       function validCategorizedFare(data) {
         let category = data.get('vehicleCategory', 'sedan');
         let fare = data.get('calculatedPrice', data.priceAmount);
-        let factor = category == 'wagon' ? 120 : 150;
+        let factor = category == 'wagon' ? 120 : category == 'minivan' ? 150 : 100;
         return (data.serviceType == 'taxi'
             && data.keys().hasAll(['vehicleCategory', 'passengerCount', 'basePriceMin', 'basePriceMax'])
             && category in ['sedan', 'wagon', 'minivan']
             && data.passengerCount is int && data.passengerCount >= 1 && data.passengerCount <= 8
             && data.basePriceMin is int && data.basePriceMin >= 0
             && data.basePriceMax is int && data.basePriceMax >= data.basePriceMin && data.basePriceMax <= 10000000
-            && (fare == null || (fare is int && fare <= 10000000))
-            && (fare == null || ((category == 'sedan' && fare == data.basePriceMax)
-              || (category != 'sedan' && data.basePriceMin > 0
-                && fare % 100 == 0
-                && fare * 100 >= data.basePriceMax * factor
-                && (fare - 100) * 100 < data.basePriceMax * factor))));
+            && (fare == null || (fare is int && fare > 0 && fare <= 10000000))
+            && (fare == null || (data.basePriceMax > 0
+              && fare % 50 == 0
+              && fare * 100 >= data.basePriceMax * factor
+              && (fare - 50) * 100 < data.basePriceMax * factor)));
       }
 
       function adminAssignsSuitableVehicle(data) {

@@ -25,7 +25,7 @@ function orderData(category = 'wagon', passengers = 1) {
   const fare = calculateCategoryFare(800, 1000, category);
   return { orderNumber: 'TU-CATEGORY', serviceType: 'taxi', source: 'online', clientUid: 'client', fromAddress: 'A', toAddress: 'B', stops: [], wishes: '', scheduledFor: '', direction: '', vehicleCategory: category, passengerCount: passengers, basePriceMin: 800, basePriceMax: 1000, priceAmount: fare.priceMax, priceText: formatCategoryFare(fare), status: 'searching', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
 }
-const create = (category, count, overrides = {}) => setDoc(doc(db('client'), 'orders', 'order-a'), { ...orderData(category, count), ...overrides });
+const create = (category, count, overrides = {}, orderId = 'order-a') => setDoc(doc(db('client'), 'orders', orderId), { ...orderData(category, count), ...overrides });
 async function accept(who = 'a', actingUid = `driver-${who}`, overrides = {}) {
   const database = db(actingUid), batch = writeBatch(database);
   batch.update(doc(database, 'orders', 'order-a'), { status: 'accepted', assignedDriverUid: `driver-${who}`, assignedDriverId: `d-${who}`, driverName: `Driver ${who}`, driverPhone: '', driverCar: '', driverColor: '', acceptedAt: serverTimestamp(), updatedAt: serverTimestamp(), ...overrides });
@@ -39,16 +39,16 @@ try {
     for (const profile of [{ serviceCategories: ['sedan', 'minivan'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'wagon'], passengerSeats: 9 }, { serviceCategories: ['sedan', 'helicopter'], passengerSeats: 4 }, { serviceCategories: ['sedan', 'sedan'], passengerSeats: 4 }]) await assertFails(updateDoc(doc(db('admin'), 'drivers', 'd-a'), profile));
   });
   await test('client fare must match category and 50-tenge rounding', async () => {
-    console.log('CHECK fare 1: wagon default'); await assertSucceeds(create('wagon', 1));
-    console.log('CHECK fare 2: wagon 1675'); await assertSucceeds(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2050, priceText: '~ 2050 ₸' }));
-    console.log('CHECK fare 3: minivan 2178'); await assertSucceeds(create('minivan', 1, { basePriceMin: 2178, basePriceMax: 2178, priceAmount: 3300, priceText: '~ 3300 ₸' }));
-    console.log('CHECK fare 4: sedan 1675'); await assertSucceeds(create('sedan', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 1700, priceText: '~ 1700 ₸' }));
-    console.log('CHECK fare 5: reject incorrect wagon'); await assertFails(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2000, priceText: '~ 2000 ₸' }));
+    await assertSucceeds(create('wagon', 1, {}, 'fare-wagon-default'));
+    await assertSucceeds(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2050, priceText: '~ 2050 ₸' }, 'fare-wagon-1675'));
+    await assertSucceeds(create('minivan', 1, { basePriceMin: 2178, basePriceMax: 2178, priceAmount: 3300, priceText: '~ 3300 ₸' }, 'fare-minivan-2178'));
+    await assertSucceeds(create('sedan', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 1700, priceText: '~ 1700 ₸' }, 'fare-sedan-1675'));
+    await assertFails(create('wagon', 1, { basePriceMin: 1675, basePriceMax: 1675, priceAmount: 2000, priceText: '~ 2000 ₸' }, 'fare-wagon-invalid'));
     for (const patch of [{ priceAmount: 1000 }, { priceAmount: 1300 }, { vehicleCategory: 'unknown' }, { passengerCount: 0 }, { passengerCount: 9 }, { basePriceMax: 799 }, { serviceType: 'delivery' }]) {
       await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'orders', 'order-a'), {}));
       await assertFails(setDoc(doc(db('client'), 'orders', 'invalid-' + Math.random().toString(36).slice(2)), { ...orderData(), ...patch }));
     }
-    console.log('CHECK fare 6: minivan 7 passengers'); await assertSucceeds(setDoc(doc(db('client'), 'orders', 'minivan'), orderData('minivan', 7)));
+    await assertSucceeds(setDoc(doc(db('client'), 'orders', 'minivan-seven-passengers'), orderData('minivan', 7)));
   });
   await test('sedan cannot accept wagon, eligible wagon can', async () => {
     await create('wagon', 1);

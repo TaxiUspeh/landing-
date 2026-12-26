@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { calculateCategoryFare, driverCanServeOrder, validVehicleProfile, formatCategoryFare } from '../vehicle-categories.js';
-import { distanceFare, formatTaxiFare, publishedRouteFare } from '../taxi-pricing.js';
+import { distanceFare, taxiDistanceFare, formatTaxiFare, publishedRouteFare } from '../taxi-pricing.js';
 import { normalizeCity } from '../booking-core.js';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const from = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
@@ -16,7 +16,7 @@ const pricingSource = from('        let taxiFareSnapshot = null;', '        cons
 function harness(category = 'wagon') {
   const state = { category, fallback: { min: 800, max: 1000, routeLabel: 'Test' }, points: [{ address: 'Street A', city: 'Белоусовка' }, { address: 'Street B', city: 'Белоусовка' }], distance: 1000, textContent: '' };
   const window = { bookingScreen: { vehicleRequest: () => ({ vehicleCategory: state.category }) } };
-  const context = vm.createContext({ window, console, setTimeout, clearTimeout, calculateCategoryFare, formatCategoryFare, distanceFare, formatTaxiFare, publishedRouteFare, INTERCITY_RATES: intercityRates, normalizeCity,
+  const context = vm.createContext({ window, console, setTimeout, clearTimeout, calculateCategoryFare, formatCategoryFare, distanceFare, taxiDistanceFare, formatTaxiFare, publishedRouteFare, INTERCITY_RATES: intercityRates, normalizeCity,
     document: { getElementById: id => id === 'taxiPriceEstimate' ? state : null },
     calculateTaxiDatabaseFallback: () => state.fallback, getTaxiRoutePoints: () => state.points, getTaxiRatePoints: () => state.points,
     setTaxiRouteHint: () => {}, debouncedOSRM: () => {}, countFilledAddresses: () => state.points.length,
@@ -26,9 +26,9 @@ function harness(category = 'wagon') {
   vm.runInContext(routeTypeSource + '\nlet taxiRouteCalculationId = 0; let priceMultiplier = 1; let isLuckyDiscount = false;\n' + pricingSource, context);
   return { state, update: () => window.updateTaxiPrice(), route: () => vm.runInContext('calculateTaxiPriceOSRM()', context), quote: () => window.getTaxiFareForOrder(), demand: value => vm.runInContext(`priceMultiplier = ${value}`, context) };
 }
-test('approved examples and rounding at 100-tenge boundaries', () => {
-  for (const [base, wagon, minivan] of [[800, 1000, 1200], [1000, 1200, 1500], [5000, 6000, 7500], [501, 700, 800]]) {
-    assert.equal(calculateCategoryFare(base, base, 'sedan').priceMax, base);
+test('approved examples and consistent 50-tenge upward rounding', () => {
+  for (const [base, sedan, wagon, minivan] of [[800, 800, 1000, 1200], [1000, 1000, 1200, 1500], [5000, 5000, 6000, 7500], [501, 550, 650, 800]]) {
+    assert.equal(calculateCategoryFare(base, base, 'sedan').priceMax, sedan);
     assert.equal(calculateCategoryFare(base, base, 'wagon').priceMax, wagon);
     assert.equal(calculateCategoryFare(base, base, 'minivan').priceMax, minivan);
   }
@@ -46,18 +46,18 @@ test('road-distance quote applies vehicle surcharge once and switching categorie
 test('actual local route and intercity route apply category after the ordinary tariff', async () => {
   const h = harness(); h.state.fallback = null; h.update(); await h.route(); assert.equal(h.quote().priceMax, 1000); assert.equal(h.quote().basePriceMax, 800);
   h.state.category = 'minivan'; h.state.points[1].city = 'Усть-Каменогорск'; h.state.distance = 20000;
-  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 4600); assert.equal(h.quote().priceMax, 6900);
+  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 5550); assert.equal(h.quote().priceMax, 8350);
 });
 test('districts of Ust-Kamenogorsk use the city tariff; routes between settlements use intercity tariff', async () => {
   const h = harness(); h.state.points[0].city = 'Кшт'; h.state.points[1].city = 'Усть-Каменогорск'; h.state.distance = 10000;
-  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 1760);
-  h.state.points[1].city = 'Глубокое'; h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 2300);
+  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050);
+  h.state.points[1].city = 'Глубокое'; h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050);
 });
 
 test('multi-stop road distance and existing demand multiplier each apply once', async () => {
   const h = harness(); h.state.fallback = null; h.state.points.push({ address: 'Stop', city: 'Белоусовка' }); h.state.distance = 10000;
-  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 1760); assert.equal(h.quote().priceMax, 2200);
-  h.demand(1.5); h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 2640); assert.equal(h.quote().priceMax, 3200);
+  h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 3050); assert.equal(h.quote().priceMax, 3650);
+  h.demand(1.5); h.update(); await h.route(); assert.equal(h.quote().basePriceMax, 4575); assert.equal(h.quote().priceMax, 5500);
 });
 test('late route response cannot restore the price of a previous category', async () => {
   const h = harness(); h.state.fallback = null; h.update(); let resolve;
@@ -96,4 +96,12 @@ test('late routing response cannot overwrite a newer route quote', async () => {
   await h.route();
   assert.equal(h.quote().priceMax, 1200);
   assert.equal(h.quote().basePriceMax, 800);
+});
+
+test('all vehicle categories round final fare upward to the same 50-tenge step', () => {
+  const fare = base => ({ sedan: calculateCategoryFare(base, base, 'sedan').priceMax,
+    wagon: calculateCategoryFare(base, base, 'wagon').priceMax,
+    minivan: calculateCategoryFare(base, base, 'minivan').priceMax });
+  assert.deepEqual(fare(1675), { sedan: 1700, wagon: 2050, minivan: 2550 });
+  assert.deepEqual(fare(2178), { sedan: 2200, wagon: 2650, minivan: 3300 });
 });

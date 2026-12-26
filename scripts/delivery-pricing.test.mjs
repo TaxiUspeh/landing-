@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createDeliveryPricing, deliveryRouteQuote, randomMapCar, deliveryPickupMode } from '../delivery-pricing.js';
 import { publishedRouteFare } from '../taxi-pricing.js';
 
-const taxiTariff={BASE_PRICE:800,BASE_DISTANCE_KM:2,PRICE_PER_KM:120,INTERCITY_PRICE_PER_KM:230};
+const taxiTariff={FIRST_KM_PRICE:800,PRICE_PER_ADDITIONAL_KM:250,BASE_PRICE:800,BASE_DISTANCE_KM:2,PRICE_PER_KM:120,INTERCITY_PRICE_PER_KM:230};
 const standard={code:'standard',label:'Без надбавки',multiplier:1};
 const scarcity={code:'modeled_scarcity',label:'Мало машин (модель)',multiplier:1.3};
 const rates=[
@@ -33,10 +33,21 @@ function harness(cities=['Белоусовка','Прогресс'], timeoutMs=1
 test('local delivery uses the existing local taxi distance fare plus exactly 1200 ₸',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Белоусовка'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
   assert.equal(quote.local,true);
-  assert.equal(quote.routeAmount,1760);
+  assert.equal(quote.routeAmount,3050);
   assert.equal(quote.deliveryFee,1200);
-  assert.equal(quote.priceAmount,2960);
+  assert.equal(quote.priceAmount,4250);
 });
+test('the same road distance has the same delivery fare inside Belousovka and to Belokamenka',()=>{
+  const localQuote=deliveryRouteQuote(points('Белоусовка','Белоусовка'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
+  const settlementQuote=deliveryRouteQuote(points('Белоусовка','Белокаменка'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
+  assert.equal(localQuote.local,true);
+  assert.equal(settlementQuote.local,false);
+  assert.equal(localQuote.routeAmount,3050);
+  assert.equal(settlementQuote.routeAmount,3050);
+  assert.equal(localQuote.priceAmount,4250);
+  assert.equal(settlementQuote.priceAmount,4250);
+});
+
 test('a long route across Belousovka increases delivery fare by the local per-kilometre tariff',()=>{
   const shortRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),1000,taxiTariff,standard,{isIntercityRoute:intercity});
   const longRoute=deliveryRouteQuote(points('Белоусовка','Белоусовка'),30000,taxiTariff,standard,{isIntercityRoute:intercity});
@@ -44,8 +55,8 @@ test('a long route across Belousovka increases delivery fare by the local per-ki
   assert.equal(shortRoute.routeAmount,800);
   assert.equal(shortRoute.priceAmount,2000);
   assert.equal(longRoute.local,true);
-  assert.equal(longRoute.routeAmount,4160);
-  assert.equal(longRoute.priceAmount,5360);
+  assert.equal(longRoute.routeAmount,8050);
+  assert.equal(longRoute.priceAmount,9250);
   assert.ok(longRoute.priceAmount>shortRoute.priceAmount);
 });
 test('Belousovka any-store delivery preview uses the simulated car route distance plus one fixed fee',async()=>{
@@ -57,23 +68,23 @@ test('Belousovka any-store delivery preview uses the simulated car route distanc
   await h.update();
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().local,true);
-  assert.equal(h.getQuote().routeAmount,4160);
+  assert.equal(h.getQuote().routeAmount,8050);
   assert.equal(h.getQuote().deliveryFee,1200);
-  assert.equal(h.getQuote().priceAmount,5360);
+  assert.equal(h.getQuote().priceAmount,9250);
   assert.equal(h.getQuote().anyStore,true);
 });
 test('intercity delivery uses the existing intercity road fare plus exactly 1200 ₸',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
   assert.equal(quote.local,false);
-  assert.equal(quote.routeAmount,2300);
-  assert.equal(quote.priceAmount,3500);
-  assert.equal(quote.priceAmount,3500);
+  assert.equal(quote.routeAmount,3050);
+  assert.equal(quote.priceAmount,4250);
+  assert.equal(quote.priceAmount,4250);
 });
 test('the route coefficient applies to the route and the fixed driver service fee',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),10000,taxiTariff,scarcity,{isIntercityRoute:intercity,publishedFare:published});
-  assert.equal(quote.routeAmount,2990);
+  assert.equal(quote.routeAmount,3965);
   assert.equal(quote.deliveryFee,1200);
-  assert.equal(quote.priceAmount,4550);
+  assert.equal(quote.priceAmount,5550);
 });
 test('when road routing fails, the same published settlement table is used and 1200 is added once to both bounds',()=>{
   const quote=deliveryRouteQuote(points('Белоусовка','Прогресс'),null,taxiTariff,standard,{isIntercityRoute:intercity,publishedFare:published});
@@ -102,15 +113,15 @@ test('all delivery stops are routed together and map coordinates are preserved',
   assert.equal(h.state.locates.length,0);
   assert.equal(h.state.routes[0].length,3);
   assert.deepEqual(h.state.routes[0][1],{lat:50.01,lon:82.01});
-  assert.equal(h.getQuote().priceAmount,3500);
+  assert.equal(h.getQuote().priceAmount,4250);
 });
 test('late routing results cannot overwrite a newer destination or tariff',async()=>{
   const h=harness();const slow=deferred();h.state.meters=()=>slow.promise;
   const old=h.update();await tick();h.state.points[1].address='Новый адрес';h.state.meters=12000;
-  await h.update();assert.equal(h.getQuote().priceAmount,3960);
-  slow.resolve(40000);await old;assert.equal(h.getQuote().priceAmount,3960);
+  await h.update();assert.equal(h.getQuote().priceAmount,4750);
+  slow.resolve(40000);await old;assert.equal(h.getQuote().priceAmount,4750);
   h.state.adjustment=scarcity;assert.equal(h.getQuote(),null);await h.update();
-  assert.equal(h.getQuote().priceAmount,5148);
+  assert.equal(h.getQuote().priceAmount,6200);
 });
 test('any-store delivery retries one transient road-routing failure without inventing a fare',async()=>{
   const h=harness(['Белоусовка','Белоусовка']);
@@ -121,7 +132,7 @@ test('any-store delivery retries one transient road-routing failure without inve
   assert.equal(attempts,2);
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().anyStore,true);
-  assert.equal(h.getQuote().priceAmount,2960);
+  assert.equal(h.getQuote().priceAmount,4250);
 });
 test('any-store intercity delivery falls back to the published route fare when road routing is unavailable',async()=>{
   const h=harness(['Секисовка','Секисовка']);
@@ -159,19 +170,19 @@ test('route timeout remains unavailable and an explicit retry can recover',async
   assert.equal(h.getState(),'unavailable');assert.equal(h.getQuote(),null);
   slow.resolve(12000);await pending;assert.equal(h.getState(),'unavailable');
   h.state.meters=12000;await h.update();assert.equal(h.getState(),'ready');
-  assert.equal(h.getQuote().priceAmount,3960);
+  assert.equal(h.getQuote().priceAmount,4750);
 });
 test('car-based previews preserve the selected map point and add the same delivery fee once',async()=>{
   const h=harness(['Белоусовка','Прогресс']);h.state.points[0].address='';
   h.state.cars=[{lat:50.4,lon:82.7},{lat:50.14,lon:82.529}];
   await h.update();assert.equal(h.getState(),'preview');
-  assert.equal(h.getEstimate().priceAmount,3500);
+  assert.equal(h.getEstimate().priceAmount,4250);
   assert.equal(h.getEstimate().origin.lon,82.7);
   assert.match(h.getEstimate().calculation,/движение смоделировано/);
-  h.state.adjustment=scarcity;await h.update();assert.equal(h.getEstimate().priceAmount,4550);
+  h.state.adjustment=scarcity;await h.update();assert.equal(h.getEstimate().priceAmount,5550);
   h.state.points[0].address='Магазин';await h.update();
   assert.equal(h.getState(),'ready');assert.equal(h.getQuote().anyStore,true);
-  assert.equal(h.getQuote().priceAmount,4550);assert.equal(h.state.randomCalls,1);
+  assert.equal(h.getQuote().priceAmount,5550);assert.equal(h.state.randomCalls,1);
 });
 test('only generic shop names use random origin; real addresses and map points keep their location',()=>{
   for(const address of ['магазин','Любой магазин','из любого магазина','в любом магазине']) assert.equal(deliveryPickupMode({address}),'anyStore');
@@ -194,7 +205,7 @@ test('any-store delivery recalculates when map initialization makes simulated ca
   await h.update();
   assert.equal(h.getState(),'ready');
   assert.equal(h.getQuote().anyStore,true);
-  assert.equal(h.getQuote().priceAmount,3500);
+  assert.equal(h.getQuote().priceAmount,4250);
 });
 
 test('booking screen retries delivery pricing after the map has initialized',async()=>{
